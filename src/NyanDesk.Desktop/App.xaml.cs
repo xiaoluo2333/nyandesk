@@ -73,12 +73,19 @@ public partial class App : Application
         });
     }
 
+    /// <summary>Writes a diagnostic exception to the local crash log (no secrets).</summary>
+    public static void LogDiagnostic(string category, Exception exception) =>
+        LogText($"[{category}] {exception}");
+
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
         LogCrash(e.Exception);
     }
 
-    private static void LogCrash(Exception? exception)
+    private static void LogCrash(Exception? exception) =>
+        LogText(exception?.ToString() ?? "unknown exception");
+
+    private static void LogText(string text)
     {
         try
         {
@@ -89,7 +96,7 @@ public partial class App : Application
             Directory.CreateDirectory(directory);
             File.AppendAllText(
                 Path.Combine(directory, "desktop-crash.log"),
-                $"[{DateTimeOffset.Now:O}] {exception}{System.Environment.NewLine}");
+                $"[{DateTimeOffset.Now:O}] {text}{System.Environment.NewLine}");
         }
         catch (IOException)
         {

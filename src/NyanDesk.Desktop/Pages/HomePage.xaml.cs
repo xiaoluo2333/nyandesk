@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using NyanDesk.Core.Devices;
 using NyanDesk.Desktop.Services;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage.Streams;
 
 namespace NyanDesk.Desktop.Pages;
 
@@ -149,51 +148,86 @@ public sealed partial class HomePage : Page
             return;
         }
 
-        byte[] publicKey = Convert.FromBase64String(_identity.PublicKeyBase64);
-        DeviceQrPayload payload = DeviceQrPayload.FromPublicIdentity(
-            DeviceCode.FromValue(_identity.DeviceCodeValue),
-            publicKey);
-        byte[] png = QrCodeService.CreatePng(payload.ToUriString());
-
-        var image = new BitmapImage();
-        using var stream = new InMemoryRandomAccessStream();
-        using (Stream output = stream.AsStreamForWrite())
+        string? tempPath = null;
+        try
         {
-            await output.WriteAsync(png);
-            await output.FlushAsync();
-        }
-
-        stream.Seek(0);
-        await image.SetSourceAsync(stream);
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = Strings.Get("Home_QrTitle"),
-            Content = new StackPanel
+            byte[] publicKey = Convert.FromBase64String(_identity.PublicKeyBase64);
+            DeviceQrPayload payload = DeviceQrPayload.FromPublicIdentity(
+                DeviceCode.FromValue(_identity.DeviceCodeValue),
+                publicKey);
+            byte[] png = QrCodeService.CreatePng(payload.ToUriString());
+            if (png.Length < 8 || png[0] != 0x89 || png[1] != 0x50)
             {
-                Spacing = 10,
-                Children =
-                {
-                    new Image
-                    {
-                        Source = image,
-                        Width = 260,
-                        Height = 260,
-                        Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
-                    },
-                    new TextBlock
-                    {
-                        Text = Strings.Get("Home_QrHint"),
-                        TextWrapping = TextWrapping.Wrap,
-                        Style = (Style)Application.Current.Resources["CaptionTextStyle"],
-                    },
-                },
-            },
-            CloseButtonText = Strings.Get("Home_Close"),
-            DefaultButton = ContentDialogButton.Close,
-        };
+                throw new InvalidDataException("Generated QR image is not a PNG.");
+            }
 
-        await dialog.ShowAsync();
+            tempPath = Path.Combine(
+                Path.GetTempPath(),
+                "nyandesk-qr-" + Guid.NewGuid().ToString("N") + ".png");
+            await File.WriteAllBytesAsync(tempPath, png);
+
+            var image = new BitmapImage(new Uri(tempPath));
+            var content = new StackPanel { Spacing = 10 };
+            content.Children.Add(new Image
+            {
+                Source = image,
+                Width = 260,
+                Height = 260,
+                Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = Strings.Get("Home_QrHint"),
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.7,
+            });
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = Strings.Get("Home_QrTitle"),
+                Content = content,
+                CloseButtonText = Strings.Get("Home_Close"),
+                DefaultButton = ContentDialogButton.Close,
+            };
+
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            App.LogDiagnostic("qr", ex);
+            try
+            {
+                var errorDialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = Strings.Get("Home_QrTitle"),
+                    Content = Strings.Get("Home_QrError"),
+                    CloseButtonText = Strings.Get("Home_Close"),
+                    DefaultButton = ContentDialogButton.Close,
+                };
+                await errorDialog.ShowAsync();
+            }
+            catch (Exception dialogException) when (dialogException is not OutOfMemoryException)
+            {
+                App.LogDiagnostic("qr.dialog", dialogException);
+            }
+        }
+        finally
+        {
+            if (tempPath is not null)
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
     }
 }

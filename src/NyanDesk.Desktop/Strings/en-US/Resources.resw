@@ -111,6 +111,9 @@
   <data name="Home_QrHint" xml:space="preserve">
     <value>Scan with a controller app. The QR code contains only the device code, public key and fingerprint — never the private key.</value>
   </data>
+  <data name="Home_QrError" xml:space="preserve">
+    <value>Could not generate the QR code. Please try again.</value>
+  </data>
   <data name="Home_Close" xml:space="preserve">
     <value>Close</value>
   </data>

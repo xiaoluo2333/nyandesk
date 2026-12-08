@@ -23,6 +23,7 @@ public static class Strings
             ["Status_Unknown"] = ("未知", "Unknown"),
             ["Home_Copied"] = ("已复制设备码", "Device code copied"),
             ["Home_QrTitle"] = ("设备二维码", "Device QR code"),
+            ["Home_QrError"] = ("无法生成二维码，请重试。", "Could not generate the QR code. Please try again."),
             ["Home_QrHint"] = (
                 "用主控端扫描。二维码只包含设备码、公钥与指纹，不含私钥。",
                 "Scan with a controller app. The QR code contains only the device code, public key and fingerprint."),

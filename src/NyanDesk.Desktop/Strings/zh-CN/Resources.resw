@@ -111,6 +111,9 @@
   <data name="Home_QrHint" xml:space="preserve">
     <value>用主控端扫描。二维码只包含设备码、公钥与指纹，不含私钥。</value>
   </data>
+  <data name="Home_QrError" xml:space="preserve">
+    <value>无法生成二维码，请重试。</value>
+  </data>
   <data name="Home_Close" xml:space="preserve">
     <value>关闭</value>
   </data>
