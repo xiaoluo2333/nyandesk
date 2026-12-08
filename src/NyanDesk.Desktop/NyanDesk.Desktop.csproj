@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <RootNamespace>NyanDesk.Desktop</RootNamespace>
+    <AssemblyName>NyanDesk.Desktop</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\NyanDesk.ico</ApplicationIcon>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <Description>NyanDesk Windows desktop shell (WinUI 3).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="H.NotifyIcon.WinUI" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="QRCoder" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\NyanDesk.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
+    <ProjectReference Include="..\NyanDesk.Ipc\NyanDesk.Ipc.csproj" />
+  </ItemGroup>
+
+  <!-- WinUI generates <TargetName>.pri after Build; dotnet publish does not copy it by default. -->
+  <Target Name="CopyPriToPublishDirectory" AfterTargets="Publish">
+    <Copy
+      SourceFiles="$(TargetDir)$(TargetName).pri"
+      DestinationFolder="$(PublishDir)"
+      SkipUnchangedFiles="true"
+      Condition="Exists('$(TargetDir)$(TargetName).pri')" />
+  </Target>
+</Project>

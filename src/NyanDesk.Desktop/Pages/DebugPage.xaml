@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="NyanDesk.Desktop.Pages.DebugPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer>
+        <StackPanel
+            MaxWidth="1000"
+            Padding="28,20,28,36"
+            HorizontalAlignment="Left"
+            Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="Debug_Title" Style="{StaticResource PageTitleTextStyle}" />
+                <TextBlock x:Uid="Debug_Subtitle" Style="{StaticResource PageSubtitleTextStyle}" />
+            </StackPanel>
+
+            <InfoBar
+                x:Uid="Debug_Warning"
+                IsClosable="False"
+                IsOpen="True"
+                Severity="Warning" />
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <Grid ColumnSpacing="16" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Uid="Debug_FlagLabel" Opacity="0.7" />
+                    <TextBlock x:Uid="Debug_FlagValue" Grid.Column="1" />
+
+                    <TextBlock x:Uid="Debug_PipeLabel" Grid.Row="1" Opacity="0.7" />
+                    <TextBlock
+                        x:Name="PipeValue"
+                        Grid.Row="1"
+                        Grid.Column="1"
+                        IsTextSelectionEnabled="True" />
+
+                    <TextBlock x:Uid="Debug_LogLevelLabel" Grid.Row="2" Opacity="0.7" />
+                    <TextBlock x:Uid="Debug_LogLevelValue" Grid.Row="2" Grid.Column="1" />
+
+                    <TextBlock x:Uid="Debug_UploadLabel" Grid.Row="3" Opacity="0.7" />
+                    <TextBlock
+                        x:Uid="Debug_UploadValue"
+                        Grid.Row="3"
+                        Grid.Column="1"
+                        TextWrapping="Wrap" />
+
+                    <TextBlock x:Uid="Debug_PortLabel" Grid.Row="4" Opacity="0.7" />
+                    <TextBlock
+                        x:Uid="Debug_PortValue"
+                        Grid.Row="4"
+                        Grid.Column="1"
+                        TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button x:Uid="Debug_CopyDiagnostics" Click="OnCopyDiagnosticsClick" />
+                <TextBlock
+                    x:Name="CopyFeedback"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <TextBlock x:Uid="Debug_Note" Style="{StaticResource CaptionTextStyle}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

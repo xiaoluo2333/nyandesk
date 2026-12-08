@@ -1,0 +1,222 @@
+using System.Globalization;
+using System.Runtime.Versioning;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using NyanDesk.Core.Devices;
+using NyanDesk.Ipc;
+
+namespace NyanDesk.Service;
+
+/// <summary>Entry point for the NyanDesk Windows service.</summary>
+[SupportedOSPlatform("windows")]
+public static class Program
+{
+    /// <summary>SCM service name.</summary>
+    public const string ServiceName = "NyanDesk";
+
+    /// <summary>Runs the service or a diagnostic command.</summary>
+    public static async Task<int> Main(string[] args)
+    {
+        ServiceOptions options;
+        try
+        {
+            options = ServiceOptions.Parse(args);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            PrintUsage();
+            return 2;
+        }
+
+        if (options.ShowHelp)
+        {
+            PrintUsage();
+            return 0;
+        }
+
+        if (options.PrintIdentity)
+        {
+            return await PrintIdentityAsync(options).ConfigureAwait(false);
+        }
+
+        if (options.QueryIdentity)
+        {
+            return await QueryIdentityAsync().ConfigureAwait(false);
+        }
+
+        return await RunServiceAsync(options).ConfigureAwait(false);
+    }
+
+    private static async Task<int> QueryIdentityAsync()
+    {
+        try
+        {
+            await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(
+                IpcConstants.ServicePipeName,
+                TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            IdentityResultPayload identity = await client.GetIdentityAsync().ConfigureAwait(false);
+            DeviceCode code = DeviceCode.Parse(identity.DeviceCode);
+
+            Console.WriteLine("deviceCode=" + code.ToDisplayString());
+            Console.WriteLine("deviceCodeCompact=" + identity.DeviceCode);
+            Console.WriteLine("publicKey=" + identity.PublicKey);
+            Console.WriteLine("fingerprint=" + identity.Fingerprint);
+            Console.WriteLine(
+                "collisionCounter=" + identity.CollisionCounter.ToString(CultureInfo.InvariantCulture));
+            return 0;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or IpcRemoteException or IpcProtocolException)
+        {
+            Console.Error.WriteLine("The local service is not reachable or has no identity.");
+            return 5;
+        }
+    }
+
+    private static async Task<int> PrintIdentityAsync(ServiceOptions options)
+    {
+        string root = options.DataRoot ?? ProgramDataLayout.DefaultRoot;
+        try
+        {
+            ProgramDataLayout.EnsureIdentityDirectory(root);
+            using var identityService = new DeviceIdentityService(
+                new DpapiDeviceIdentityStore(ProgramDataLayout.GetIdentityFilePath(root)));
+            DeviceIdentityInfo info = await identityService.GetOrCreateAsync().ConfigureAwait(false);
+
+            Console.WriteLine("deviceCode=" + info.DeviceCodeDisplay);
+            Console.WriteLine("deviceCodeCompact=" + info.DeviceCodeCompact);
+            Console.WriteLine("publicKey=" + info.PublicKeyBase64);
+            Console.WriteLine("fingerprint=" + info.FingerprintHex);
+            Console.WriteLine(
+                "collisionCounter=" + info.CollisionCounter.ToString(CultureInfo.InvariantCulture));
+            return 0;
+        }
+        catch (DeviceIdentityStoreException)
+        {
+            Console.Error.WriteLine("Device identity is unavailable.");
+            return 3;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Access to the data directory was denied.");
+            return 4;
+        }
+    }
+
+    private static async Task<int> RunServiceAsync(ServiceOptions options)
+    {
+        string root = options.DataRoot ?? ProgramDataLayout.DefaultRoot;
+        try
+        {
+            ProgramDataLayout.EnsureIdentityDirectory(root);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Unable to create or protect the data directory. Run as administrator or the service account.");
+            return 4;
+        }
+
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            Args = [],
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+
+        builder.Services.AddWindowsService(serviceOptions => serviceOptions.ServiceName = ServiceName);
+        builder.Logging.SetMinimumLevel(LogLevel.Information);
+
+        builder.Services.AddSingleton<IDeviceIdentityStore>(
+            new DpapiDeviceIdentityStore(ProgramDataLayout.GetIdentityFilePath(root)));
+        builder.Services.AddSingleton<DeviceIdentityService>();
+        builder.Services.AddSingleton<IIpcRequestHandler, ServiceIpcHandler>();
+        builder.Services.AddSingleton(serviceProvider =>
+        {
+            var handler = serviceProvider.GetRequiredService<IIpcRequestHandler>();
+            var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("NyanDesk.Ipc");
+            return new IpcPipeServer(
+                IpcConstants.ServicePipeName,
+                handler,
+                message => logger.LogDebug("IPC event {IpcEvent}", message));
+        });
+        builder.Services.AddHostedService<IpcServerHostedService>();
+
+        using IHost host = builder.Build();
+        await host.RunAsync().ConfigureAwait(false);
+        return 0;
+    }
+
+    private static void PrintUsage()
+    {
+        Console.WriteLine("NyanDesk.Service");
+        Console.WriteLine("用法:");
+        Console.WriteLine("  NyanDesk.Service.exe                          作为 Windows 服务运行");
+        Console.WriteLine("  NyanDesk.Service.exe --console                以控制台模式运行（本机调试）");
+        Console.WriteLine("  NyanDesk.Service.exe --print-identity [--data-dir <路径>]");
+        Console.WriteLine("  NyanDesk.Service.exe --query-identity         查询已运行服务的设备码");
+        Console.WriteLine("  NyanDesk.Service.exe --help");
+        Console.WriteLine("说明: 设备私钥以 DPAPI 加密保存；设备码与公钥指纹是公开标识。");
+    }
+
+    private sealed class ServiceOptions
+    {
+        public string? DataRoot { get; private init; }
+
+        public bool PrintIdentity { get; private init; }
+
+        public bool QueryIdentity { get; private init; }
+
+        public bool ShowHelp { get; private init; }
+
+        public static ServiceOptions Parse(string[] args)
+        {
+            string? dataRoot = null;
+            bool printIdentity = false;
+            bool queryIdentity = false;
+            bool showHelp = false;
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                switch (arg)
+                {
+                    case "--data-dir":
+                        if (i + 1 >= args.Length)
+                        {
+                            throw new ArgumentException("--data-dir 需要一个路径参数。");
+                        }
+
+                        dataRoot = Path.GetFullPath(args[++i]);
+                        break;
+
+                    case "--print-identity":
+                        printIdentity = true;
+                        break;
+
+                    case "--query-identity":
+                        queryIdentity = true;
+                        break;
+
+                    case "--console":
+                        break;
+
+                    case "--help":
+                    case "-h":
+                        showHelp = true;
+                        break;
+
+                    default:
+                        throw new ArgumentException($"未知参数: {arg}");
+                }
+            }
+
+            return new ServiceOptions
+            {
+                DataRoot = dataRoot,
+                PrintIdentity = printIdentity,
+                QueryIdentity = queryIdentity,
+                ShowHelp = showHelp,
+            };
+        }
+    }
+}

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="NyanDesk.Desktop.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer>
+        <StackPanel
+            MaxWidth="1000"
+            Padding="28,20,28,36"
+            HorizontalAlignment="Left"
+            Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="Settings_Title" Style="{StaticResource PageTitleTextStyle}" />
+                <TextBlock x:Uid="Settings_Subtitle" Style="{StaticResource PageSubtitleTextStyle}" />
+            </StackPanel>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Settings_AppearanceHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Uid="Settings_ThemeLabel" Opacity="0.7" />
+                        <TextBlock x:Uid="Settings_ThemeValue" Grid.Column="1" />
+                        <TextBlock
+                            x:Uid="Settings_ThemeNote"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Style="{StaticResource CaptionTextStyle}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Settings_SecurityHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Uid="Settings_PrivateKeyLabel" Opacity="0.7" />
+                        <TextBlock
+                            x:Uid="Settings_PrivateKeyValue"
+                            Grid.Column="1"
+                            TextWrapping="Wrap" />
+
+                        <TextBlock
+                            x:Uid="Settings_ApprovalLabel"
+                            Grid.Row="1"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Uid="Settings_ApprovalValue"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Settings_ServiceHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Uid="Settings_ServiceStatusLabel" Opacity="0.7" />
+                        <TextBlock x:Name="ServiceStatusValue" Grid.Column="1" />
+
+                        <TextBlock
+                            x:Uid="Settings_PipeLabel"
+                            Grid.Row="1"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="PipeValue"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True" />
+
+                        <TextBlock
+                            x:Uid="Settings_DataDirLabel"
+                            Grid.Row="2"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Uid="Settings_DataDirValue"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Uid="Settings_NotImplemented" Style="{StaticResource CaptionTextStyle}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

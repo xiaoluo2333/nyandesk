@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "NyanDesk dependency license allowlist. See docs/adr/0001-license-and-dependency-allowlist.md.",
+  "allowlist": [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "ISC",
+    "CC0-1.0",
+    "Unlicense",
+    "MS-PL",
+    "Zlib",
+    "Public Domain",
+    "PostgreSQL"
+  ],
+  "platformSdkPackagePrefixes": [
+    "Microsoft.WindowsAppSDK",
+    "Microsoft.Windows.AI",
+    "Microsoft.Windows.SDK.BuildTools",
+    "Microsoft.Windows.SDK.NET",
+    "Microsoft.Windows.CsWinRT",
+    "Microsoft.Web.WebView2",
+    "Microsoft.Windows.SDK.NET.Ref",
+    "Microsoft.Windows.SDK.BuildTools.MSIX"
+  ],
+  "licenseOverrides": {
+    "Microsoft.WindowsAppSDK": "Platform-SDK-Exception",
+    "Microsoft.Windows.AI.MachineLearning": "Platform-SDK-Exception",
+    "Microsoft.Windows.SDK.BuildTools": "Platform-SDK-Exception",
+    "Microsoft.Windows.SDK.NET.Ref": "Platform-SDK-Exception",
+    "Microsoft.Windows.CsWinRT": "Platform-SDK-Exception",
+    "xunit.abstractions": "Apache-2.0"
+  }
+}

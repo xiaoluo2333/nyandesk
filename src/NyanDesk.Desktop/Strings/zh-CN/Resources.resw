@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Nav_Home.Content" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Nav_Devices.Content" xml:space="preserve">
+    <value>设备</value>
+  </data>
+  <data name="Nav_Settings.Content" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Nav_About.Content" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Nav_Debug" xml:space="preserve">
+    <value>调试</value>
+  </data>
+
+  <data name="TitleBar_ServiceUnknown.Text" xml:space="preserve">
+    <value>服务状态未知</value>
+  </data>
+  <data name="TitleBar_ServiceOnline.Text" xml:space="preserve">
+    <value>服务已连接</value>
+  </data>
+  <data name="TitleBar_ServiceOffline.Text" xml:space="preserve">
+    <value>服务不可用</value>
+  </data>
+
+  <data name="Status_Available" xml:space="preserve">
+    <value>正在运行</value>
+  </data>
+  <data name="Status_Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+
+  <data name="Home_Title.Text" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Home_Subtitle.Text" xml:space="preserve">
+    <value>设备码、连接与运行状态</value>
+  </data>
+  <data name="Home_DeviceCodeHeader.Text" xml:space="preserve">
+    <value>本机设备码</value>
+  </data>
+  <data name="Home_Loading.Text" xml:space="preserve">
+    <value>正在读取设备身份…</value>
+  </data>
+  <data name="Home_ServiceUnavailable.Text" xml:space="preserve">
+    <value>无法连接 NyanDesk 服务</value>
+  </data>
+  <data name="Home_ServiceUnavailableHint.Text" xml:space="preserve">
+    <value>请确认 NyanDesk 服务已安装并正在运行。界面不会伪造或缓存设备码。</value>
+  </data>
+  <data name="Home_Retry.Content" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Home_DeviceCodeCaption.Text" xml:space="preserve">
+    <value>设备码是公开标识，不是密码，可以安全地展示或分享。</value>
+  </data>
+  <data name="Home_Copy.Content" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Home_ShowQr.Content" xml:space="preserve">
+    <value>二维码</value>
+  </data>
+  <data name="Home_Copied" xml:space="preserve">
+    <value>已复制设备码</value>
+  </data>
+  <data name="Home_ConnectHeader.Text" xml:space="preserve">
+    <value>连接其他设备</value>
+  </data>
+  <data name="Home_ConnectCodeBox.PlaceholderText" xml:space="preserve">
+    <value>输入 9 位设备码</value>
+  </data>
+  <data name="Home_VerificationCodeBox.PlaceholderText" xml:space="preserve">
+    <value>验证码</value>
+  </data>
+  <data name="Home_ConnectButton.Content" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Home_ConnectNotAvailable.Text" xml:space="preserve">
+    <value>远程连接与验证码将在 M3 实现。</value>
+  </data>
+  <data name="Home_StatusHeader.Text" xml:space="preserve">
+    <value>运行状态</value>
+  </data>
+  <data name="Home_StatusServiceLabel.Text" xml:space="preserve">
+    <value>服务</value>
+  </data>
+  <data name="Home_StatusTransportLabel.Text" xml:space="preserve">
+    <value>传输</value>
+  </data>
+  <data name="Home_StatusTransportValue.Text" xml:space="preserve">
+    <value>尚未建立（M3）</value>
+  </data>
+  <data name="Home_StatusSecurityLabel.Text" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="Home_StatusSecurityValue.Text" xml:space="preserve">
+    <value>端到端加密与零知识中继将在 M3 启用。</value>
+  </data>
+  <data name="Home_SecurityNotice.Text" xml:space="preserve">
+    <value>默认无遥测。设备私钥由 DPAPI 保护，不写入日志，也不通过 IPC 暴露。</value>
+  </data>
+  <data name="Home_QrTitle" xml:space="preserve">
+    <value>设备二维码</value>
+  </data>
+  <data name="Home_QrHint" xml:space="preserve">
+    <value>用主控端扫描。二维码只包含设备码、公钥与指纹，不含私钥。</value>
+  </data>
+  <data name="Home_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+
+  <data name="Devices_Title.Text" xml:space="preserve">
+    <value>设备</value>
+  </data>
+  <data name="Devices_Subtitle.Text" xml:space="preserve">
+    <value>已配对与最近连接的设备</value>
+  </data>
+  <data name="Devices_EmptyTitle.Text" xml:space="preserve">
+    <value>还没有设备</value>
+  </data>
+  <data name="Devices_EmptyBody.Text" xml:space="preserve">
+    <value>设备列表、配对与连接将在 M3/M4 提供。现在可以在首页查看并分享本机设备码。</value>
+  </data>
+
+  <data name="Settings_Title.Text" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Settings_Subtitle.Text" xml:space="preserve">
+    <value>安全、服务与外观</value>
+  </data>
+  <data name="Settings_AppearanceHeader.Text" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="Settings_ThemeLabel.Text" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="Settings_ThemeValue.Text" xml:space="preserve">
+    <value>跟随系统（M1）</value>
+  </data>
+  <data name="Settings_ThemeNote.Text" xml:space="preserve">
+    <value>主题切换与动效设置将在 M2 提供。</value>
+  </data>
+  <data name="Settings_SecurityHeader.Text" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="Settings_PrivateKeyLabel.Text" xml:space="preserve">
+    <value>设备私钥</value>
+  </data>
+  <data name="Settings_PrivateKeyValue.Text" xml:space="preserve">
+    <value>使用 Windows DPAPI 加密，仅服务账户可解密。</value>
+  </data>
+  <data name="Settings_ApprovalLabel.Text" xml:space="preserve">
+    <value>连接审批</value>
+  </data>
+  <data name="Settings_ApprovalValue.Text" xml:space="preserve">
+    <value>连接审批、验证码与权限模板将在 M3 提供。</value>
+  </data>
+  <data name="Settings_ServiceHeader.Text" xml:space="preserve">
+    <value>服务</value>
+  </data>
+  <data name="Settings_ServiceStatusLabel.Text" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Settings_PipeLabel.Text" xml:space="preserve">
+    <value>本地管道</value>
+  </data>
+  <data name="Settings_DataDirLabel.Text" xml:space="preserve">
+    <value>数据目录</value>
+  </data>
+  <data name="Settings_DataDirValue.Text" xml:space="preserve">
+    <value>%ProgramData%\NyanDesk</value>
+  </data>
+  <data name="Settings_NotImplemented.Text" xml:space="preserve">
+    <value>采集、编码、网络与音频设置将在后续里程碑加入。M1 不监听任何网络端口。</value>
+  </data>
+
+  <data name="About_Title.Text" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="About_Subtitle.Text" xml:space="preserve">
+    <value>NyanDesk 喵桌</value>
+  </data>
+  <data name="About_VersionLabel.Text" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="About_BuildLabel.Text" xml:space="preserve">
+    <value>构建</value>
+  </data>
+  <data name="About_CommitLabel.Text" xml:space="preserve">
+    <value>提交</value>
+  </data>
+  <data name="About_RuntimeLabel.Text" xml:space="preserve">
+    <value>运行时</value>
+  </data>
+  <data name="About_SecurityHeader.Text" xml:space="preserve">
+    <value>安全说明</value>
+  </data>
+  <data name="About_SecurityBody.Text" xml:space="preserve">
+    <value>设备私钥由 DPAPI 保护；本地 IPC 使用 ACL 与 HMAC-SHA256。远程画面、输入与文件的端到端加密将在 M3 启用。</value>
+  </data>
+  <data name="About_LicenseLabel.Text" xml:space="preserve">
+    <value>代码许可</value>
+  </data>
+  <data name="About_LicenseValue.Text" xml:space="preserve">
+    <value>Apache-2.0。Copyright 2026 xiaoluo2333。</value>
+  </data>
+  <data name="About_ThirdPartyLabel.Text" xml:space="preserve">
+    <value>第三方组件</value>
+  </data>
+  <data name="About_ThirdPartyValue.Text" xml:space="preserve">
+    <value>运行时依赖仅使用 MIT / BSD / Apache-2.0 等宽松许可；详见仓库的 THIRD_PARTY_NOTICES.md。</value>
+  </data>
+  <data name="About_NoTelemetry.Text" xml:space="preserve">
+    <value>默认无遥测、无云依赖、无第三方分析脚本。</value>
+  </data>
+  <data name="About_Repo.Content" xml:space="preserve">
+    <value>GitHub 仓库</value>
+  </data>
+  <data name="About_Notices.Content" xml:space="preserve">
+    <value>第三方声明</value>
+  </data>
+
+  <data name="Debug_Title.Text" xml:space="preserve">
+    <value>调试</value>
+  </data>
+  <data name="Debug_Subtitle.Text" xml:space="preserve">
+    <value>仅在本机、以 --debug 启动时可用</value>
+  </data>
+  <data name="Debug_Warning.Title" xml:space="preserve">
+    <value>调试模式</value>
+  </data>
+  <data name="Debug_Warning.Message" xml:space="preserve">
+    <value>此页面只在本机显示。不要开放远程调试端口，不要把调试日志上传到不可信服务器。生产快捷方式不带 --debug。</value>
+  </data>
+  <data name="Debug_FlagLabel.Text" xml:space="preserve">
+    <value>调试标志</value>
+  </data>
+  <data name="Debug_FlagValue.Text" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="Debug_PipeLabel.Text" xml:space="preserve">
+    <value>本地管道</value>
+  </data>
+  <data name="Debug_LogLevelLabel.Text" xml:space="preserve">
+    <value>日志等级</value>
+  </data>
+  <data name="Debug_LogLevelValue.Text" xml:space="preserve">
+    <value>Information（默认）</value>
+  </data>
+  <data name="Debug_UploadLabel.Text" xml:space="preserve">
+    <value>日志回传</value>
+  </data>
+  <data name="Debug_UploadValue.Text" xml:space="preserve">
+    <value>未实现（M7）</value>
+  </data>
+  <data name="Debug_PortLabel.Text" xml:space="preserve">
+    <value>远程调试端口</value>
+  </data>
+  <data name="Debug_PortValue.Text" xml:space="preserve">
+    <value>未实现；将来仅绑定 127.0.0.1 / ::1。</value>
+  </data>
+  <data name="Debug_CopyDiagnostics.Content" xml:space="preserve">
+    <value>复制诊断信息</value>
+  </data>
+  <data name="Debug_Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="Debug_Note.Text" xml:space="preserve">
+    <value>不显示密钥、验证码、令牌或屏幕内容。</value>
+  </data>
+</root>

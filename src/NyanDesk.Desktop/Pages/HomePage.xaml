@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="NyanDesk.Desktop.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer>
+        <StackPanel
+            MaxWidth="1000"
+            Padding="28,20,28,36"
+            HorizontalAlignment="Left"
+            Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="Home_Title" Style="{StaticResource PageTitleTextStyle}" />
+                <TextBlock x:Uid="Home_Subtitle" Style="{StaticResource PageSubtitleTextStyle}" />
+            </StackPanel>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Home_DeviceCodeHeader" Style="{StaticResource SectionTitleTextStyle}" />
+
+                    <StackPanel x:Name="LoadingState" Orientation="Horizontal" Spacing="10">
+                        <ProgressRing Width="18" Height="18" IsActive="True" />
+                        <TextBlock
+                            x:Uid="Home_Loading"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="UnavailableState" Spacing="8" Visibility="Collapsed">
+                        <TextBlock x:Uid="Home_ServiceUnavailable" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="Home_ServiceUnavailableHint" Style="{StaticResource CaptionTextStyle}" />
+                        <Button x:Uid="Home_Retry" Click="OnRetryClick" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="IdentityState" Spacing="10" Visibility="Collapsed">
+                        <TextBlock x:Name="DeviceCodeText" Style="{StaticResource DeviceCodeTextStyle}" />
+                        <TextBlock x:Uid="Home_DeviceCodeCaption" Style="{StaticResource CaptionTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Home_Copy" Click="OnCopyClick" />
+                            <Button x:Uid="Home_ShowQr" Click="OnQrClick" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="CopyFeedback"
+                            Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Grid.Column="0"
+                    Padding="20"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Uid="Home_ConnectHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                        <TextBox x:Name="ConnectCodeBox" x:Uid="Home_ConnectCodeBox" />
+                        <TextBox x:Name="VerificationCodeBox" x:Uid="Home_VerificationCodeBox" />
+                        <Button x:Uid="Home_ConnectButton" IsEnabled="False" />
+                        <TextBlock x:Uid="Home_ConnectNotAvailable" Style="{StaticResource CaptionTextStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Grid.Column="1"
+                    Padding="20"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Uid="Home_StatusHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                        <Grid ColumnSpacing="12" RowSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="Home_StatusServiceLabel" Opacity="0.7" />
+                            <TextBlock x:Name="ServiceValueText" Grid.Column="1" />
+
+                            <TextBlock
+                                x:Uid="Home_StatusTransportLabel"
+                                Grid.Row="1"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Uid="Home_StatusTransportValue"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Home_StatusSecurityLabel"
+                                Grid.Row="2"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Uid="Home_StatusSecurityValue"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock x:Uid="Home_SecurityNotice" Style="{StaticResource CaptionTextStyle}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Nav_Home.Content" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Nav_Devices.Content" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Nav_Settings.Content" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Nav_About.Content" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Nav_Debug" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+
+  <data name="TitleBar_ServiceUnknown.Text" xml:space="preserve">
+    <value>Service status unknown</value>
+  </data>
+  <data name="TitleBar_ServiceOnline.Text" xml:space="preserve">
+    <value>Service connected</value>
+  </data>
+  <data name="TitleBar_ServiceOffline.Text" xml:space="preserve">
+    <value>Service unavailable</value>
+  </data>
+
+  <data name="Status_Available" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Status_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+
+  <data name="Home_Title.Text" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Home_Subtitle.Text" xml:space="preserve">
+    <value>Device code, connection and runtime status</value>
+  </data>
+  <data name="Home_DeviceCodeHeader.Text" xml:space="preserve">
+    <value>This device code</value>
+  </data>
+  <data name="Home_Loading.Text" xml:space="preserve">
+    <value>Reading device identity…</value>
+  </data>
+  <data name="Home_ServiceUnavailable.Text" xml:space="preserve">
+    <value>Cannot reach the NyanDesk service</value>
+  </data>
+  <data name="Home_ServiceUnavailableHint.Text" xml:space="preserve">
+    <value>Make sure the NyanDesk service is installed and running. The UI never fabricates or caches a device code.</value>
+  </data>
+  <data name="Home_Retry.Content" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Home_DeviceCodeCaption.Text" xml:space="preserve">
+    <value>The device code is a public label, not a password. It is safe to show or share.</value>
+  </data>
+  <data name="Home_Copy.Content" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Home_ShowQr.Content" xml:space="preserve">
+    <value>QR code</value>
+  </data>
+  <data name="Home_Copied" xml:space="preserve">
+    <value>Device code copied</value>
+  </data>
+  <data name="Home_ConnectHeader.Text" xml:space="preserve">
+    <value>Connect to another device</value>
+  </data>
+  <data name="Home_ConnectCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Enter a 9-digit device code</value>
+  </data>
+  <data name="Home_VerificationCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Verification code</value>
+  </data>
+  <data name="Home_ConnectButton.Content" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Home_ConnectNotAvailable.Text" xml:space="preserve">
+    <value>Remote connection and verification codes arrive in M3.</value>
+  </data>
+  <data name="Home_StatusHeader.Text" xml:space="preserve">
+    <value>Runtime status</value>
+  </data>
+  <data name="Home_StatusServiceLabel.Text" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="Home_StatusTransportLabel.Text" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="Home_StatusTransportValue.Text" xml:space="preserve">
+    <value>Not established (M3)</value>
+  </data>
+  <data name="Home_StatusSecurityLabel.Text" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Home_StatusSecurityValue.Text" xml:space="preserve">
+    <value>End-to-end encryption and zero-knowledge relay arrive in M3.</value>
+  </data>
+  <data name="Home_SecurityNotice.Text" xml:space="preserve">
+    <value>No telemetry by default. The device private key is protected by DPAPI, never logged, and never exposed over IPC.</value>
+  </data>
+  <data name="Home_QrTitle" xml:space="preserve">
+    <value>Device QR code</value>
+  </data>
+  <data name="Home_QrHint" xml:space="preserve">
+    <value>Scan with a controller app. The QR code contains only the device code, public key and fingerprint — never the private key.</value>
+  </data>
+  <data name="Home_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+
+  <data name="Devices_Title.Text" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Devices_Subtitle.Text" xml:space="preserve">
+    <value>Paired and recently connected devices</value>
+  </data>
+  <data name="Devices_EmptyTitle.Text" xml:space="preserve">
+    <value>No devices yet</value>
+  </data>
+  <data name="Devices_EmptyBody.Text" xml:space="preserve">
+    <value>Device list, pairing and connections arrive in M3/M4. For now you can view and share this device's code on the Home page.</value>
+  </data>
+
+  <data name="Settings_Title.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Settings_Subtitle.Text" xml:space="preserve">
+    <value>Security, service and appearance</value>
+  </data>
+  <data name="Settings_AppearanceHeader.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Settings_ThemeLabel.Text" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Settings_ThemeValue.Text" xml:space="preserve">
+    <value>Follow system (M1)</value>
+  </data>
+  <data name="Settings_ThemeNote.Text" xml:space="preserve">
+    <value>Theme switching and motion settings arrive in M2.</value>
+  </data>
+  <data name="Settings_SecurityHeader.Text" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Settings_PrivateKeyLabel.Text" xml:space="preserve">
+    <value>Device private key</value>
+  </data>
+  <data name="Settings_PrivateKeyValue.Text" xml:space="preserve">
+    <value>Encrypted with Windows DPAPI; only the service account can decrypt it.</value>
+  </data>
+  <data name="Settings_ApprovalLabel.Text" xml:space="preserve">
+    <value>Connection approval</value>
+  </data>
+  <data name="Settings_ApprovalValue.Text" xml:space="preserve">
+    <value>Connection approval, verification codes and permission templates arrive in M3.</value>
+  </data>
+  <data name="Settings_ServiceHeader.Text" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="Settings_ServiceStatusLabel.Text" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Settings_PipeLabel.Text" xml:space="preserve">
+    <value>Local pipe</value>
+  </data>
+  <data name="Settings_DataDirLabel.Text" xml:space="preserve">
+    <value>Data directory</value>
+  </data>
+  <data name="Settings_DataDirValue.Text" xml:space="preserve">
+    <value>%ProgramData%\NyanDesk</value>
+  </data>
+  <data name="Settings_NotImplemented.Text" xml:space="preserve">
+    <value>Capture, encoding, network and audio settings follow in later milestones. M1 listens on no network ports.</value>
+  </data>
+
+  <data name="About_Title.Text" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="About_Subtitle.Text" xml:space="preserve">
+    <value>NyanDesk</value>
+  </data>
+  <data name="About_VersionLabel.Text" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="About_BuildLabel.Text" xml:space="preserve">
+    <value>Build</value>
+  </data>
+  <data name="About_CommitLabel.Text" xml:space="preserve">
+    <value>Commit</value>
+  </data>
+  <data name="About_RuntimeLabel.Text" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="About_SecurityHeader.Text" xml:space="preserve">
+    <value>Security notes</value>
+  </data>
+  <data name="About_SecurityBody.Text" xml:space="preserve">
+    <value>The device private key is protected by DPAPI; local IPC uses ACLs and HMAC-SHA256. End-to-end encryption for screen, input and files arrives in M3.</value>
+  </data>
+  <data name="About_LicenseLabel.Text" xml:space="preserve">
+    <value>Code license</value>
+  </data>
+  <data name="About_LicenseValue.Text" xml:space="preserve">
+    <value>Apache-2.0. Copyright 2026 xiaoluo2333.</value>
+  </data>
+  <data name="About_ThirdPartyLabel.Text" xml:space="preserve">
+    <value>Third-party components</value>
+  </data>
+  <data name="About_ThirdPartyValue.Text" xml:space="preserve">
+    <value>Runtime dependencies use permissive licenses only (MIT / BSD / Apache-2.0). See THIRD_PARTY_NOTICES.md in the repository.</value>
+  </data>
+  <data name="About_NoTelemetry.Text" xml:space="preserve">
+    <value>No telemetry, no cloud dependency and no third-party analytics by default.</value>
+  </data>
+  <data name="About_Repo.Content" xml:space="preserve">
+    <value>GitHub repository</value>
+  </data>
+  <data name="About_Notices.Content" xml:space="preserve">
+    <value>Third-party notices</value>
+  </data>
+
+  <data name="Debug_Title.Text" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="Debug_Subtitle.Text" xml:space="preserve">
+    <value>Available only locally with --debug</value>
+  </data>
+  <data name="Debug_Warning.Title" xml:space="preserve">
+    <value>Debug mode</value>
+  </data>
+  <data name="Debug_Warning.Message" xml:space="preserve">
+    <value>This page is local-only. Do not expose a remote debug port or upload debug logs to untrusted servers. Production shortcuts never include --debug.</value>
+  </data>
+  <data name="Debug_FlagLabel.Text" xml:space="preserve">
+    <value>Debug flag</value>
+  </data>
+  <data name="Debug_FlagValue.Text" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Debug_PipeLabel.Text" xml:space="preserve">
+    <value>Local pipe</value>
+  </data>
+  <data name="Debug_LogLevelLabel.Text" xml:space="preserve">
+    <value>Log level</value>
+  </data>
+  <data name="Debug_LogLevelValue.Text" xml:space="preserve">
+    <value>Information (default)</value>
+  </data>
+  <data name="Debug_UploadLabel.Text" xml:space="preserve">
+    <value>Log upload</value>
+  </data>
+  <data name="Debug_UploadValue.Text" xml:space="preserve">
+    <value>Not implemented (M7)</value>
+  </data>
+  <data name="Debug_PortLabel.Text" xml:space="preserve">
+    <value>Remote debug port</value>
+  </data>
+  <data name="Debug_PortValue.Text" xml:space="preserve">
+    <value>Not implemented; future versions bind to 127.0.0.1 / ::1 only.</value>
+  </data>
+  <data name="Debug_CopyDiagnostics.Content" xml:space="preserve">
+    <value>Copy diagnostics</value>
+  </data>
+  <data name="Debug_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Debug_Note.Text" xml:space="preserve">
+    <value>Never displays keys, verification codes, tokens or screen content.</value>
+  </data>
+</root>
