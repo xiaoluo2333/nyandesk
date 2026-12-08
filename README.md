@@ -51,7 +51,7 @@ pwsh ./tools/license-gate/license-gate.ps1
 
 ```powershell
 # 版本目录名必须与提交标题中的版本一致，例如 0.0.1-alpha-1a2b3c
-pwsh ./build/win_build.ps1 -Version 0.0.1-alpha-7a3c91 `
+pwsh ./build/win_build.ps1 -Version 0.0.1-alpha-dec0de `
   -Dotnet C:\Users\luowe\.local\share\dotnet10\dotnet.exe
 ```
 
