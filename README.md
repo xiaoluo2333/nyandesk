@@ -25,9 +25,11 @@ M1 交付范围：
 - `NyanDesk.Core`：Ed25519 设备身份、DPAPI 保护存储、9 位设备码、二维码载荷。
 - `NyanDesk.Ipc`：命名管道帧、HMAC 会话、ACL。
 - `NyanDesk.Service`：Windows 服务骨架、最小特权安装脚本。
+- `NyanDesk.Agent` / `NyanDesk.SecureHelper`：M1 占位进程（`--describe` 输出状态；不由服务启动、不申请 uiAccess）。
 - `NyanDesk.Desktop`：WinUI 3 壳、自定义标题栏、Mica、NavigationView、首页/设备/设置/关于、托盘、单实例、协议激活。
+- CI：GitHub Actions 构建、测试与许可证门禁（`.github/workflows/ci.yml`）。
 
-不包含：采集、编码、网络会话、UAC/安全桌面、文件/剪贴板/音频、Android/Web 客户端。
+不包含：采集、编码、网络会话、UAC/安全桌面、文件/剪贴板/音频、Android/Web 客户端；Agent/SecureHelper 仅占位。
 
 ## 构建
 

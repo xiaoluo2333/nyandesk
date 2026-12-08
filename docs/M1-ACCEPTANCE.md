@@ -14,8 +14,10 @@
 | M1-B | Ed25519 设备身份、DPAPI 存储、9 位设备码、二维码载荷 | 完成 |
 | M1-C | 命名管道帧、HMAC 会话、ACL、服务端/客户端 | 完成 |
 | M1-D | Windows 服务骨架、`--print-identity` / `--query-identity`、安装/卸载脚本 | 完成（管理员安装待人工） |
+| M1-D | `NyanDesk.Agent` / `NyanDesk.SecureHelper` 占位进程（`--describe`，不启动/不申请 uiAccess） | 完成 |
 | M1-E | WinUI 3 壳、自定义标题栏、Mica、NavigationView、首页/设备/设置/关于/调试、托盘、单实例、协议激活 | 完成（视觉/托盘待人工） |
 | M1-F | 自包含发布、许可证门禁、自动化测试、验收记录 | 完成 |
+| M1-F | GitHub Actions CI（构建、测试、许可证门禁） | 完成（首次推送后生效） |
 
 ## 2. 自动化验证结果
 
@@ -30,6 +32,8 @@
 | 单实例 + 协议激活 | 第二次启动 `nyandesk://connect?code=123456789` | 第二进程退出码 0；第一实例连接框显示 `123-456-789` |
 | 调试模式 | `--debug` | 标题栏显示 `DEBUG` |
 | 服务 IPC | 服务控制台 + `--query-identity` | 返回与 `--print-identity` 相同的设备码 |
+| 占位进程 | `NyanDesk.Agent.exe --describe`、`NyanDesk.SecureHelper.exe --describe` | 输出 `implemented=false`、`uiAccess=deferred`，不启动采集/输入 |
+| CI 工作流 | PyYAML 解析 `.github/workflows/ci.yml` + 本地等价命令 | 语法有效；首次推送后由 GitHub Actions 执行 |
 
 ## 3. 关键实现证据
 
