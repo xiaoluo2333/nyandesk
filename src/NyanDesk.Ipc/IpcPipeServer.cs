@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text.Json;
 
 namespace NyanDesk.Ipc;
 
@@ -283,6 +284,19 @@ public sealed class IpcPipeServer : IAsyncDisposable
                 await HandleGetIdentityAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case IpcMessageType.GetServerLoginState:
+                await HandleServerLoginStateAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case IpcMessageType.ServerKeyLogin:
+                await HandleServerKeyLoginAsync(server, sessionKey, message.Payload, cancellationToken)
+                    .ConfigureAwait(false);
+                break;
+
+            case IpcMessageType.ServerLogout:
+                await HandleServerLogoutAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
+                break;
+
             case IpcMessageType.Ping:
                 await IpcMessageCodec.WriteAsync(
                     server,
@@ -339,6 +353,133 @@ public sealed class IpcPipeServer : IAsyncDisposable
             sessionKey,
             cancellationToken).ConfigureAwait(false);
     }
+
+    private async ValueTask HandleServerLoginStateAsync(
+        NamedPipeServerStream server,
+        byte[] sessionKey,
+        CancellationToken cancellationToken)
+    {
+        await WriteServerLoginStateAsync(
+            server,
+            sessionKey,
+            _handler.GetServerLoginStateAsync,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleServerKeyLoginAsync(
+        NamedPipeServerStream server,
+        byte[] sessionKey,
+        byte[] requestPayload,
+        CancellationToken cancellationToken)
+    {
+        ServerLoginRequestPayload? request;
+        try
+        {
+            request = JsonSerializer.Deserialize(
+                requestPayload,
+                IpcJsonContext.Default.ServerLoginRequestPayload);
+        }
+        catch (JsonException)
+        {
+            await WriteErrorAsync(
+                server,
+                sessionKey,
+                IpcErrorCodes.InvalidRequest,
+                "Server login request is malformed.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (request is null)
+        {
+            await WriteErrorAsync(
+                server,
+                sessionKey,
+                IpcErrorCodes.InvalidRequest,
+                "Server login request is empty.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await WriteServerLoginStateAsync(
+            server,
+            sessionKey,
+            token => _handler.ServerKeyLoginAsync(request, token),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleServerLogoutAsync(
+        NamedPipeServerStream server,
+        byte[] sessionKey,
+        CancellationToken cancellationToken)
+    {
+        await WriteServerLoginStateAsync(
+            server,
+            sessionKey,
+            _handler.ServerLogoutAsync,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask WriteServerLoginStateAsync(
+        NamedPipeServerStream server,
+        byte[] sessionKey,
+        Func<CancellationToken, ValueTask<ServerLoginStatePayload>> action,
+        CancellationToken cancellationToken)
+    {
+        ServerLoginStatePayload payload;
+        try
+        {
+            payload = await action(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (IpcRemoteException ex)
+        {
+            _log?.Invoke($"ipc.server_login.{ex.Code}");
+            await WriteErrorAsync(
+                server,
+                sessionKey,
+                ex.Code,
+                ex.Message,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+#pragma warning disable CA1031 // The service must answer with a safe error instead of dropping the channel.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            _log?.Invoke("ipc.server_login.unavailable");
+            await WriteErrorAsync(
+                server,
+                sessionKey,
+                IpcErrorCodes.ServerLoginUnavailable,
+                "Server login state is unavailable.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await IpcMessageCodec.WriteAsync(
+            server,
+            IpcMessageType.ServerLoginState,
+            IpcPayloads.CreateServerLoginState(payload),
+            sessionKey,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static ValueTask WriteErrorAsync(
+        NamedPipeServerStream server,
+        byte[] sessionKey,
+        string code,
+        string message,
+        CancellationToken cancellationToken) =>
+        IpcMessageCodec.WriteAsync(
+            server,
+            IpcMessageType.Error,
+            IpcPayloads.CreateError(code, message),
+            sessionKey,
+            cancellationToken);
 
     private NamedPipeServerStream CreateServer()
     {

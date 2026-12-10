@@ -25,6 +25,7 @@ TestResults/
 secrets/
 appsettings.Local.json
 device-identity.bin
+server-login.bin
 
 # OS
 Thumbs.db
@@ -37,3 +38,11 @@ desktop.ini
 dist_windows/
 dist_android/
 dist_server/
+
+# Spec agent working artifacts (keep the spec/prototypes themselves)
+spec_agent/.screenshots/
+spec_agent/.uploads/
+spec_agent/.trae-html-share-packages/
+
+# Ad-hoc screenshots
+mmexport*.png

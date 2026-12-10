@@ -43,12 +43,101 @@
                         <TextBlock x:Uid="Home_DeviceCodeCaption" Style="{StaticResource CaptionTextStyle}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Uid="Home_Copy" Click="OnCopyClick" />
-                            <Button x:Uid="Home_ShowQr" Click="OnQrClick" />
                         </StackPanel>
                         <TextBlock
                             x:Name="CopyFeedback"
                             Foreground="{ThemeResource SystemFillColorSuccessBrush}"
                             Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Home_LoginHeader" Style="{StaticResource SectionTitleTextStyle}" />
+
+                    <StackPanel x:Name="LoginPanel" Spacing="10">
+                        <TextBlock x:Uid="Home_LoginDescription" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBox x:Name="ServerUrlBox" x:Uid="Home_ServerUrlBox" />
+                        <PasswordBox
+                            x:Name="ServerKeyBox"
+                            x:Uid="Home_ServerKeyBox"
+                            PasswordRevealMode="Peek" />
+                        <TextBlock
+                            x:Name="LoginError"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button x:Name="LoginButton" x:Uid="Home_LoginButton" Click="OnLoginClick" />
+                            <ProgressRing
+                                x:Name="LoginProgress"
+                                Width="18"
+                                Height="18"
+                                IsActive="False"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="LoggedInPanel" Spacing="12" Visibility="Collapsed">
+                        <TextBlock x:Uid="Home_LoggedInHeader" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="Home_LoggedInServerLabel" Opacity="0.7" />
+                            <TextBlock
+                                x:Name="LoggedInServerValue"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Home_LoggedInKeyLabel"
+                                Grid.Row="1"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Name="LoggedInKeyValue"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True" />
+
+                            <TextBlock
+                                x:Uid="Home_LoggedInFingerprintLabel"
+                                Grid.Row="2"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Name="LoggedInFingerprintValue"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Home_LoggedInAtLabel"
+                                Grid.Row="3"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Name="LoggedInAtValue"
+                                Grid.Row="3"
+                                Grid.Column="1" />
+                        </Grid>
+
+                        <TextBlock x:Uid="Home_LoggedInNote" Style="{StaticResource CaptionTextStyle}" />
+                        <Button x:Name="LogoutButton" x:Uid="Home_LogoutButton" Click="OnLogoutClick" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -67,11 +156,52 @@
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel Spacing="10">
-                        <TextBlock x:Uid="Home_ConnectHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                        <TextBox x:Name="ConnectCodeBox" x:Uid="Home_ConnectCodeBox" />
-                        <TextBox x:Name="VerificationCodeBox" x:Uid="Home_VerificationCodeBox" />
-                        <Button x:Uid="Home_ConnectButton" IsEnabled="False" />
-                        <TextBlock x:Uid="Home_ConnectNotAvailable" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock x:Uid="Home_StatusHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                        <Grid ColumnSpacing="12" RowSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="Home_StatusServiceLabel" Opacity="0.7" />
+                            <TextBlock x:Name="ServiceValueText" Grid.Column="1" />
+
+                            <TextBlock
+                                x:Uid="Home_StatusServerLabel"
+                                Grid.Row="1"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Name="ServerValueText"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Home_StatusTransportLabel"
+                                Grid.Row="2"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Uid="Home_StatusTransportValue"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Home_StatusSecurityLabel"
+                                Grid.Row="3"
+                                Opacity="0.7" />
+                            <TextBlock
+                                x:Uid="Home_StatusSecurityValue"
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
@@ -83,41 +213,8 @@
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel Spacing="10">
-                        <TextBlock x:Uid="Home_StatusHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                        <Grid ColumnSpacing="12" RowSpacing="6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock x:Uid="Home_StatusServiceLabel" Opacity="0.7" />
-                            <TextBlock x:Name="ServiceValueText" Grid.Column="1" />
-
-                            <TextBlock
-                                x:Uid="Home_StatusTransportLabel"
-                                Grid.Row="1"
-                                Opacity="0.7" />
-                            <TextBlock
-                                x:Uid="Home_StatusTransportValue"
-                                Grid.Row="1"
-                                Grid.Column="1"
-                                TextWrapping="Wrap" />
-
-                            <TextBlock
-                                x:Uid="Home_StatusSecurityLabel"
-                                Grid.Row="2"
-                                Opacity="0.7" />
-                            <TextBlock
-                                x:Uid="Home_StatusSecurityValue"
-                                Grid.Row="2"
-                                Grid.Column="1"
-                                TextWrapping="Wrap" />
-                        </Grid>
+                        <TextBlock x:Uid="Home_ConnectionHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                        <TextBlock x:Uid="Home_ConnectionBody" Style="{StaticResource CaptionTextStyle}" />
                     </StackPanel>
                 </Border>
             </Grid>

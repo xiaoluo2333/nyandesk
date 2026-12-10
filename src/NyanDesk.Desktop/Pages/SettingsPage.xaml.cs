@@ -1,11 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using NyanDesk.Core.Servers;
 using NyanDesk.Desktop.Services;
 using NyanDesk.Ipc;
 
 namespace NyanDesk.Desktop.Pages;
 
-/// <summary>Settings page. Editing arrives with M3 security and M2 capture settings.</summary>
+/// <summary>Settings page: server login, security and service status.</summary>
 public sealed partial class SettingsPage : Page
 {
     public SettingsPage()
@@ -19,7 +20,7 @@ public sealed partial class SettingsPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         App.State.Changed += OnAppStateChanged;
-        UpdateServiceStatus();
+        UpdateAll();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -27,9 +28,9 @@ public sealed partial class SettingsPage : Page
         App.State.Changed -= OnAppStateChanged;
     }
 
-    private void OnAppStateChanged(object? sender, EventArgs e) => UpdateServiceStatus();
+    private void OnAppStateChanged(object? sender, EventArgs e) => UpdateAll();
 
-    private void UpdateServiceStatus()
+    private void UpdateAll()
     {
         ServiceStatusValue.Text = App.State.ServiceStatus switch
         {
@@ -37,5 +38,24 @@ public sealed partial class SettingsPage : Page
             ServiceStatus.Unavailable => Strings.Get("Status_Unavailable"),
             _ => Strings.Get("Status_Unknown"),
         };
+
+        UpdateServer(App.State.ServerLogin);
+    }
+
+    private void UpdateServer(ServerLoginState? state)
+    {
+        if (state is not { IsLoggedIn: true })
+        {
+            ServerStatusValue.Text = Strings.Get("Status_NotLoggedIn");
+            ServerHostValue.Text = "—";
+            ServerKeyValue.Text = "—";
+            ServerFingerprintValue.Text = "—";
+            return;
+        }
+
+        ServerStatusValue.Text = Strings.Get("Status_LoggedIn");
+        ServerHostValue.Text = state.ServerHost ?? state.ServerUrl ?? "—";
+        ServerKeyValue.Text = state.KeyMasked ?? "—";
+        ServerFingerprintValue.Text = state.KeyFingerprintHex ?? "—";
     }
 }

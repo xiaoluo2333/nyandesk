@@ -13,7 +13,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\NyanDesk.ico</ApplicationIcon>
     <EnableMsixTooling>false</EnableMsixTooling>
-    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <DefaultLanguage>zh-Hans</DefaultLanguage>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <Description>NyanDesk Windows desktop shell (WinUI 3).</Description>
   </PropertyGroup>
 
@@ -22,7 +23,6 @@
     <PackageReference Include="H.NotifyIcon.WinUI" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
-    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
   <ItemGroup>
@@ -43,3 +43,5 @@
       Condition="Exists('$(TargetDir)$(TargetName).pri')" />
   </Target>
 </Project>
+
+

@@ -7,6 +7,7 @@
 | 资产 | 敏感度 | M1 是否已存在 |
 |---|---|---|
 | 设备私钥（Ed25519 seed） | 极高 | 是（DPAPI 文件） |
+| 服务器密钥（自托管服务器凭据） | 极高 | 是（DPAPI 文件，仅掩码/指纹出服务） |
 | 9 位设备码 | 低（公开标识） | 是 |
 | 验证码/密码 | 极高 | 否（M3+） |
 | 屏幕画面、输入、文件、剪贴板 | 极高 | 否 |
@@ -32,7 +33,9 @@
 |---|---|---|---|
 | 私钥泄露 | 攻击者读取身份文件 | DPAPI（CurrentUser/LocalSystem）加密；目录 ACL 仅 SYSTEM+Administrators；日志禁止输出 seed | 本机管理员/内核可解密（Spec §4.4 非目标） |
 | 身份伪造 | 替换身份文件 | DPAPI 完整性校验；加载时校验公钥与 seed 一致；文件损坏即拒绝启动身份 | 拥有 SYSTEM 的攻击者可替换 |
-| IPC 冒充 | 标准用户连接服务管道 | 管道 ACL 仅本地 Authenticated Users，拒绝 NetworkSid；SID 非空校验；HMAC 保护消息完整性 | 同机用户可以查询公开设备码 |
+| 服务器密钥泄露 | 攻击者读取 `server-login.bin` 或日志 | DPAPI 加密；目录 ACL 仅 SYSTEM+Administrators；IPC 只返回掩码与 SHA-256 指纹；日志禁止输出密钥 | 本机管理员/内核可解密；LocalSystem 可读 |
+| 服务器登录被替换 | 本地用户通过 IPC 写入恶意服务器地址 | 登录需显式提交地址与密钥；服务端校验 HTTPS/密钥格式；UI 显示主机与指纹 | M1 未区分调用者权限，本地认证用户可覆盖登录（M3 前加授权） |
+| IPC 冒充 | 标准用户连接服务管道 | 管道 ACL 仅本地 Authenticated Users，拒绝 NetworkSid；SID 非空校验；HMAC 保护消息完整性 | 同机用户可以查询公开设备码与登录掩码 |
 | IPC 注入/越界 | 发送超长/截断帧 | 1 MiB 上限、分配前校验、超限断开 | 无 |
 | 设备码碰撞 | 两个设备派生相同码 | `collisionCounter` 递增 + 服务端唯一性校验（M3） | M1 本地无服务端校验 |
 | 供应链投毒 | 引入 GPL/恶意包 | 精确版本锁定；license gate；THIRD_PARTY_NOTICES；NuGet 源限定 | 上游包本身后门 |
@@ -45,7 +48,7 @@
 - **Spoofing**：设备身份由 DPAPI 保护；IPC 依赖 ACL+SID，M1 不宣称强身份。
 - **Tampering**：IPC HMAC；DPAPI 完整性。
 - **Repudiation**：M1 无审计；M3 起追加哈希链审计。
-- **Information disclosure**：日志脱敏；不记录 seed、设备码可选；二维码只含公钥指纹。
+- **Information disclosure**：日志脱敏；不记录 seed、设备码或服务器密钥；服务器密钥只以掩码与指纹出服务。
 - **Denial of service**：IPC 连接数上限、超时；服务崩溃由 SCM 重启。
 - **Elevation of privilege**：服务 LocalSystem 但最小特权（`sc privs`）；UI Medium IL；无 uiAccess 助手（M5）。
 - **Replay**：IPC 每连接随机 nonce 派生会话密钥；M3 数据面使用序列窗口。
@@ -61,4 +64,5 @@
 ## 6. 评审记录
 
 - 2026-12-08：实现 Agent 依据 Spec §4 生成 M1 版本；人工评审待补。
+- 2026-12-09：按 ADR-0005 移除二维码/设备绑定，新增服务器密钥资产与登录替换威胁；M1 登录仅本地凭据登记，网络认证在 M3 实现。
 - 新增依赖/新增网络面/新增提权路径时必须更新本文件并在 PR 描述中引用。

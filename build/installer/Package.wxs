@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="NyanDesk"
+    Manufacturer="xiaoluo2333"
+    Version="$(var.MsiVersion)"
+    UpgradeCode="{B7E3B1C4-5D2A-4F6E-9C8D-1A2B3C4D5E6F}"
+    Scope="perMachine"
+    Language="2052"
+    Codepage="65001">
+
+    <SummaryInformation Description="NyanDesk $(var.VersionLabel)" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of NyanDesk is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/xiaoluo2333/nyandesk" />
+
+    <Launch Condition="VersionNT64" Message="NyanDesk requires 64-bit Windows." />
+
+    <Feature Id="Main" Title="NyanDesk" Level="1">
+      <ComponentGroupRef Id="DesktopFiles" />
+      <ComponentGroupRef Id="ServiceComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="ProtocolNyandesk" />
+      <ComponentRef Id="ProtocolXlrd" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="DesktopFiles" Directory="DESKTOPDIR">
+      <Files Include="$(var.DesktopDir)\**" />
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="StartMenuShortcut" Directory="DESKTOPDIR" Guid="*" Bitness="always64">
+      <RegistryValue
+        Root="HKLM"
+        Key="SOFTWARE\NyanDesk"
+        Name="Installed"
+        Type="integer"
+        Value="1"
+        KeyPath="yes" />
+      <Shortcut
+        Id="NyanDeskStartMenuShortcut"
+        Directory="ProgramMenuFolder"
+        Name="NyanDesk"
+        Description="NyanDesk 喵桌"
+        Target="[DESKTOPDIR]NyanDesk.Desktop.exe"
+        WorkingDirectory="DESKTOPDIR" />
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="ProtocolNyandesk" Directory="DESKTOPDIR" Guid="*" Bitness="always64">
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\nyandesk">
+        <RegistryValue Type="string" Value="URL:NyanDesk Protocol" KeyPath="yes" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryKey Key="shell\open\command">
+          <RegistryValue
+            Type="string"
+            Value="&quot;[DESKTOPDIR]NyanDesk.Desktop.exe&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </RegistryKey>
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="ProtocolXlrd" Directory="DESKTOPDIR" Guid="*" Bitness="always64">
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\xlrd">
+        <RegistryValue Type="string" Value="URL:NyanDesk Protocol" KeyPath="yes" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryKey Key="shell\open\command">
+          <RegistryValue
+            Type="string"
+            Value="&quot;[DESKTOPDIR]NyanDesk.Desktop.exe&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </RegistryKey>
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="NyanDesk">
+        <Directory Id="DESKTOPDIR" Name="desktop" />
+        <Directory Id="SERVICEDIR" Name="service" />
+      </Directory>
+    </StandardDirectory>
+  </Fragment>
+</Wix>

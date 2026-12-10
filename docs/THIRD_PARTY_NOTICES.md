@@ -10,11 +10,10 @@
 | 组件 | 版本 | SPDX | 用途 | 是否可移除 |
 |---|---|---|---|---|
 | BouncyCastle.Cryptography | 2.7.0 | MIT | Ed25519 签名/验签（不自创密码学） | 否（可用平台 API 替代，需评审） |
-| QRCoder | 1.9.0 | MIT | 本地生成设备码二维码 PNG | 是（可自绘，但无必要） |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | Desktop/Service MVVM 基础设施 | 是 |
 | Microsoft.Extensions.Hosting | 10.0.15 | MIT | 服务宿主 | 是 |
 | Microsoft.Extensions.Hosting.WindowsServices | 10.0.15 | MIT | Windows 服务生命周期 | 是 |
-| System.Security.Cryptography.ProtectedData | 10.0.15 | MIT | DPAPI 保护设备私钥 | 否（M1 身份存储） |
+| System.Security.Cryptography.ProtectedData | 10.0.15 | MIT | DPAPI 保护设备私钥与服务器密钥 | 否（M1 身份/凭据存储） |
 | Microsoft.WindowsAppSDK | 2.7.0 | 平台 SDK 例外（Microsoft 许可） | WinUI 3 / Windows App SDK | 否（UI 平台） |
 | Microsoft.Windows.SDK.BuildTools | 10.0.28000.3231 | 平台 SDK 例外（Microsoft 许可） | Windows SDK 构建工具（传递依赖） | 否 |
 | Microsoft.Windows.CsWinRT | 传递依赖 | 平台 SDK 例外（Microsoft 许可） | WinRT 互操作 | 否 |

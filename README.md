@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已完成并通过自动化验证，安装/卸载、标题栏视觉与托盘待人工验收。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md) 与 [M2 计划](docs/M2-PLAN.md)。
 
 ## 平台
 
@@ -15,6 +15,19 @@
 | Web | 主控/查看（M4） | TypeScript + WebCodecs + WebTransport |
 | 服务器 | 信令 / 中转 / STUN/TURN / Web 托管（M3） | ASP.NET Core 10、QUIC |
 
+## 实现语言现状
+
+以仓库当前代码为准（2026-12-09）：
+
+| 语言/工具链 | 是否使用 | 实际位置与职责 |
+|---|---|---|
+| C# / .NET 10 | 是（61 个源文件） | `NyanDesk.Core`（设备身份、9 位设备码、服务器密钥策略/DPAPI 存储）、`NyanDesk.Ipc`（命名管道/HMAC/ACL）、`NyanDesk.Service`（Windows 服务）、`NyanDesk.Desktop`（WinUI 3 壳、首页/设备/设置、托盘、单实例、协议激活）、测试项目 |
+| C++20 / MSVC | 是（M2-1，3 个源文件） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、`NyanDesk.CaptureProbe` CLI；尚未接入 MSI/桌面预览 |
+| TypeScript | 否（0 个文件） | Web 主控/查看按 Spec 属 M4，尚未开始 |
+| 纯 C / MFC / ATL / C++/CLI | 否 | 未使用；Windows API 通过 C# P/Invoke 与 C++/Win32/COM 调用，UI 为 WinUI 3 而非 MFC |
+
+`NyanDesk.Agent` 与 `NyanDesk.SecureHelper` 目前仅为占位进程（`--describe`），不包含采集/输入实现。
+
 ## 里程碑
 
 按 Spec §0.3 执行：M0 规格与合规 → M1 骨架与设备码 → M2 采集编码 → M3 传输 → M4 Android/Web → M5+。
@@ -22,11 +35,13 @@
 M1 交付范围：
 
 - 仓库骨架与集中依赖管理（`Directory.Packages.props`）。
-- `NyanDesk.Core`：Ed25519 设备身份、DPAPI 保护存储、9 位设备码、二维码载荷。
-- `NyanDesk.Ipc`：命名管道帧、HMAC 会话、ACL。
-- `NyanDesk.Service`：Windows 服务骨架、最小特权安装脚本。
+- `NyanDesk.Core`：Ed25519 设备身份、DPAPI 保护存储、9 位设备码、服务器密钥校验与 DPAPI 凭据存储。
+- `NyanDesk.Ipc`：命名管道帧、HMAC 会话、ACL、设备身份与服务器登录消息。
+- `NyanDesk.Service`：Windows 服务骨架、设备身份、服务器密钥登录状态。
 - `NyanDesk.Agent` / `NyanDesk.SecureHelper`：M1 占位进程（`--describe` 输出状态；不由服务启动、不申请 uiAccess）。
 - `NyanDesk.Desktop`：WinUI 3 壳、自定义标题栏、Mica、NavigationView、首页/设备/设置/关于、托盘、单实例、协议激活。
+- `NyanDesk.Capture`（C++20/MSVC）：M2 原生采集库；DXGI 显示器枚举与单帧捕获探针。
+- WiX v6 MSI 安装包：安装服务、桌面程序、协议注册与开始菜单快捷方式，支持标准卸载。
 - CI：GitHub Actions 构建、测试与许可证门禁（`.github/workflows/ci.yml`）。
 
 不包含：采集、编码、网络会话、UAC/安全桌面、文件/剪贴板/音频、Android/Web 客户端；Agent/SecureHelper 仅占位。
@@ -47,11 +62,11 @@ $dotnet = 'C:\Users\luowe\.local\share\dotnet10\dotnet.exe'
 pwsh ./tools/license-gate/license-gate.ps1
 ```
 
-自包含发布（服务 + WinUI 3 桌面，win-x64）：
+自包含发布 + MSI（服务 + WinUI 3 桌面，win-x64；需要 WiX Toolset v6）：
 
 ```powershell
 # 版本目录名必须与提交标题中的版本一致，例如 0.0.1-alpha-1a2b3c
-pwsh ./build/win_build.ps1 -Version 0.0.1-alpha-badc0d `
+pwsh ./build/win_build.ps1 -Version 0.0.1-alpha-m1-20261209 `
   -Dotnet C:\Users\luowe\.local\share\dotnet10\dotnet.exe
 ```
 
@@ -62,29 +77,44 @@ dist_windows/<version>/
 ├─ service/
 ├─ desktop/
 ├─ installer/
+│  └─ NyanDesk-<version>.msi
 ├─ build-provenance.json
 └─ sha256sums.txt
 ```
 
-安装/卸载（需要管理员）：
+安装（需要管理员）：
 
 ```powershell
-pwsh ./dist_windows/<version>/installer/install.ps1 `
-  -ServiceSourceDir ./dist_windows/<version>/service `
-  -DesktopSourceDir ./dist_windows/<version>/desktop
+msiexec /i ".\dist_windows\<version>\installer\NyanDesk-<version>.msi"
+```
 
-pwsh ./dist_windows/<version>/installer/uninstall.ps1
+卸载（需要管理员）：
+
+```powershell
+msiexec /x ".\dist_windows\<version>\installer\NyanDesk-<version>.msi"
+# 或：设置 > 应用 > NyanDesk > 卸载
+```
+
+MSI 安装到 `%ProgramFiles%\NyanDesk\desktop` 与 `%ProgramFiles%\NyanDesk\service`，注册 `NyanDesk` 服务（LocalSystem、自动启动）、`nyandesk://` / `xlrd://` 协议与开始菜单快捷方式。卸载默认保留 `%ProgramData%\NyanDesk`（设备身份与服务器密钥），彻底清除需手动删除该目录。
+
+原生采集（M2，需要 Visual Studio C++ 工具链与 CMake）：
+
+```powershell
+pwsh ./build/native_build.ps1
+./artifacts/native/NyanDesk.Capture/Release/NyanDesk.CaptureProbe.exe --list
+./artifacts/native/NyanDesk.Capture/Release/NyanDesk.CaptureProbe.exe --capture 0 frame.bmp
 ```
 
 服务诊断（无需管理员）：
 
 ```powershell
 ./dist_windows/<version>/service/NyanDesk.Service.exe --print-identity --data-dir <临时目录>
-./dist_windows/<version>/service/NyanDesk.Service.exe --query-identity   # 查询正在运行的服务
+./dist_windows/<version>/service/NyanDesk.Service.exe --query-identity        # 查询正在运行的服务
+./dist_windows/<version>/service/NyanDesk.Service.exe --query-server-login    # 服务器登录状态（仅掩码/指纹）
 ./dist_windows/<version>/service/NyanDesk.Service.exe --console --data-dir <临时目录>
 ```
 
-桌面调试：`NyanDesk.Desktop.exe --debug` 显示 Debug 徽标与调试页；协议激活 `nyandesk://connect?code=<9位设备码>`。首次启动的桌面实例会转发给已运行实例并退出。
+桌面调试：`NyanDesk.Desktop.exe --debug` 显示 Debug 徽标与调试页；协议激活 `nyandesk://` 只唤起并聚焦应用。首次启动的桌面实例会转发给已运行实例并退出。首页使用服务器地址 + 服务器密钥登录；设备码仍用于远程连接定位。
 
 ## 文档
 
@@ -93,6 +123,8 @@ pwsh ./dist_windows/<version>/installer/uninstall.ps1
 - [UI 基准](docs/adr/0002-ui-baseline.md)
 - [设备码与设备身份](docs/adr/0003-device-code-and-identity.md)
 - [本地 IPC](docs/adr/0004-local-ipc.md)
+- [移除二维码/设备绑定与服务器密钥登录](docs/adr/0005-remove-qr-pairing-server-key-login.md)
+- [M2 采集与编码计划](docs/M2-PLAN.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)
@@ -109,8 +141,8 @@ Android UI 视觉与交互基准：[spec_agent/NyanDesk-Android-Prototype.html](
 
 ## 安全
 
-- 端到端加密、零知识中转（M3 起）；M1 仅本地设备身份与 IPC。
-- 设备私钥使用 DPAPI 保护；不写入日志、不提交仓库。
+- 端到端加密、零知识中转（M3 起）；M1 仅本地设备身份、服务器密钥凭据与 IPC。
+- 设备私钥与服务器密钥使用 DPAPI 保护；不写入日志、不提交仓库；IPC 只返回服务器密钥掩码与指纹。
 - 默认无遥测、无云依赖、无第三方分析。
 
 ## 调试
@@ -118,3 +150,4 @@ Android UI 视觉与交互基准：[spec_agent/NyanDesk-Android-Prototype.html](
 - `NyanDesk.Desktop.exe --debug`：显示 Debug 设置页（M1 起仅占位，Spec §7.8）。
 - `--debugcli --help`：调试 CLI（开发中）。
 - 调试日志默认不回传；不得在日志中记录密钥、验证码、令牌或屏幕内容。
+

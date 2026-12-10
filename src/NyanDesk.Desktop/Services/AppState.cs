@@ -1,3 +1,5 @@
+using NyanDesk.Core.Servers;
+
 namespace NyanDesk.Desktop.Services;
 
 /// <summary>Availability of the local NyanDesk service.</summary>
@@ -17,11 +19,11 @@ public sealed class AppState
     /// <summary>Last known service availability.</summary>
     public ServiceStatus ServiceStatus { get; private set; } = ServiceStatus.Unknown;
 
-    /// <summary>Device code supplied through protocol activation, if valid.</summary>
-    public string? PendingConnectCode { get; private set; }
-
-    /// <summary>Last known display form of this device's code, if available.</summary>
+    /// <summary>Last known display form of this device's 9-digit code, if available.</summary>
     public string? DeviceCodeDisplay { get; private set; }
+
+    /// <summary>Sanitized server login state, if it has been loaded.</summary>
+    public ServerLoginState? ServerLogin { get; private set; }
 
     public void SetServiceStatus(ServiceStatus status)
     {
@@ -45,15 +47,14 @@ public sealed class AppState
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void SetPendingConnectCode(string? code)
+    public void SetServerLogin(ServerLoginState? state)
     {
-        PendingConnectCode = code;
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
+        if (Equals(ServerLogin, state))
+        {
+            return;
+        }
 
-    public void ClearPendingConnectCode()
-    {
-        PendingConnectCode = null;
+        ServerLogin = state;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

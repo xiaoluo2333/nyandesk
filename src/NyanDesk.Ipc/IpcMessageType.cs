@@ -21,6 +21,18 @@ public enum IpcMessageType : byte
     /// <summary>Liveness response.</summary>
     Pong = 0x13,
 
+    /// <summary>Request the current server login state.</summary>
+    GetServerLoginState = 0x20,
+
+    /// <summary>Server login state response (JSON payload).</summary>
+    ServerLoginState = 0x21,
+
+    /// <summary>Log in with a server URL and server key (JSON payload).</summary>
+    ServerKeyLogin = 0x22,
+
+    /// <summary>Remove the stored server key.</summary>
+    ServerLogout = 0x23,
+
     /// <summary>Error response (JSON payload).</summary>
     Error = 0x7F,
 }

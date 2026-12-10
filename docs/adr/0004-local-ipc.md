@@ -48,7 +48,7 @@ sessionKey = HKDF-SHA256(ikm = clientNonce || serverNonce,
 - `Hello`/`HelloAck` 不带 HMAC；之后的每条消息必须带 HMAC。
 - 会话密钥不落盘、不写日志；连接结束即丢弃。
 - 安全边界：本协议的身份认证依赖命名管道 ACL + 本地 SID 校验。HMAC 提供消息完整性与损坏检测。M1 不宣称 IPC 能抵御本机管理员或内核级恶意软件（Spec §4.4）。
-- 后续里程碑：绑定设备公钥签名/Windows Hello，替换纯 ACL 信任模型（记录为 M3 前评审项）。
+- 后续里程碑：设备密钥签名/Windows Hello，替换纯 ACL 信任模型（记录为 M3 前评审项）。
 
 ## 消息类型
 

@@ -9,7 +9,8 @@
     <Company>xiaoluo2333</Company>
     <Product>NyanDesk</Product>
     <Copyright>Copyright 2026 xiaoluo2333</Copyright>
-    <NeutralLanguage>zh-CN</NeutralLanguage>
+    <NeutralLanguage>zh-Hans</NeutralLanguage>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <AnalysisLevel>latest</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>

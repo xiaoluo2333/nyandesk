@@ -85,6 +85,29 @@ public sealed class IpcClientConnection : IAsyncDisposable
             "Identity payload is empty.");
     }
 
+    /// <summary>Requests the current sanitized server login state.</summary>
+    public Task<ServerLoginStatePayload> GetServerLoginStateAsync(CancellationToken cancellationToken = default) =>
+        SendServerLoginAsync(IpcMessageType.GetServerLoginState, ReadOnlyMemory<byte>.Empty, cancellationToken);
+
+    /// <summary>Logs in with a server key; the key is sent only over the authenticated local pipe.</summary>
+    public Task<ServerLoginStatePayload> ServerKeyLoginAsync(
+        string serverUrl,
+        string serverKey,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverKey);
+
+        byte[] request = JsonSerializer.SerializeToUtf8Bytes(
+            new ServerLoginRequestPayload(serverUrl, serverKey),
+            IpcJsonContext.Default.ServerLoginRequestPayload);
+        return SendServerLoginAsync(IpcMessageType.ServerKeyLogin, request, cancellationToken);
+    }
+
+    /// <summary>Removes the stored server key.</summary>
+    public Task<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken = default) =>
+        SendServerLoginAsync(IpcMessageType.ServerLogout, ReadOnlyMemory<byte>.Empty, cancellationToken);
+
     /// <summary>Sends a Ping and expects Pong.</summary>
     public async Task PingAsync(CancellationToken cancellationToken = default)
     {
@@ -136,6 +159,42 @@ public sealed class IpcClientConnection : IAsyncDisposable
         }
 
         await _stream.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private async Task<ServerLoginStatePayload> SendServerLoginAsync(
+        IpcMessageType type,
+        ReadOnlyMemory<byte> payload,
+        CancellationToken cancellationToken)
+    {
+        IpcMessage response = await SendAsync(type, payload, cancellationToken).ConfigureAwait(false);
+        if (response.Type == IpcMessageType.Error)
+        {
+            throw CreateRemoteException(response.Payload);
+        }
+
+        if (response.Type != IpcMessageType.ServerLoginState)
+        {
+            throw new IpcProtocolException(
+                IpcProtocolError.UnexpectedResponse,
+                "Service returned an unexpected server login response.");
+        }
+
+        ServerLoginStatePayload? state;
+        try
+        {
+            state = JsonSerializer.Deserialize(response.Payload, IpcJsonContext.Default.ServerLoginStatePayload);
+        }
+        catch (JsonException ex)
+        {
+            throw new IpcProtocolException(
+                IpcProtocolError.UnexpectedResponse,
+                "Server login payload is malformed.",
+                ex);
+        }
+
+        return state ?? throw new IpcProtocolException(
+            IpcProtocolError.UnexpectedResponse,
+            "Server login payload is empty.");
     }
 
     private static IpcRemoteException CreateRemoteException(byte[] payload)

@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NyanDesk 喵桌 · Android 极简 UI 提案</title>
+<style>
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:#F2F2EF;color:#151513;font-family:-apple-system,"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+  button{font:inherit;cursor:pointer}
+  a{color:inherit;text-decoration:none}
+  [hidden]{display:none!important}
+  .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .sprite{position:absolute;width:0;height:0;overflow:hidden}
+
+  .page-head{max-width:1320px;margin:0 auto;padding:72px 36px 24px}
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8B8B82}
+  h1{font-size:clamp(38px,5.4vw,62px);line-height:1.04;letter-spacing:-.035em;font-weight:640;margin:18px 0;max-width:900px}
+  .lede{max-width:660px;margin:0;font-size:14.5px;line-height:1.85;color:#61615A}
+  .jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+  .jump a{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #DCDCD6;border-radius:999px;font-size:12px;color:#3B3B36;transition:.18s}
+  .jump a:hover{background:#151513;color:#F2F2EF;border-color:#151513}
+  .jump a i{font-style:normal;font-size:10px;color:#9A9A92;letter-spacing:.1em}
+  .jump a:hover i{color:rgba(255,255,255,.6)}
+  .proto-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:26px 0 0;padding:15px 18px;border-radius:14px;background:#D93B6F;color:#FFFFFF;font-size:13px;font-weight:550;max-width:680px;transition:.18s}
+  .proto-banner:hover{background:#C43263}
+  .proto-banner span{font-size:11px;font-weight:400;opacity:.82;white-space:nowrap}
+  .proto-link{display:inline-flex;margin-top:16px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;color:var(--icon);font-size:11.5px}
+  .sess-actions{display:flex;align-items:center;gap:6px}
+  .sess-rotate{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FF8FAE;display:grid;place-items:center;padding:0}
+  .sess-rotate .ic{width:15px;height:15px}
+
+  main{max-width:1320px;margin:0 auto;padding:0 36px 24px}
+  .scheme{display:grid;grid-template-columns:280px minmax(0,1fr);gap:40px;padding:38px 0 46px;border-top:1px solid #DEDED8}
+  .scheme-side{position:sticky;top:28px;align-self:start}
+  .scheme-no{font-size:11px;letter-spacing:.18em;color:#9A9A92}
+  .scheme-side h2{font-size:30px;letter-spacing:-.02em;font-weight:620;margin:10px 0 0}
+  .scheme-side p{font-size:13px;line-height:1.8;color:#6B6B64;margin:12px 0 0}
+  .palette{display:flex;align-items:center;gap:6px;margin-top:18px}
+  .sw{width:16px;height:16px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.16)}
+  .palette em{font-style:normal;font-size:10px;letter-spacing:.04em;color:#96968E;margin-left:4px}
+  .traits{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid #E4E4DE}
+  .traits li{font-size:11.5px;color:#76766E;padding:7px 0;border-bottom:1px solid #E4E4DE;display:flex;gap:8px}
+  .traits li::before{content:"";width:4px;height:4px;border-radius:50%;background:#BDBDB4;margin-top:7px;flex:none}
+
+  .screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px;justify-items:center;align-items:start}
+  .screen{margin:0;width:100%;max-width:390px;display:flex;flex-direction:column;align-items:center}
+  .screen figcaption{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:10.5px;letter-spacing:.1em;color:#8B8B82;text-transform:uppercase}
+  .screen figcaption i{font-style:normal;font-variant-numeric:tabular-nums;color:#B4B4AB}
+
+  .phone{--r:18px;position:relative;width:100%;max-width:390px;height:844px;padding:8px;border-radius:46px;background:#0B0B0C;box-shadow:0 40px 70px -32px rgba(20,20,15,.45),0 4px 14px rgba(20,20,15,.12);flex:none}
+  .app{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+  .app.session{background:#0F1216}
+
+  /* themes */
+  .t-a{--bg:#FFFFFF;--surface:#FFFFFF;--ink:#101114;--muted:#6F7076;--line:#ECECEF;--field:#F5F5F7;--accent:#D93B6F;--icon:#D93B6F;--thumb:#EDEFF2;--btn:#D93B6F;--btn-ink:#FFFFFF;--nav:rgba(255,255,255,.96);--hud-bg:rgba(255,255,255,.94);--hud-ink:#101114;--hud-line:rgba(16,17,20,.08)}
+  .t-b{--bg:#F3F4F6;--surface:#FFFFFF;--ink:#14161A;--muted:#6C727C;--line:#E7E9EE;--field:#FFFFFF;--accent:#D93B6F;--icon:#D93B6F;--thumb:#E9ECF4;--btn:#D93B6F;--btn-ink:#FFFFFF;--nav:rgba(255,255,255,.96);--hud-bg:rgba(255,255,255,.94);--hud-ink:#14161A;--hud-line:rgba(20,22,26,.08)}
+  .t-c{--bg:#FAF7F2;--surface:#FFFFFF;--ink:#221E19;--muted:#766C5F;--line:#EAE2D7;--field:#F3EDE4;--accent:#D93B6F;--icon:#D93B6F;--thumb:#F0E7DC;--btn:#D93B6F;--btn-ink:#FFFFFF;--nav:rgba(250,247,242,.96);--hud-bg:rgba(255,255,255,.94);--hud-ink:#221E19;--hud-line:rgba(34,30,25,.08)}
+  .t-d{--bg:#0B0C0E;--surface:#16181C;--ink:#F3F4F6;--muted:#8D939D;--line:#25282E;--field:#17191D;--accent:#FF7C9C;--icon:#FF7C9C;--thumb:#1D2026;--btn:#FF7C9C;--btn-ink:#1A0C12;--nav:rgba(11,12,14,.94);--hud-bg:rgba(22,24,29,.92);--hud-ink:#F3F4F6;--hud-line:rgba(255,255,255,.12)}
+  .t-a,.t-b,.t-c,.t-d{--hud-bg:rgba(16,20,27,.66);--hud-ink:#FFFFFF;--hud-line:rgba(255,255,255,.18)}
+  .t-d .app{box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  .tab .ic{color:var(--icon);opacity:.55}
+  .tab.active .ic{opacity:1}
+  .add,.add .ic,.search .ic,.code-row .ic,.mrow .ic,.back,.back .ic,.copy .ic,.link-out .ic,.mrow .ic,.hp-badge .ic,.seal .ic,.mini-copy,.mini-btn,.paste,.ghost,.me-about{color:var(--icon)}
+  .badge{color:var(--icon)}
+  .me-avatar{color:var(--icon)}
+
+  /* status bar */
+  .sbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px 0;font-size:11px;font-weight:600;letter-spacing:.01em;opacity:.9;flex:none}
+  .sbar .sbr{display:flex;align-items:center;gap:6px}
+  .sbar .ic{width:13px;height:13px;stroke-width:2}
+  .sbar .bat{width:20px}
+  .sbar .time{font-variant-numeric:tabular-nums}
+
+  /* app header */
+  .ahead{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 22px 0;flex:none}
+  .ahead h3{margin:0;font-size:27px;font-weight:640;letter-spacing:-.02em;line-height:1.15}
+  .ahead p{margin:6px 0 0;font-size:11.5px;color:var(--muted)}
+  .add{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center;padding:0}
+  .add .ic{width:16px;height:16px}
+  .head-actions{display:flex;align-items:center;gap:8px}
+  .srv-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:999px;font-size:9.5px;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+  .srv-pill i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+
+  .search{margin:16px 22px 0;height:42px;background:var(--field);border:1px solid transparent;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+  .search .ic{width:15px;height:15px;color:var(--icon)}
+  .search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:12.5px}
+  .search input::placeholder{color:var(--muted)}
+
+  .seg{margin:14px 22px 0;display:inline-flex;background:var(--field);padding:3px;border-radius:9px;flex:none;align-self:flex-start}
+  .seg button{border:0;background:transparent;color:var(--muted);font-size:11.5px;padding:6px 14px;border-radius:7px;letter-spacing:.01em}
+  .seg button.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.07)}
+  .t-d .seg button.active{background:#2A2F37;color:#FFFFFF;box-shadow:none}
+
+  .list{flex:1;overflow-y:auto;padding:4px 22px 18px;scrollbar-width:none;overscroll-behavior:contain}
+  .list::-webkit-scrollbar{display:none}
+  .group{margin-top:16px}
+  .glabel{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .glabel b{font-weight:500;opacity:.65}
+
+  .device{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;background:transparent;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit;transition:opacity .15s}
+  .device:last-child{border-bottom:0}
+  .device:active{opacity:.6}
+  .thumb{width:56px;height:42px;border-radius:9px;flex:none;position:relative;overflow:hidden;background:var(--thumb)}
+  .thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,rgba(255,255,255,.32),rgba(255,255,255,0) 58%)}
+  .wp-1{background:radial-gradient(120% 120% at 15% 10%,#8FB0CF,#48698C 72%)}
+  .wp-2{background:linear-gradient(135deg,#D9C7B4,#8F7B67)}
+  .wp-3{background:linear-gradient(135deg,#BFD3C1,#6E8B78)}
+  .wp-4{background:linear-gradient(135deg,#C9C4DA,#7B7396)}
+  .badge{position:absolute;left:5px;bottom:5px;width:13px;height:13px;padding:2px;border-radius:3px;background:rgba(255,255,255,.94);color:var(--icon);stroke-width:0;fill:currentColor;z-index:1}
+  .dmeta{flex:1;min-width:0}
+  .dmeta strong{display:block;font-size:13.5px;font-weight:560;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dmeta span{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+  .dot.off{background:var(--muted);opacity:.45}
+  .dlat{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none;letter-spacing:.02em}
+
+  .t-b .device,.t-d .device{border:1px solid var(--line);border-radius:16px;padding:10px;background:var(--surface);margin-bottom:8px}
+  .t-b .device{border-color:transparent;box-shadow:0 1px 2px rgba(16,17,20,.04)}
+  .t-d .device{border-radius:14px}
+  .t-b .group,.t-d .group{margin-top:14px}
+
+  .code-row{margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--muted);font-size:11.5px;width:100%;text-align:left}
+  .code-row b{color:var(--accent);font-weight:550;margin-left:5px}
+  .code-row .ic{width:14px;height:14px}
+
+  .tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--nav);padding:8px 4px 12px}
+  .tab{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;letter-spacing:.02em;padding:0}
+  .tab .ic{width:21px;height:21px;stroke-width:1.55}
+  .tab.active{color:var(--accent)}
+
+  /* connection sheet */
+  .sheet{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
+  .sheet-bg{position:absolute;inset:0;background:rgba(10,12,14,.34);opacity:0;transition:.22s}
+  .sheet-card{position:relative;background:var(--surface);border-radius:22px 22px 0 0;padding:10px 20px 24px;transform:translateY(26px);opacity:0;transition:transform .28s cubic-bezier(.22,.9,.28,1),opacity .2s}
+  .phone.sheet-open .sheet{pointer-events:auto}
+  .phone.sheet-open .sheet-bg{opacity:1}
+  .phone.sheet-open .sheet-card{transform:none;opacity:1}
+  .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
+  .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .sheet-head h4{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .sheet-head p{margin:4px 0 0;font-size:11px;color:var(--muted)}
+  .xbtn{width:28px;height:28px;border:0;background:var(--field);border-radius:50%;color:var(--muted);display:grid;place-items:center;flex:none}
+  .xbtn .ic{width:14px;height:14px}
+  .fieldlabel{display:flex;align-items:center;justify-content:space-between;margin:17px 0 8px;font-size:10.5px;letter-spacing:.08em;color:var(--muted)}
+  .codebox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--field);border-radius:12px;padding:11px 14px}
+  .code-input{flex:1;min-width:0;width:100%;border:0;outline:0;background:transparent;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:21px;letter-spacing:.14em;color:var(--ink);padding:0}
+  .code-input::placeholder{color:var(--muted);letter-spacing:.06em;font-family:inherit;font-size:15px}
+  .copy{border:0;background:transparent;color:var(--accent);font-size:11px;display:flex;align-items:center;gap:5px;padding:0}
+  .copy .ic{width:13px;height:13px}
+  .pwbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:0 12px;height:44px}
+  .pwdots{font-size:11px;letter-spacing:2px;color:var(--ink);white-space:nowrap;overflow:hidden;line-height:1;max-width:190px}
+  .pwdots.empty{letter-spacing:0;font-size:11px;color:var(--muted)}
+  .pw-count{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .paste{border:0;background:transparent;color:var(--accent);font-size:11px;padding:0;margin-left:8px}
+  .sheet-note{display:flex;align-items:flex-start;gap:6px;margin:14px 0 0;font-size:10.5px;line-height:1.6;color:var(--muted)}
+  .sheet-note .ic{width:12px;height:12px;margin-top:1px;flex:none}
+  .primary{width:100%;height:48px;border:0;border-radius:13px;background:var(--btn);color:var(--btn-ink);font-size:13.5px;font-weight:600;letter-spacing:.01em;margin-top:18px}
+  .sheet-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+  .ghost{border:0;background:transparent;color:var(--muted);font-size:11.5px;padding:6px 0}
+
+  /* session */
+  .sess-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(60% 34% at 50% 54%,rgba(120,170,205,.14),transparent 72%),#090A0C;padding:96px 14px 0}
+  .remote-head{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.34);text-transform:uppercase}
+  .remote-frame{position:relative;width:100%;aspect-ratio:16/10;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 26px 60px rgba(0,0,0,.55),0 0 80px rgba(90,150,190,.10)}
+  .remote-cap{font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.38);font-variant-numeric:tabular-nums;text-align:center}
+  .desk{position:absolute;inset:0;background:radial-gradient(120% 90% at 18% 8%,#DCE7F5,#B7C8DD 58%,#98ADC7);overflow:hidden}
+  .desk-window{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:56%;aspect-ratio:16/10;background:rgba(255,255,255,.95);border-radius:5px;box-shadow:0 12px 28px rgba(20,35,55,.24);overflow:hidden}
+  .dw-bar{height:12px;display:flex;align-items:center;gap:2px;padding:0 5px;border-bottom:1px solid rgba(20,30,40,.08);background:rgba(250,251,253,.96)}
+  .dw-bar i{width:3px;height:3px;border-radius:50%;background:#C9D2DE}
+  .dw-body{display:flex;height:calc(100% - 12px)}
+  .dw-side{width:22%;background:#F1F4F8;border-right:1px solid rgba(20,30,40,.06)}
+  .dw-main{flex:1;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+  .dw-main b{height:3px;border-radius:2px;background:#DDE4EE;display:block}
+  .dw-main b:first-child{height:5px;background:#C6D2E2;width:40%;margin-bottom:2px}
+  .desk-taskbar{position:absolute;left:0;right:0;bottom:0;height:15px;background:rgba(248,250,253,.62);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;gap:5px}
+  .desk-taskbar i{width:5px;height:5px;border-radius:1.5px;background:rgba(40,60,85,.28)}
+  .desk-taskbar i:last-child{width:16px;border-radius:2px;margin-left:6px}
+  .cursor{position:absolute;left:64%;top:62%;width:12px;height:12px;fill:#FFFFFF;stroke:#1B2733;stroke-width:1.2}
+
+  .sess-top{position:absolute;top:20px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;z-index:4}
+  .sess-name{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FFFFFF;font-size:11.5px;font-weight:500}
+  .sess-name i{width:5px;height:5px;border-radius:50%;background:#FF8FAE}
+  .sess-exit{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FFFFFF;font-size:11.5px}
+
+  .hud-panel{position:absolute;top:64px;left:14px;width:214px;z-index:5;background:rgba(14,18,24,.66);backdrop-filter:blur(14px);border:0;border-radius:12px;padding:10px 12px;color:#FFFFFF;box-shadow:none;pointer-events:none;opacity:1;transform:none}
+  .hp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .hp-head>span{font-size:10.5px;letter-spacing:.04em;color:#FFFFFF}
+  .hp-badge{display:block;font-size:10px;font-weight:500;color:#FF8FAE;border:0;padding:0;background:none}
+  .hp-list>div{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:2px 0;font-size:10.5px;border:0}
+  .hp-list span{color:rgba(255,255,255,.62)}
+  .hp-list b{font-weight:550;color:#FFFFFF;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .switch{width:32px;height:19px;border-radius:999px;border:0;background:var(--line);position:relative;transition:.2s;padding:0}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#FFFFFF;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:15px}
+
+  .sess-bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(15,18,24,.62);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(8,14,20,.28)}
+  .sess-bar button{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:rgba(255,255,255,.86);display:grid;place-items:center;padding:0}
+  .sess-bar button.on{background:var(--accent);color:var(--btn-ink)}
+  .sess-bar .ic{width:17px;height:17px;color:#FF8FAE}
+  .sess-bar button.on .ic{color:var(--btn-ink)}
+
+  /* me page */
+  .me-scroll{flex:1;overflow-y:auto;padding:2px 22px 20px;scrollbar-width:none;overscroll-behavior:contain}
+  .me-scroll::-webkit-scrollbar{display:none}
+  .me-id{display:flex;align-items:center;gap:12px;padding:18px 0 20px;border-bottom:1px solid var(--line)}
+  .me-avatar{width:54px;height:54px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none;color:var(--accent)}
+  .me-avatar svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .me-name{flex:1;min-width:0}
+  .me-name strong{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .me-name span{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+  .me-online{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);flex:none}
+  .me-online i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .me-group{margin-top:20px}
+  .me-card{border-top:1px solid var(--line)}
+  .mrow{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;text-align:left}
+  .mrow:last-child{border-bottom:0}
+  .mrow .ml{flex:1;min-width:0}
+  .mrow .mv{font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}
+  .mrow .mv.ok{color:var(--accent)}
+  .mrow .ic{width:13px;height:13px;color:var(--icon)}
+  .mrow .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.05em;font-size:11px}
+  .mrow .switch{margin-left:auto}
+  .mini-copy{border:0;background:transparent;color:var(--accent);font-size:10.5px;padding:0;flex:none}
+  .me-about{width:100%;display:flex;align-items:center;justify-content:space-between;margin-top:22px;padding:13px 0 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font-size:12.5px}
+  .me-about span{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .me-foot{margin:14px 0 4px;font-size:9.5px;letter-spacing:.08em;color:var(--muted);text-align:center}
+  .subhead{display:flex;align-items:center;gap:10px;padding:16px 22px 0;flex:none}
+  .back{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--icon);display:grid;place-items:center;padding:0;flex:none}
+  .back .ic{width:15px;height:15px}
+  .subhead h3{margin:0;font-size:20px;font-weight:620;letter-spacing:-.01em}
+  .seal{display:flex;gap:11px;align-items:flex-start;padding:14px;margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
+  .seal .ic{width:20px;height:20px;color:var(--accent);flex:none;margin-top:1px}
+  .seal strong{display:block;font-size:12.5px;font-weight:600}
+  .seal span{display:block;margin-top:3px;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .me-hint{margin:0;padding:12px 0;font-size:11px;line-height:1.65;color:var(--muted)}
+  .mini-btn{align-self:flex-start;border:1px solid var(--line);background:transparent;border-radius:9px;padding:7px 12px;font-size:11px;color:var(--ink);margin-bottom:12px}
+  .link-out{display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--field);border-radius:9px;margin-bottom:12px;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow:hidden}
+  .link-out .ic{width:12px;height:12px;flex:none;color:var(--muted)}
+  .link-out span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .link-out button{border:0;background:transparent;color:var(--accent);font-size:10.5px;padding:0;flex:none}
+
+  .page-foot{max-width:1320px;margin:0 auto;padding:20px 36px 80px;border-top:1px solid #DEDED8}
+  .page-foot h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8B8B82;font-weight:500;margin:26px 0 14px}
+  .rules{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .rule{border-top:1px solid #E4E4DE;padding-top:10px}
+  .rule b{display:block;font-size:12.5px;font-weight:580;margin-bottom:6px}
+  .rule p{margin:0;font-size:11.5px;line-height:1.7;color:#7A7A72}
+  .meta-line{margin-top:28px;font-size:11px;color:#96968E;line-height:1.8}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);background:#151513;color:#F7F7F2;font-size:12px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:99;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media(max-width:1180px){
+    .scheme{grid-template-columns:1fr;gap:26px}
+    .scheme-side{position:static;max-width:560px}
+  }
+  @media(max-width:920px){
+    .screens{grid-template-columns:1fr}
+    .page-head{padding:48px 22px 16px}
+    main{padding:0 22px 16px}
+    .page-foot{padding:16px 22px 60px}
+    .rules{grid-template-columns:repeat(2,1fr)}
+  }
+  @media(max-width:480px){
+    .phone{height:720px;border-radius:40px;padding:6px}
+    .app{border-radius:34px}
+    .ahead h3{font-size:25px}
+    .lede{font-size:13.5px}
+    .scheme-side h2{font-size:26px}
+    .rules{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 011-1h9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><path d="M5 4l6 16 2.5-6.5L20 11z"/><path d="M14 14l4 4"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-3 2 2-5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 17v-3M9 17v-6M14 17V8M19 17V5"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0118 0M6 13a9.5 9.5 0 0112 0M9.5 16.5a4.5 4.5 0 015 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="8" rx="2"/><path d="M21 11v2"/><rect x="4.5" y="10" width="11" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 17h6"/><path d="M18 7a4 4 0 013 3.9"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.6V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.6 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.6 1z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9.5 12.5l1.8 1.8 3.5-3.8"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a4.5 4.5 0 006.4 0l2.1-2.1a4.5 4.5 0 00-6.4-6.4L11 5.6"/><path d="M14 11a4.5 4.5 0 00-6.4 0l-2.1 2.1a4.5 4.5 0 006.4 6.4L13 18.4"/></symbol>
+</svg>
+
+<header class="page-head">
+  <div class="eyebrow">NyanDesk 喵桌 · Android 主控端 · 极简版提案</div>
+  <h1>四个方向，<br>加上一个「我的」。</h1>
+  <p class="lede">参考 UU 远程（16:10 画面与可展开连接信息）、向日葵（设备列表与「远协」表单）、ToDesk（搜索 + 缩略图 + 四栏导航）的信息结构，重作为极简版本。本页保留 4 套布局与「我的」页样式对照；完整页面、设置、深色模式、会话设置与横屏请打开下方完整交互原型。</p>
+  <a class="proto-banner" href="NyanDesk-Android-Prototype.html"><b>打开完整交互原型</b><span>全部页面 · 浅色/深色 · 横屏 →</span></a>
+  <nav class="jump" aria-label="方案跳转">
+    <a href="#a"><i>A</i>纸白</a>
+    <a href="#b"><i>B</i>雾灰</a>
+    <a href="#c"><i>C</i>暖砂</a>
+    <a href="#d"><i>D</i>墨夜</a>
+    <a href="#me"><i>05</i>我的</a>
+    <a href="NyanDesk-Android-Prototype.html"><i>06</i>完整原型</a>
+  </nav>
+</header>
+
+<main>
+  <section class="scheme" id="a">
+    <div class="scheme-side">
+      <div class="scheme-no">方案 A</div>
+      <h2>纸白</h2>
+      <p>纯白底、发丝分隔线，信息密度最低。接近系统设置的安静感，桃红只出现在图标、在线状态和主操作上。</p>
+      <div class="palette"><span class="sw" style="--c:#D93B6F"></span><span class="sw" style="--c:#101114"></span><span class="sw" style="--c:#FFFFFF"></span><em>#D93B6F</em></div>
+      <ul class="traits"><li>无卡片、无阴影</li><li>1px 分隔线组织列表</li><li>主按钮使用桃红</li></ul>
+    </div>
+    <div class="screens">
+      <figure class="screen">
+        <div class="phone t-a">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="ahead">
+              <div><h3>设备</h3><p>2 台在线 · 4 台设备</p></div>
+              <div class="head-actions"><span class="srv-pill"><i></i>服务器在线</span><button class="add" aria-label="添加设备"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+            </header>
+            <label class="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" placeholder="搜索设备，或输入 9 位设备码" aria-label="搜索设备"></label>
+            <div class="seg"><button class="active" data-mode="all">全部</button><button data-mode="online">在线</button></div>
+            <div class="list">
+              <div class="group">
+                <div class="glabel">在线 <b>2</b></div>
+                <button class="device" data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="上次连接 2 分钟前 · Windows 11">
+                  <span class="thumb wp-1"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>小罗的工作站</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">12 ms</span>
+                </button>
+                <button class="device" data-online="true" data-name="客厅主机" data-code="164702318" data-sub="上次连接 3 小时前 · Windows 11">
+                  <span class="thumb wp-2"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>客厅主机</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">34 ms</span>
+                </button>
+              </div>
+              <div class="group">
+                <div class="glabel">离线 <b>2</b></div>
+                <button class="device" data-online="false" data-name="书房笔记本" data-code="907552041" data-sub="上次连接 3 天前 · Windows 10">
+                  <span class="thumb wp-3"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>书房笔记本</strong><span><i class="dot off"></i>Windows 10 · 3 天前</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+                <button class="device" data-online="false" data-name="宿舍小主机" data-code="336481290" data-sub="上次连接 上周 · Windows 11">
+                  <span class="thumb wp-4"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>宿舍小主机</strong><span><i class="dot off"></i>Windows 11 · 上周</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+              </div>
+              <button class="code-row"><span>没有看到设备？<b>输入设备码</b></span><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+            <nav class="tabbar">
+              <button class="tab active" data-tab="devices"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+              <button class="tab" data-tab="remote"><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+              <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+              <button class="tab" data-tab="me" data-jump="#me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+            </nav>
+            <div class="sheet">
+              <div class="sheet-bg" data-close-sheet></div>
+              <div class="sheet-card">
+                <div class="grab"></div>
+                <div class="sheet-head">
+                  <div><h4 class="sheet-name">小罗的工作站</h4><p class="sheet-sub">上次连接 2 分钟前 · Windows 11</p></div>
+                  <button class="xbtn" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="fieldlabel"><span>设备码</span><span>9 位</span></div>
+                <div class="codebox"><input class="code-input" value="482 913 775" inputmode="numeric" placeholder="000 000 000" aria-label="设备码"><button class="copy" data-copy><svg class="ic"><use href="#i-copy"/></svg>复制</button></div>
+                <div class="fieldlabel"><span>服务器密码</span><span class="pw-count">0 / 114</span></div>
+                <div class="pwbox"><span class="pwdots empty">未填写</span><button class="paste" data-paste>粘贴</button></div>
+                <p class="sheet-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+                <button class="primary" data-connect>连接</button>
+                <div class="sheet-foot"><button class="ghost">仅查看画面</button><button class="ghost">设备详情</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>01</i>设备 · 连接面板</figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="phone t-a">
+          <div class="app session">
+            <div class="sess-stage">
+              <div class="remote-head"><span>我的电脑</span><span>已加密</span></div>
+              <div class="remote-frame">
+                <div class="desk">
+                  <div class="desk-window">
+                    <div class="dw-bar"><i></i><i></i><i></i></div>
+                    <div class="dw-body"><div class="dw-side"></div><div class="dw-main"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+                  </div>
+                  <div class="desk-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+                  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+                </div>
+              </div>
+              <div class="remote-cap">16:10 · 1920 × 1080 · 横屏可铺满</div>
+            </div>
+            <div class="sess-top"><span class="sess-name"><i></i>小罗的工作站</span><span class="sess-actions"><button class="sess-rotate" data-proto-landscape aria-label="旋转横屏"><svg class="ic"><use href="#i-rotate"/></svg></button><button class="sess-exit">断开</button></span></div>
+            <div class="hud-panel" aria-label="连接信息">
+              <div class="hp-head"><span>连接信息</span><span class="hp-badge">已加密</span></div>
+              <div class="hp-list">
+                <div><span>当前延迟</span><b>12 ms</b></div>
+                <div><span>中转延迟</span><b>4 ms</b></div>
+                <div><span>编码延迟</span><b>6 ms</b></div>
+                <div><span>丢包率</span><b>0.0 %</b></div>
+                <div><span>网络类型</span><b>WiFi</b></div>
+                <div><span>连接类型</span><b>P2P</b></div>
+                <div><span>画质档位</span><b>超清</b></div>
+              </div>
+            </div>
+            <div class="sess-bar">
+              <button aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+              <button aria-label="鼠标"><svg class="ic"><use href="#i-mouse"/></svg></button>
+              <button class="on" aria-label="显示"><svg class="ic"><use href="#i-sliders"/></svg></button>
+              <button aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+              <button aria-label="全屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>02</i>会话 · 悬浮信息</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="scheme" id="b">
+    <div class="scheme-side">
+      <div class="scheme-no">方案 B</div>
+      <h2>雾灰</h2>
+      <p>浅灰画布上放白色圆角卡片，分组比 A 更清楚，适合设备较多的用户。阴影几乎没有，只靠底色区分层级，桃红是唯一强调色。</p>
+      <div class="palette"><span class="sw" style="--c:#D93B6F"></span><span class="sw" style="--c:#F3F4F6"></span><span class="sw" style="--c:#14161A"></span><em>#D93B6F</em></div>
+      <ul class="traits"><li>白色卡片 + 灰色画布</li><li>缩略图统一 56 × 42</li><li>桃红是唯一强调色</li></ul>
+    </div>
+    <div class="screens">
+      <figure class="screen">
+        <div class="phone t-b">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="ahead">
+              <div><h3>设备</h3><p>2 台在线 · 4 台设备</p></div>
+              <div class="head-actions"><span class="srv-pill"><i></i>服务器在线</span><button class="add" aria-label="添加设备"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+            </header>
+            <label class="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" placeholder="搜索设备，或输入 9 位设备码" aria-label="搜索设备"></label>
+            <div class="seg"><button class="active" data-mode="all">全部</button><button data-mode="online">在线</button></div>
+            <div class="list">
+              <div class="group">
+                <div class="glabel">在线 <b>2</b></div>
+                <button class="device" data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="上次连接 2 分钟前 · Windows 11">
+                  <span class="thumb wp-1"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>小罗的工作站</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">12 ms</span>
+                </button>
+                <button class="device" data-online="true" data-name="客厅主机" data-code="164702318" data-sub="上次连接 3 小时前 · Windows 11">
+                  <span class="thumb wp-2"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>客厅主机</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">34 ms</span>
+                </button>
+              </div>
+              <div class="group">
+                <div class="glabel">离线 <b>2</b></div>
+                <button class="device" data-online="false" data-name="书房笔记本" data-code="907552041" data-sub="上次连接 3 天前 · Windows 10">
+                  <span class="thumb wp-3"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>书房笔记本</strong><span><i class="dot off"></i>Windows 10 · 3 天前</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+                <button class="device" data-online="false" data-name="宿舍小主机" data-code="336481290" data-sub="上次连接 上周 · Windows 11">
+                  <span class="thumb wp-4"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>宿舍小主机</strong><span><i class="dot off"></i>Windows 11 · 上周</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+              </div>
+              <button class="code-row"><span>没有看到设备？<b>输入设备码</b></span><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+            <nav class="tabbar">
+              <button class="tab active" data-tab="devices"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+              <button class="tab" data-tab="remote"><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+              <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+              <button class="tab" data-tab="me" data-jump="#me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+            </nav>
+            <div class="sheet">
+              <div class="sheet-bg" data-close-sheet></div>
+              <div class="sheet-card">
+                <div class="grab"></div>
+                <div class="sheet-head">
+                  <div><h4 class="sheet-name">小罗的工作站</h4><p class="sheet-sub">上次连接 2 分钟前 · Windows 11</p></div>
+                  <button class="xbtn" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="fieldlabel"><span>设备码</span><span>9 位</span></div>
+                <div class="codebox"><input class="code-input" value="482 913 775" inputmode="numeric" placeholder="000 000 000" aria-label="设备码"><button class="copy" data-copy><svg class="ic"><use href="#i-copy"/></svg>复制</button></div>
+                <div class="fieldlabel"><span>服务器密码</span><span class="pw-count">0 / 114</span></div>
+                <div class="pwbox"><span class="pwdots empty">未填写</span><button class="paste" data-paste>粘贴</button></div>
+                <p class="sheet-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+                <button class="primary" data-connect>连接</button>
+                <div class="sheet-foot"><button class="ghost">仅查看画面</button><button class="ghost">设备详情</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>01</i>设备 · 连接面板</figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="phone t-b">
+          <div class="app session">
+            <div class="sess-stage">
+              <div class="remote-head"><span>我的电脑</span><span>已加密</span></div>
+              <div class="remote-frame">
+                <div class="desk">
+                  <div class="desk-window">
+                    <div class="dw-bar"><i></i><i></i><i></i></div>
+                    <div class="dw-body"><div class="dw-side"></div><div class="dw-main"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+                  </div>
+                  <div class="desk-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+                  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+                </div>
+              </div>
+              <div class="remote-cap">16:10 · 1920 × 1080 · 横屏可铺满</div>
+            </div>
+            <div class="sess-top"><span class="sess-name"><i></i>小罗的工作站</span><span class="sess-actions"><button class="sess-rotate" data-proto-landscape aria-label="旋转横屏"><svg class="ic"><use href="#i-rotate"/></svg></button><button class="sess-exit">断开</button></span></div>
+            <div class="hud-panel" aria-label="连接信息">
+              <div class="hp-head"><span>连接信息</span><span class="hp-badge">已加密</span></div>
+              <div class="hp-list">
+                <div><span>当前延迟</span><b>12 ms</b></div>
+                <div><span>中转延迟</span><b>4 ms</b></div>
+                <div><span>编码延迟</span><b>6 ms</b></div>
+                <div><span>丢包率</span><b>0.0 %</b></div>
+                <div><span>网络类型</span><b>WiFi</b></div>
+                <div><span>连接类型</span><b>P2P</b></div>
+                <div><span>画质档位</span><b>超清</b></div>
+              </div>
+            </div>
+            <div class="sess-bar">
+              <button aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+              <button aria-label="鼠标"><svg class="ic"><use href="#i-mouse"/></svg></button>
+              <button class="on" aria-label="显示"><svg class="ic"><use href="#i-sliders"/></svg></button>
+              <button aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+              <button aria-label="全屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>02</i>会话 · 悬浮信息</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="scheme" id="c">
+    <div class="scheme-side">
+      <div class="scheme-no">方案 C</div>
+      <h2>暖砂</h2>
+      <p>暖白纸张底色，桃红只做提示与选中。保留一点猫娘的陪伴感，但仍然只有分隔线和留白，没有插画和运营位。</p>
+      <div class="palette"><span class="sw" style="--c:#D93B6F"></span><span class="sw" style="--c:#FAF7F2"></span><span class="sw" style="--c:#221E19"></span><em>#D93B6F</em></div>
+      <ul class="traits"><li>暖白 #FAF7F2 画布</li><li>圆角更小，气质更稳</li><li>主按钮使用桃红</li></ul>
+    </div>
+    <div class="screens">
+      <figure class="screen">
+        <div class="phone t-c">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="ahead">
+              <div><h3>设备</h3><p>2 台在线 · 4 台设备</p></div>
+              <div class="head-actions"><span class="srv-pill"><i></i>服务器在线</span><button class="add" aria-label="添加设备"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+            </header>
+            <label class="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" placeholder="搜索设备，或输入 9 位设备码" aria-label="搜索设备"></label>
+            <div class="seg"><button class="active" data-mode="all">全部</button><button data-mode="online">在线</button></div>
+            <div class="list">
+              <div class="group">
+                <div class="glabel">在线 <b>2</b></div>
+                <button class="device" data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="上次连接 2 分钟前 · Windows 11">
+                  <span class="thumb wp-1"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>小罗的工作站</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">12 ms</span>
+                </button>
+                <button class="device" data-online="true" data-name="客厅主机" data-code="164702318" data-sub="上次连接 3 小时前 · Windows 11">
+                  <span class="thumb wp-2"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>客厅主机</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">34 ms</span>
+                </button>
+              </div>
+              <div class="group">
+                <div class="glabel">离线 <b>2</b></div>
+                <button class="device" data-online="false" data-name="书房笔记本" data-code="907552041" data-sub="上次连接 3 天前 · Windows 10">
+                  <span class="thumb wp-3"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>书房笔记本</strong><span><i class="dot off"></i>Windows 10 · 3 天前</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+                <button class="device" data-online="false" data-name="宿舍小主机" data-code="336481290" data-sub="上次连接 上周 · Windows 11">
+                  <span class="thumb wp-4"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>宿舍小主机</strong><span><i class="dot off"></i>Windows 11 · 上周</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+              </div>
+              <button class="code-row"><span>没有看到设备？<b>输入设备码</b></span><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+            <nav class="tabbar">
+              <button class="tab active" data-tab="devices"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+              <button class="tab" data-tab="remote"><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+              <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+              <button class="tab" data-tab="me" data-jump="#me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+            </nav>
+            <div class="sheet">
+              <div class="sheet-bg" data-close-sheet></div>
+              <div class="sheet-card">
+                <div class="grab"></div>
+                <div class="sheet-head">
+                  <div><h4 class="sheet-name">小罗的工作站</h4><p class="sheet-sub">上次连接 2 分钟前 · Windows 11</p></div>
+                  <button class="xbtn" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="fieldlabel"><span>设备码</span><span>9 位</span></div>
+                <div class="codebox"><input class="code-input" value="482 913 775" inputmode="numeric" placeholder="000 000 000" aria-label="设备码"><button class="copy" data-copy><svg class="ic"><use href="#i-copy"/></svg>复制</button></div>
+                <div class="fieldlabel"><span>服务器密码</span><span class="pw-count">0 / 114</span></div>
+                <div class="pwbox"><span class="pwdots empty">未填写</span><button class="paste" data-paste>粘贴</button></div>
+                <p class="sheet-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+                <button class="primary" data-connect>连接</button>
+                <div class="sheet-foot"><button class="ghost">仅查看画面</button><button class="ghost">设备详情</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>01</i>设备 · 连接面板</figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="phone t-c">
+          <div class="app session">
+            <div class="sess-stage">
+              <div class="remote-head"><span>我的电脑</span><span>已加密</span></div>
+              <div class="remote-frame">
+                <div class="desk">
+                  <div class="desk-window">
+                    <div class="dw-bar"><i></i><i></i><i></i></div>
+                    <div class="dw-body"><div class="dw-side"></div><div class="dw-main"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+                  </div>
+                  <div class="desk-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+                  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+                </div>
+              </div>
+              <div class="remote-cap">16:10 · 1920 × 1080 · 横屏可铺满</div>
+            </div>
+            <div class="sess-top"><span class="sess-name"><i></i>小罗的工作站</span><span class="sess-actions"><button class="sess-rotate" data-proto-landscape aria-label="旋转横屏"><svg class="ic"><use href="#i-rotate"/></svg></button><button class="sess-exit">断开</button></span></div>
+            <div class="hud-panel" aria-label="连接信息">
+              <div class="hp-head"><span>连接信息</span><span class="hp-badge">已加密</span></div>
+              <div class="hp-list">
+                <div><span>当前延迟</span><b>12 ms</b></div>
+                <div><span>中转延迟</span><b>4 ms</b></div>
+                <div><span>编码延迟</span><b>6 ms</b></div>
+                <div><span>丢包率</span><b>0.0 %</b></div>
+                <div><span>网络类型</span><b>WiFi</b></div>
+                <div><span>连接类型</span><b>P2P</b></div>
+                <div><span>画质档位</span><b>超清</b></div>
+              </div>
+            </div>
+            <div class="sess-bar">
+              <button aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+              <button aria-label="鼠标"><svg class="ic"><use href="#i-mouse"/></svg></button>
+              <button class="on" aria-label="显示"><svg class="ic"><use href="#i-sliders"/></svg></button>
+              <button aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+              <button aria-label="全屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>02</i>会话 · 悬浮信息</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="scheme" id="d">
+    <div class="scheme-side">
+      <div class="scheme-no">方案 D</div>
+      <h2>墨夜</h2>
+      <p>石墨底色配桃红，夜间串流不刺眼。卡片用 1px 描边而不是阴影，深色下仍然保持极简层级。</p>
+      <div class="palette"><span class="sw" style="--c:#FF7C9C"></span><span class="sw" style="--c:#0B0C0E"></span><span class="sw" style="--c:#16181C"></span><em>#FF7C9C</em></div>
+      <ul class="traits"><li>深色但不纯黑</li><li>描边卡片，无投影</li><li>桃红用于状态与操作</li></ul>
+    </div>
+    <div class="screens">
+      <figure class="screen">
+        <div class="phone t-d">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="ahead">
+              <div><h3>设备</h3><p>2 台在线 · 4 台设备</p></div>
+              <div class="head-actions"><span class="srv-pill"><i></i>服务器在线</span><button class="add" aria-label="添加设备"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+            </header>
+            <label class="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" placeholder="搜索设备，或输入 9 位设备码" aria-label="搜索设备"></label>
+            <div class="seg"><button class="active" data-mode="all">全部</button><button data-mode="online">在线</button></div>
+            <div class="list">
+              <div class="group">
+                <div class="glabel">在线 <b>2</b></div>
+                <button class="device" data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="上次连接 2 分钟前 · Windows 11">
+                  <span class="thumb wp-1"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>小罗的工作站</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">12 ms</span>
+                </button>
+                <button class="device" data-online="true" data-name="客厅主机" data-code="164702318" data-sub="上次连接 3 小时前 · Windows 11">
+                  <span class="thumb wp-2"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>客厅主机</strong><span><i class="dot"></i>Windows 11 · 在线</span></span>
+                  <span class="dlat">34 ms</span>
+                </button>
+              </div>
+              <div class="group">
+                <div class="glabel">离线 <b>2</b></div>
+                <button class="device" data-online="false" data-name="书房笔记本" data-code="907552041" data-sub="上次连接 3 天前 · Windows 10">
+                  <span class="thumb wp-3"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>书房笔记本</strong><span><i class="dot off"></i>Windows 10 · 3 天前</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+                <button class="device" data-online="false" data-name="宿舍小主机" data-code="336481290" data-sub="上次连接 上周 · Windows 11">
+                  <span class="thumb wp-4"><svg class="badge"><use href="#i-win"/></svg></span>
+                  <span class="dmeta"><strong>宿舍小主机</strong><span><i class="dot off"></i>Windows 11 · 上周</span></span>
+                  <span class="dlat">离线</span>
+                </button>
+              </div>
+              <button class="code-row"><span>没有看到设备？<b>输入设备码</b></span><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+            <nav class="tabbar">
+              <button class="tab active" data-tab="devices"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+              <button class="tab" data-tab="remote"><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+              <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+              <button class="tab" data-tab="me" data-jump="#me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+            </nav>
+            <div class="sheet">
+              <div class="sheet-bg" data-close-sheet></div>
+              <div class="sheet-card">
+                <div class="grab"></div>
+                <div class="sheet-head">
+                  <div><h4 class="sheet-name">小罗的工作站</h4><p class="sheet-sub">上次连接 2 分钟前 · Windows 11</p></div>
+                  <button class="xbtn" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="fieldlabel"><span>设备码</span><span>9 位</span></div>
+                <div class="codebox"><input class="code-input" value="482 913 775" inputmode="numeric" placeholder="000 000 000" aria-label="设备码"><button class="copy" data-copy><svg class="ic"><use href="#i-copy"/></svg>复制</button></div>
+                <div class="fieldlabel"><span>服务器密码</span><span class="pw-count">0 / 114</span></div>
+                <div class="pwbox"><span class="pwdots empty">未填写</span><button class="paste" data-paste>粘贴</button></div>
+                <p class="sheet-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+                <button class="primary" data-connect>连接</button>
+                <div class="sheet-foot"><button class="ghost">仅查看画面</button><button class="ghost">设备详情</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>01</i>设备 · 连接面板</figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="phone t-d">
+          <div class="app session">
+            <div class="sess-stage">
+              <div class="remote-head"><span>我的电脑</span><span>已加密</span></div>
+              <div class="remote-frame">
+                <div class="desk">
+                  <div class="desk-window">
+                    <div class="dw-bar"><i></i><i></i><i></i></div>
+                    <div class="dw-body"><div class="dw-side"></div><div class="dw-main"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+                  </div>
+                  <div class="desk-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+                  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+                </div>
+              </div>
+              <div class="remote-cap">16:10 · 1920 × 1080 · 横屏可铺满</div>
+            </div>
+            <div class="sess-top"><span class="sess-name"><i></i>小罗的工作站</span><span class="sess-actions"><button class="sess-rotate" data-proto-landscape aria-label="旋转横屏"><svg class="ic"><use href="#i-rotate"/></svg></button><button class="sess-exit">断开</button></span></div>
+            <div class="hud-panel" aria-label="连接信息">
+              <div class="hp-head"><span>连接信息</span><span class="hp-badge">已加密</span></div>
+              <div class="hp-list">
+                <div><span>当前延迟</span><b>12 ms</b></div>
+                <div><span>中转延迟</span><b>4 ms</b></div>
+                <div><span>编码延迟</span><b>6 ms</b></div>
+                <div><span>丢包率</span><b>0.0 %</b></div>
+                <div><span>网络类型</span><b>WiFi</b></div>
+                <div><span>连接类型</span><b>P2P</b></div>
+                <div><span>画质档位</span><b>超清</b></div>
+              </div>
+            </div>
+            <div class="sess-bar">
+              <button aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+              <button aria-label="鼠标"><svg class="ic"><use href="#i-mouse"/></svg></button>
+              <button class="on" aria-label="显示"><svg class="ic"><use href="#i-sliders"/></svg></button>
+              <button aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+              <button aria-label="全屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>02</i>会话 · 悬浮信息</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="scheme" id="me">
+    <div class="scheme-side">
+      <div class="scheme-no">新增 · 方案 A 延伸</div>
+      <h2>我的</h2>
+      <p>个人页不再保留设备信息区，只留连接、安全、通用三组。设置、深色模式开关、关于（含构建信息）与全部页面在完整原型中。</p>
+      <div class="palette"><span class="sw" style="--c:#D93B6F"></span><span class="sw" style="--c:#101114"></span><span class="sw" style="--c:#FFFFFF"></span><em>#D93B6F</em></div>
+      <ul class="traits"><li>无设备信息区</li><li>语言入口默认注释</li><li>桃红图标，遥测默认关闭</li></ul>
+      <a class="proto-link" href="NyanDesk-Android-Prototype.html#me">打开完整原型 →</a>
+    </div>
+    <div class="screens">
+      <figure class="screen">
+        <div class="phone t-a">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="ahead">
+              <div><h3>我的</h3><p>本机 · 主控端</p></div>
+              <a class="add" href="NyanDesk-Android-Prototype.html#settings" aria-label="设置"><svg class="ic"><use href="#i-gear"/></svg></a>
+            </header>
+            <div class="me-scroll">
+              <div class="me-group">
+                <div class="glabel">连接</div>
+                <div class="me-card">
+                  <a class="mrow" href="NyanDesk-Android-Prototype.html#server"><span class="ml">服务器</span><span class="mv">203.0.113.10</span><svg class="ic"><use href="#i-chev"/></svg></a>
+                  <button class="mrow"><span class="ml">本机设备码</span><span class="mv mono">847 215 093</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                </div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">安全</div>
+                <div class="me-card">
+                  <button class="mrow"><span class="ml">设备密钥</span><span class="mv ok">已启用</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="mrow" data-jump="#me-security"><span class="ml">安全与设备</span><span class="mv">2 台已授权</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                </div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">通用</div>
+                <div class="me-card">
+                  <div class="mrow"><span class="ml">遥测</span><button class="switch" role="switch" aria-checked="false" aria-label="遥测"></button></div>
+                  <!-- i18n: 当前仅 zh-CN；语言入口保留但在默认构建中注释
+                  <button class="mrow"><span class="ml">语言</span><span class="mv">简体中文</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  -->
+                </div>
+              </div>
+              <a class="me-about" href="NyanDesk-Android-Prototype.html#about">关于 NyanDesk<span>v1.0.0 · 1a2b3c</span></a>
+              <p class="me-foot">端到端加密 · 中转零知识</p>
+            </div>
+            <nav class="tabbar">
+              <button class="tab" data-jump="#a"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+              <button class="tab" data-jump="#a" data-manual><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+              <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+              <button class="tab active" data-jump="#me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+            </nav>
+          </div>
+        </div>
+        <figcaption><i>01</i>我的 · 主页</figcaption>
+      </figure>
+      <figure class="screen" id="me-security">
+        <div class="phone t-a">
+          <div class="app">
+            <div class="sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+            <header class="subhead">
+              <button class="back" data-jump="#me" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button>
+              <h3>安全与设备</h3>
+            </header>
+            <div class="me-scroll">
+              <div class="seal">
+                <svg class="ic"><use href="#i-shield"/></svg>
+                <div><strong>本机密钥已启用</strong><span>Ed25519 · 指纹 8F3A 91C2 7D44 0B6E</span></div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">服务器</div>
+                <div class="me-card">
+                  <a class="mrow" href="NyanDesk-Android-Prototype.html#server"><span class="ml">服务器设置</span><span class="mv">已启用</span><svg class="ic"><use href="#i-chev"/></svg></a>
+                  <a class="mrow" href="NyanDesk-Android-Prototype.html#server"><span class="ml">服务器地址</span><span class="mv mono">203.0.113.10</span><svg class="ic"><use href="#i-chev"/></svg></a>
+                </div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">本机</div>
+                <div class="me-card">
+                  <div class="mrow"><span class="ml">设备码</span><span class="mv mono">847 215 093</span><button class="mini-copy" data-copy-device>复制</button></div>
+                  <button class="mrow"><span class="ml">公钥指纹</span><span class="mv mono">8F3A 91C2…</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <div class="mrow"><span class="ml">安全桌面控制</span><button class="switch on" role="switch" aria-checked="true" aria-label="安全桌面控制"></button></div>
+                </div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">已授权设备</div>
+                <div class="me-card">
+                  <div class="mrow"><span class="ml">小罗的工作站</span><span class="mv">2 分钟前</span></div>
+                  <div class="mrow"><span class="ml">客厅主机</span><span class="mv">昨天 21:40</span></div>
+                </div>
+              </div>
+              <div class="me-group">
+                <div class="glabel">一次性免验证链接</div>
+                <div class="me-card">
+                  <p class="me-hint">由服务器 Web 后台 API 生成；4 小时内有效，仅可使用一次；中转服务器无法解密。</p>
+                  <button class="mini-btn" data-gen-link>生成链接</button>
+                  <div class="link-out" data-link-out hidden><svg class="ic"><use href="#i-link"/></svg><span>nyandesk://join/9f2c4a71b3</span><button data-copy-link>复制</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><i>02</i>我的 · 安全与设备</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+
+<footer class="page-foot">
+  <h3>共同取舍</h3>
+  <div class="rules">
+    <div class="rule"><b>一处强调色</b><p>所有方案共用桃红，其余交给黑、白、灰与字号层级。</p></div>
+    <div class="rule"><b>列表即首页</b><p>不做轮播 Banner、运营条、功能宫格。打开就看见设备。</p></div>
+    <div class="rule"><b>四要素设备行</b><p>缩略图、名称、状态、延迟固定，不随设备类型改变位置。</p></div>
+    <div class="rule"><b>画面优先</b><p>远程画面按 16:10 居中，不拉伸；连接信息默认收成胶囊，点开才出现详细指标。</p></div>
+  </div>
+  <p class="meta-line">本页是布局与「我的」页的样式对照；完整页面（设置、深色模式、发现、远程、关于构建信息、会话设置、文件传输、横屏）在 <a href="NyanDesk-Android-Prototype.html" style="color:#D93B6F">NyanDesk-Android-Prototype.html</a>。参考仅用于信息结构研究，未复用任何界面布局、图标或配色；所有图形与组件均为本稿原创。规格：390 × 844 dp，底部导航 64，连接面板为 9 位设备码 + 114 字符服务器密码；会话为 16:10 画面 + 7 项连接信息；「我的」页无设备信息区，语言入口默认注释，仅保留 zh-CN。本文件仅为视觉稿，不含 Android 实现。</p>
+</footer>
+
+<div class="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  var toastEl=document.querySelector('.toast'),timer;
+  function toast(msg){
+    toastEl.textContent=msg;
+    toastEl.classList.add('show');
+    clearTimeout(timer);
+    timer=setTimeout(function(){toastEl.classList.remove('show');},1800);
+  }
+  function closeSheet(phone){
+    phone.classList.remove('sheet-open');
+    phone.querySelectorAll('.tab').forEach(function(t){
+      t.classList.toggle('active',t.dataset.tab==='devices');
+    });
+  }
+  function openSheet(phone,opt){
+    var name=phone.querySelector('.sheet-name');
+    var sub=phone.querySelector('.sheet-sub');
+    var input=phone.querySelector('.code-input');
+    var dots=phone.querySelector('.pwdots');
+    var count=phone.querySelector('.pw-count');
+    if(name) name.textContent=opt.name;
+    if(sub) sub.textContent=opt.sub||'';
+    if(input) input.value=(opt.code||'').replace(/\s+/g,'').replace(/(\d{3})(?=\d)/g,'$1 ');
+    if(dots){dots.textContent='未填写';dots.classList.add('empty');}
+    if(count) count.textContent='0 / 114';
+    phone.classList.add('sheet-open');
+  }
+  function openManual(phone){
+    openSheet(phone,{name:'连接远程设备',sub:'输入 9 位设备码，或从列表选择设备',code:''});
+    setTimeout(function(){
+      var input=phone.querySelector('.code-input');
+      if(input){input.focus();input.select();}
+    },280);
+  }
+
+  document.querySelectorAll('.device').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      openSheet(btn.closest('.phone'),{
+        name:btn.dataset.name,
+        sub:btn.dataset.sub,
+        code:btn.dataset.code
+      });
+    });
+  });
+  document.querySelectorAll('.code-row').forEach(function(btn){
+    btn.addEventListener('click',function(){openManual(btn.closest('.phone'));});
+  });
+  document.querySelectorAll('[data-close-sheet]').forEach(function(el){
+    el.addEventListener('click',function(){closeSheet(el.closest('.phone'));});
+  });
+  document.querySelectorAll('[data-proto-landscape]').forEach(function(el){
+    el.addEventListener('click',function(){location.href='NyanDesk-Android-Prototype.html#landscape';});
+  });
+  document.querySelectorAll('[data-jump]').forEach(function(el){
+    el.addEventListener('click',function(){
+      var target=document.querySelector(el.getAttribute('data-jump'));
+      if(target) target.scrollIntoView({behavior:'smooth',block:'start'});
+      if(el.hasAttribute('data-manual')){
+        setTimeout(function(){
+          var phone=document.querySelector('#a .phone');
+          if(phone) openManual(phone);
+        },450);
+      }
+    });
+  });
+  document.querySelectorAll('[data-copy]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var box=btn.closest('.codebox');
+      var input=box?box.querySelector('.code-input'):null;
+      var code=input?input.value.replace(/\s+/g,''):'';
+      if(!code){toast('请先输入设备码');return;}
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(code).catch(function(){});
+      }else{
+        var ta=document.createElement('textarea');
+        ta.value=code;document.body.appendChild(ta);ta.select();
+        try{document.execCommand('copy');}catch(e){}
+        ta.remove();
+      }
+      toast('设备码已复制');
+    });
+  });
+  document.querySelectorAll('[data-paste]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var card=btn.closest('.sheet-card');
+      var dots=card.querySelector('.pwdots');
+      var count=card.querySelector('.pw-count');
+      dots.classList.remove('empty');
+      dots.textContent='••••••••••••••••••••';
+      count.textContent='114 / 114';
+      toast('已粘贴 114 字符服务器密码');
+    });
+  });
+  document.querySelectorAll('[data-connect]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var phone=btn.closest('.phone');
+      var name=phone.querySelector('.sheet-name');
+      var label=name&&name.textContent!=='连接远程设备'?' · '+name.textContent:'';
+      closeSheet(phone);
+      toast('已发起连接'+label);
+    });
+  });
+  document.querySelectorAll('[data-gen-link]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var card=btn.closest('.me-card');
+      var out=card?card.querySelector('[data-link-out]'):null;
+      if(out) out.hidden=false;
+      btn.textContent='重新生成';
+      toast('已生成 4 小时一次性链接');
+    });
+  });
+  document.querySelectorAll('[data-copy-link]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var link='nyandesk://join/9f2c4a71b3';
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(link).catch(function(){});
+      }
+      toast('链接已复制');
+    });
+  });
+  document.querySelectorAll('[data-copy-device]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText('847215093').catch(function(){});
+      }
+      toast('设备码已复制');
+    });
+  });
+  document.querySelectorAll('.phone').forEach(function(phone){
+    var search=phone.querySelector('.search input');
+    if(!search) return;
+    var segs=phone.querySelectorAll('.seg button');
+    function apply(){
+      var q=search.value.trim().toLowerCase();
+      var active=phone.querySelector('.seg button.active');
+      var mode=active?active.dataset.mode:'all';
+      phone.querySelectorAll('.device').forEach(function(d){
+        var ok=(mode==='all'||d.dataset.online==='true')&&(!q||d.dataset.name.toLowerCase().indexOf(q)>-1);
+        d.hidden=!ok;
+      });
+      phone.querySelectorAll('.group').forEach(function(g){
+        var visible=0;
+        g.querySelectorAll('.device').forEach(function(d){if(!d.hidden) visible++;});
+        var b=g.querySelector('.glabel b');
+        if(b) b.textContent=visible;
+        g.hidden=visible===0;
+      });
+    }
+    search.addEventListener('input',apply);
+    segs.forEach(function(s){
+      s.addEventListener('click',function(){
+        segs.forEach(function(x){x.classList.remove('active');});
+        s.classList.add('active');
+        apply();
+      });
+    });
+  });
+  document.querySelectorAll('.hud').forEach(function(hud){
+    hud.addEventListener('click',function(){
+      var phone=hud.closest('.phone');
+      if(phone.classList.contains('hud-open')) return;
+      phone.classList.add('hud-open');
+      hud.setAttribute('aria-expanded','true');
+    });
+  });
+  document.querySelectorAll('.switch').forEach(function(sw){
+    sw.addEventListener('click',function(){
+      var on=sw.classList.toggle('on');
+      sw.setAttribute('aria-checked',on?'true':'false');
+    });
+  });
+  document.querySelectorAll('.sess-exit').forEach(function(btn){
+    btn.addEventListener('click',function(){toast('已断开连接 · 演示');});
+  });
+  document.querySelectorAll('.sess-bar button').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      toast((btn.getAttribute('aria-label')||'操作')+' · 视觉稿');
+    });
+  });
+  document.querySelectorAll('.ghost').forEach(function(btn){
+    btn.addEventListener('click',function(){toast(btn.textContent+' · 视觉稿');});
+  });
+  document.querySelectorAll('button.me-about').forEach(function(btn){
+    btn.addEventListener('click',function(){toast('关于 NyanDesk · 视觉稿');});
+  });
+  document.querySelectorAll('button.add').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      toast((btn.getAttribute('aria-label')==='设置'?'设置':'添加设备')+' · 视觉稿');
+    });
+  });
+  document.querySelectorAll('button.mrow:not([data-jump])').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var label=btn.querySelector('.ml');
+      toast((label?label.textContent:'该项目')+' · 视觉稿');
+    });
+  });
+  document.querySelectorAll('.tab:not([data-jump])').forEach(function(tab){
+    tab.addEventListener('click',function(){
+      var nav=tab.closest('.tabbar');
+      var phone=tab.closest('.phone');
+      var which=tab.dataset.tab;
+      if(which==='devices'){
+        nav.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active');});
+        tab.classList.add('active');
+        closeSheet(phone);
+        return;
+      }
+      if(which==='remote'){
+        nav.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active');});
+        tab.classList.add('active');
+        openManual(phone);
+        return;
+      }
+      toast('当前原型未包含「发现」页');
+    });
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      document.querySelectorAll('.phone.sheet-open').forEach(closeSheet);
+    }
+  });
+})();
+</script>
+</body>
+</html>

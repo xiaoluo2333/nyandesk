@@ -41,7 +41,7 @@
 
 ## M1 依赖清单
 
-见 `docs/THIRD_PARTY_NOTICES.md`。当前运行时依赖：BouncyCastle.Cryptography（MIT）、QRCoder（MIT）、CommunityToolkit.Mvvm（MIT）、Microsoft.Extensions.Hosting*（MIT）、System.Security.Cryptography.ProtectedData（MIT）、Microsoft.WindowsAppSDK（平台 SDK 例外）、xUnit/测试 SDK（Apache-2.0/MIT）。
+见 `docs/THIRD_PARTY_NOTICES.md`。当前运行时依赖：BouncyCastle.Cryptography（MIT）、CommunityToolkit.Mvvm（MIT）、Microsoft.Extensions.Hosting*（MIT）、System.Security.Cryptography.ProtectedData（MIT）、Microsoft.WindowsAppSDK（平台 SDK 例外）、xUnit/测试 SDK（Apache-2.0/MIT）。
 
 ## 后果
 

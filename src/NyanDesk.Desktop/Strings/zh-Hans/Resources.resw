@@ -40,7 +40,7 @@
     <value>首页</value>
   </data>
   <data name="Home_Subtitle.Text" xml:space="preserve">
-    <value>设备码、连接与运行状态</value>
+    <value>设备码、服务器登录与运行状态</value>
   </data>
   <data name="Home_DeviceCodeHeader.Text" xml:space="preserve">
     <value>本机设备码</value>
@@ -58,37 +58,59 @@
     <value>重试</value>
   </data>
   <data name="Home_DeviceCodeCaption.Text" xml:space="preserve">
-    <value>设备码是公开标识，不是密码，可以安全地展示或分享。</value>
+    <value>设备码是公开标识，不是密码。远程连接时由主控端输入该 9 位设备码。</value>
   </data>
   <data name="Home_Copy.Content" xml:space="preserve">
     <value>复制</value>
   </data>
-  <data name="Home_ShowQr.Content" xml:space="preserve">
-    <value>二维码</value>
-  </data>
   <data name="Home_Copied" xml:space="preserve">
     <value>已复制设备码</value>
   </data>
-  <data name="Home_ConnectHeader.Text" xml:space="preserve">
-    <value>连接其他设备</value>
+
+  <data name="Home_LoginHeader.Text" xml:space="preserve">
+    <value>服务器密钥登录</value>
   </data>
-  <data name="Home_ConnectCodeBox.PlaceholderText" xml:space="preserve">
-    <value>输入 9 位设备码</value>
+  <data name="Home_LoginDescription.Text" xml:space="preserve">
+    <value>无账号体系。输入自托管服务器地址与服务器密钥即可登录；密钥由本地服务以 DPAPI 加密保存。</value>
   </data>
-  <data name="Home_VerificationCodeBox.PlaceholderText" xml:space="preserve">
-    <value>验证码</value>
+  <data name="Home_ServerUrlBox.PlaceholderText" xml:space="preserve">
+    <value>服务器地址，例如 https://nyandesk.example.com</value>
   </data>
-  <data name="Home_ConnectButton.Content" xml:space="preserve">
-    <value>连接</value>
+  <data name="Home_ServerKeyBox.PlaceholderText" xml:space="preserve">
+    <value>服务器密钥（32–256 个可打印 ASCII 字符）</value>
   </data>
-  <data name="Home_ConnectNotAvailable.Text" xml:space="preserve">
-    <value>远程连接与验证码将在 M3 实现。</value>
+  <data name="Home_LoginButton.Content" xml:space="preserve">
+    <value>登录</value>
+  </data>
+  <data name="Home_LoggedInHeader.Text" xml:space="preserve">
+    <value>服务器已登录</value>
+  </data>
+  <data name="Home_LoggedInServerLabel.Text" xml:space="preserve">
+    <value>服务器</value>
+  </data>
+  <data name="Home_LoggedInKeyLabel.Text" xml:space="preserve">
+    <value>密钥掩码</value>
+  </data>
+  <data name="Home_LoggedInFingerprintLabel.Text" xml:space="preserve">
+    <value>密钥指纹</value>
+  </data>
+  <data name="Home_LoggedInAtLabel.Text" xml:space="preserve">
+    <value>登录时间</value>
+  </data>
+  <data name="Home_LoggedInNote.Text" xml:space="preserve">
+    <value>密钥指纹用于核对服务器配置；M3 起该密钥用于建立端到端加密会话。</value>
+  </data>
+  <data name="Home_LogoutButton.Content" xml:space="preserve">
+    <value>退出登录</value>
   </data>
   <data name="Home_StatusHeader.Text" xml:space="preserve">
     <value>运行状态</value>
   </data>
   <data name="Home_StatusServiceLabel.Text" xml:space="preserve">
     <value>服务</value>
+  </data>
+  <data name="Home_StatusServerLabel.Text" xml:space="preserve">
+    <value>服务器</value>
   </data>
   <data name="Home_StatusTransportLabel.Text" xml:space="preserve">
     <value>传输</value>
@@ -102,40 +124,49 @@
   <data name="Home_StatusSecurityValue.Text" xml:space="preserve">
     <value>端到端加密与零知识中继将在 M3 启用。</value>
   </data>
+  <data name="Home_ConnectionHeader.Text" xml:space="preserve">
+    <value>远程连接</value>
+  </data>
+  <data name="Home_ConnectionBody.Text" xml:space="preserve">
+    <value>登录服务器后，主控端仍使用本机 9 位设备码发起连接；会话、验证码与审批将在 M3 实现。</value>
+  </data>
   <data name="Home_SecurityNotice.Text" xml:space="preserve">
-    <value>默认无遥测。设备私钥由 DPAPI 保护，不写入日志，也不通过 IPC 暴露。</value>
-  </data>
-  <data name="Home_QrTitle" xml:space="preserve">
-    <value>设备二维码</value>
-  </data>
-  <data name="Home_QrHint" xml:space="preserve">
-    <value>用主控端扫描。二维码只包含设备码、公钥与指纹，不含私钥。</value>
-  </data>
-  <data name="Home_QrError" xml:space="preserve">
-    <value>无法生成二维码，请重试。</value>
-  </data>
-  <data name="Home_Close" xml:space="preserve">
-    <value>关闭</value>
+    <value>默认无遥测。设备私钥与服务器密钥由 DPAPI 保护，不写入日志，也不通过 IPC 回传明文。</value>
   </data>
 
   <data name="Devices_Title.Text" xml:space="preserve">
     <value>设备</value>
   </data>
   <data name="Devices_Subtitle.Text" xml:space="preserve">
-    <value>已配对与最近连接的设备</value>
+    <value>远程连接仍使用 9 位设备码</value>
   </data>
   <data name="Devices_EmptyTitle.Text" xml:space="preserve">
-    <value>还没有设备</value>
-  </data>
-  <data name="Devices_EmptyBody.Text" xml:space="preserve">
-    <value>设备列表、配对与连接将在 M3/M4 提供。现在可以在首页查看并分享本机设备码。</value>
+    <value>还没有可连接的设备</value>
   </data>
 
   <data name="Settings_Title.Text" xml:space="preserve">
     <value>设置</value>
   </data>
   <data name="Settings_Subtitle.Text" xml:space="preserve">
-    <value>安全、服务与外观</value>
+    <value>服务器、安全、服务与外观</value>
+  </data>
+  <data name="Settings_ServerHeader.Text" xml:space="preserve">
+    <value>服务器</value>
+  </data>
+  <data name="Settings_ServerStatusLabel.Text" xml:space="preserve">
+    <value>登录状态</value>
+  </data>
+  <data name="Settings_ServerHostLabel.Text" xml:space="preserve">
+    <value>服务器地址</value>
+  </data>
+  <data name="Settings_ServerKeyLabel.Text" xml:space="preserve">
+    <value>密钥掩码</value>
+  </data>
+  <data name="Settings_ServerFingerprintLabel.Text" xml:space="preserve">
+    <value>密钥指纹</value>
+  </data>
+  <data name="Settings_ServerNote.Text" xml:space="preserve">
+    <value>服务器密钥由 NyanDesk 服务以 DPAPI 加密保存；界面、日志和 IPC 均不返回明文。登录与退出在首页完成。</value>
   </data>
   <data name="Settings_AppearanceHeader.Text" xml:space="preserve">
     <value>外观</value>
@@ -156,13 +187,13 @@
     <value>设备私钥</value>
   </data>
   <data name="Settings_PrivateKeyValue.Text" xml:space="preserve">
-    <value>使用 Windows DPAPI 加密，仅服务账户可解密。</value>
+    <value>Ed25519，使用 Windows DPAPI 加密，仅服务账户可解密；用于 M3 端到端加密。</value>
   </data>
-  <data name="Settings_ApprovalLabel.Text" xml:space="preserve">
-    <value>连接审批</value>
+  <data name="Settings_RemoteTargetLabel.Text" xml:space="preserve">
+    <value>远程连接</value>
   </data>
-  <data name="Settings_ApprovalValue.Text" xml:space="preserve">
-    <value>连接审批、验证码与权限模板将在 M3 提供。</value>
+  <data name="Settings_RemoteTargetValue.Text" xml:space="preserve">
+    <value>主控端使用本机 9 位设备码发起连接；服务器密钥用于登录自托管服务器，不替代设备码。</value>
   </data>
   <data name="Settings_ServiceHeader.Text" xml:space="preserve">
     <value>服务</value>
@@ -205,7 +236,7 @@
     <value>安全说明</value>
   </data>
   <data name="About_SecurityBody.Text" xml:space="preserve">
-    <value>设备私钥由 DPAPI 保护；本地 IPC 使用 ACL 与 HMAC-SHA256。远程画面、输入与文件的端到端加密将在 M3 启用。</value>
+    <value>设备私钥与服务器密钥由 DPAPI 保护；本地 IPC 使用 ACL 与 HMAC-SHA256。远程画面、输入与文件的端到端加密将在 M3 启用。</value>
   </data>
   <data name="About_LicenseLabel.Text" xml:space="preserve">
     <value>代码许可</value>

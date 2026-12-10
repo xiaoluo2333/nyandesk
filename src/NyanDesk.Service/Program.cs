@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NyanDesk.Core.Devices;
+using NyanDesk.Core.Servers;
 using NyanDesk.Ipc;
 
 namespace NyanDesk.Service;
@@ -46,7 +47,39 @@ public static class Program
             return await QueryIdentityAsync().ConfigureAwait(false);
         }
 
+        if (options.QueryServerLogin)
+        {
+            return await QueryServerLoginAsync().ConfigureAwait(false);
+        }
+
         return await RunServiceAsync(options).ConfigureAwait(false);
+    }
+
+    private static async Task<int> QueryServerLoginAsync()
+    {
+        try
+        {
+            await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(
+                IpcConstants.ServicePipeName,
+                TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            ServerLoginStatePayload state = await client.GetServerLoginStateAsync().ConfigureAwait(false);
+
+            Console.WriteLine("loggedIn=" + (state.IsLoggedIn ? "true" : "false"));
+            Console.WriteLine("server=" + (state.ServerUrl ?? string.Empty));
+            Console.WriteLine("serverHost=" + (state.ServerHost ?? string.Empty));
+            Console.WriteLine("keyMasked=" + (state.KeyMasked ?? string.Empty));
+            Console.WriteLine("keyFingerprint=" + (state.KeyFingerprint ?? string.Empty));
+            Console.WriteLine(
+                "loggedInAt=" + (state.LoggedInAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty));
+            Console.WriteLine("deviceFingerprint=" + state.DeviceFingerprint);
+            return 0;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException
+            or IpcRemoteException or IpcProtocolException)
+        {
+            Console.Error.WriteLine("The local service is not reachable or has no server login state.");
+            return 5;
+        }
     }
 
     private static async Task<int> QueryIdentityAsync()
@@ -129,6 +162,9 @@ public static class Program
         builder.Services.AddSingleton<IDeviceIdentityStore>(
             new DpapiDeviceIdentityStore(ProgramDataLayout.GetIdentityFilePath(root)));
         builder.Services.AddSingleton<DeviceIdentityService>();
+        builder.Services.AddSingleton<IServerLoginStateStore>(
+            new DpapiServerLoginStateStore(ProgramDataLayout.GetServerLoginFilePath(root)));
+        builder.Services.AddSingleton<ServerLoginService>();
         builder.Services.AddSingleton<IIpcRequestHandler, ServiceIpcHandler>();
         builder.Services.AddSingleton(serviceProvider =>
         {
@@ -154,8 +190,9 @@ public static class Program
         Console.WriteLine("  NyanDesk.Service.exe --console                以控制台模式运行（本机调试）");
         Console.WriteLine("  NyanDesk.Service.exe --print-identity [--data-dir <路径>]");
         Console.WriteLine("  NyanDesk.Service.exe --query-identity         查询已运行服务的设备码");
+        Console.WriteLine("  NyanDesk.Service.exe --query-server-login     查询服务器密钥登录状态（密钥仅显示掩码）");
         Console.WriteLine("  NyanDesk.Service.exe --help");
-        Console.WriteLine("说明: 设备私钥以 DPAPI 加密保存；设备码与公钥指纹是公开标识。");
+        Console.WriteLine("说明: 设备私钥与服务器密钥以 DPAPI 加密保存；设备码是公开标识。");
     }
 
     private sealed class ServiceOptions
@@ -166,6 +203,8 @@ public static class Program
 
         public bool QueryIdentity { get; private init; }
 
+        public bool QueryServerLogin { get; private init; }
+
         public bool ShowHelp { get; private init; }
 
         public static ServiceOptions Parse(string[] args)
@@ -173,6 +212,7 @@ public static class Program
             string? dataRoot = null;
             bool printIdentity = false;
             bool queryIdentity = false;
+            bool queryServerLogin = false;
             bool showHelp = false;
 
             for (int i = 0; i < args.Length; i++)
@@ -197,6 +237,10 @@ public static class Program
                         queryIdentity = true;
                         break;
 
+                    case "--query-server-login":
+                        queryServerLogin = true;
+                        break;
+
                     case "--console":
                         break;
 
@@ -215,6 +259,7 @@ public static class Program
                 DataRoot = dataRoot,
                 PrintIdentity = printIdentity,
                 QueryIdentity = queryIdentity,
+                QueryServerLogin = queryServerLogin,
                 ShowHelp = showHelp,
             };
         }

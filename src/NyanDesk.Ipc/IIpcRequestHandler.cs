@@ -5,4 +5,15 @@ public interface IIpcRequestHandler
 {
     /// <summary>Returns the public device identity, or throws when it is unavailable.</summary>
     ValueTask<IdentityResultPayload> GetIdentityAsync(CancellationToken cancellationToken);
+
+    /// <summary>Returns the current sanitized server login state.</summary>
+    ValueTask<ServerLoginStatePayload> GetServerLoginStateAsync(CancellationToken cancellationToken);
+
+    /// <summary>Validates and persists a server-key login.</summary>
+    ValueTask<ServerLoginStatePayload> ServerKeyLoginAsync(
+        ServerLoginRequestPayload request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Removes the stored server key.</summary>
+    ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken);
 }

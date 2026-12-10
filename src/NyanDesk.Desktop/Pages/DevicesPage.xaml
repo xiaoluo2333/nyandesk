@@ -32,7 +32,7 @@
                         FontSize="16"
                         FontWeight="SemiBold" />
                     <TextBlock
-                        x:Uid="Devices_EmptyBody"
+                        x:Name="EmptyBody"
                         MaxWidth="560"
                         Style="{StaticResource CaptionTextStyle}"
                         TextAlignment="Center" />

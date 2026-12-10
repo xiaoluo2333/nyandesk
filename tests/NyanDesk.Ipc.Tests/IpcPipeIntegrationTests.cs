@@ -13,6 +13,9 @@ public sealed class IpcPipeIntegrationTests
 
     private static string NewPipeName() => "nyandesk-test-" + Guid.NewGuid().ToString("N");
 
+    private static ServerLoginStatePayload LoggedOut() =>
+        new(false, null, null, null, null, null, new string('d', 64));
+
     private sealed class FixedHandler(IdentityResultPayload payload) : IIpcRequestHandler
     {
         public int Calls { get; private set; }
@@ -22,12 +25,50 @@ public sealed class IpcPipeIntegrationTests
             Calls++;
             return ValueTask.FromResult(payload);
         }
+
+        public ValueTask<ServerLoginStatePayload> GetServerLoginStateAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(LoggedOut());
+
+        public ValueTask<ServerLoginStatePayload> ServerKeyLoginAsync(
+            ServerLoginRequestPayload request,
+            CancellationToken cancellationToken)
+        {
+            if (request.ServerKey.Length < 32)
+            {
+                throw new IpcRemoteException(
+                    IpcErrorCodes.ServerKeyInvalid,
+                    "The server key is invalid.");
+            }
+
+            return ValueTask.FromResult(new ServerLoginStatePayload(
+                true,
+                request.ServerUrl,
+                "example.com",
+                "0123****CDEF",
+                new string('a', 64),
+                DateTimeOffset.UnixEpoch,
+                new string('d', 64)));
+        }
+
+        public ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(LoggedOut());
     }
 
     private sealed class ThrowingHandler : IIpcRequestHandler
     {
         public ValueTask<IdentityResultPayload> GetIdentityAsync(CancellationToken cancellationToken) =>
             throw new InvalidOperationException("identity store is unavailable");
+
+        public ValueTask<ServerLoginStatePayload> GetServerLoginStateAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("server login store is unavailable");
+
+        public ValueTask<ServerLoginStatePayload> ServerKeyLoginAsync(
+            ServerLoginRequestPayload request,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("server login store is unavailable");
+
+        public ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("server login store is unavailable");
     }
 
     [Fact]
@@ -46,6 +87,44 @@ public sealed class IpcPipeIntegrationTests
 
         Assert.Equal(expected, identity);
         Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Client_CanLoginAndLogout()
+    {
+        string pipeName = NewPipeName();
+        await using var server = new IpcPipeServer(
+            pipeName,
+            new FixedHandler(new IdentityResultPayload("1", "cA", "f", 0)));
+        server.Start();
+
+        await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(pipeName, ConnectTimeout);
+        ServerLoginStatePayload loggedOut = await client.GetServerLoginStateAsync();
+        ServerLoginStatePayload loggedIn = await client.ServerKeyLoginAsync(
+            "https://example.com",
+            new string('k', 32));
+        ServerLoginStatePayload afterLogout = await client.ServerLogoutAsync();
+
+        Assert.False(loggedOut.IsLoggedIn);
+        Assert.True(loggedIn.IsLoggedIn);
+        Assert.Equal("0123****CDEF", loggedIn.KeyMasked);
+        Assert.False(afterLogout.IsLoggedIn);
+    }
+
+    [Fact]
+    public async Task Client_ReceivesStructuredErrorForInvalidServerKey()
+    {
+        string pipeName = NewPipeName();
+        await using var server = new IpcPipeServer(
+            pipeName,
+            new FixedHandler(new IdentityResultPayload("1", "cA", "f", 0)));
+        server.Start();
+
+        await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(pipeName, ConnectTimeout);
+        IpcRemoteException ex = await Assert.ThrowsAsync<IpcRemoteException>(() =>
+            client.ServerKeyLoginAsync("https://example.com", "short"));
+
+        Assert.Equal(IpcErrorCodes.ServerKeyInvalid, ex.Code);
     }
 
     [Fact]
@@ -79,6 +158,20 @@ public sealed class IpcPipeIntegrationTests
         IpcRemoteException ex = await Assert.ThrowsAsync<IpcRemoteException>(() => client.GetIdentityAsync());
 
         Assert.Equal(IpcErrorCodes.IdentityUnavailable, ex.Code);
+    }
+
+    [Fact]
+    public async Task Client_ReceivesServerLoginUnavailableError()
+    {
+        string pipeName = NewPipeName();
+        await using var server = new IpcPipeServer(pipeName, new ThrowingHandler());
+        server.Start();
+
+        await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(pipeName, ConnectTimeout);
+        IpcRemoteException ex = await Assert.ThrowsAsync<IpcRemoteException>(() =>
+            client.GetServerLoginStateAsync());
+
+        Assert.Equal(IpcErrorCodes.ServerLoginUnavailable, ex.Code);
     }
 
     [Fact]

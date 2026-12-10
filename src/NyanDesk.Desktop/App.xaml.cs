@@ -43,11 +43,6 @@ public partial class App : Application
         singleInstance.ActivationReceived += OnActivationReceived;
         singleInstance.Start();
 
-        if (Environment.ConnectCode is not null)
-        {
-            State.SetPendingConnectCode(Environment.ConnectCode);
-        }
-
         var window = new MainWindow();
         _window = window;
         window.Activate();

@@ -14,6 +14,9 @@ public static class ProgramDataLayout
     /// <summary>File name of the DPAPI device identity blob.</summary>
     public const string IdentityFileName = "device-identity.bin";
 
+    /// <summary>File name of the DPAPI server login blob.</summary>
+    public const string ServerLoginFileName = "server-login.bin";
+
     /// <summary>Default data root: <c>%ProgramData%\NyanDesk</c>.</summary>
     public static string DefaultRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), DirectoryName);
@@ -23,6 +26,13 @@ public static class ProgramDataLayout
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         return Path.Combine(root, IdentityFileName);
+    }
+
+    /// <summary>Full path of the server login blob inside <paramref name="root"/>.</summary>
+    public static string GetServerLoginFilePath(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        return Path.Combine(root, ServerLoginFileName);
     }
 
     /// <summary>

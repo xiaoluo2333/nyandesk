@@ -22,6 +22,66 @@
                 BorderThickness="1"
                 CornerRadius="12">
                 <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Settings_ServerHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Uid="Settings_ServerStatusLabel" Opacity="0.7" />
+                        <TextBlock x:Name="ServerStatusValue" Grid.Column="1" />
+
+                        <TextBlock
+                            x:Uid="Settings_ServerHostLabel"
+                            Grid.Row="1"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="ServerHostValue"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+
+                        <TextBlock
+                            x:Uid="Settings_ServerKeyLabel"
+                            Grid.Row="2"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="ServerKeyValue"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True" />
+
+                        <TextBlock
+                            x:Uid="Settings_ServerFingerprintLabel"
+                            Grid.Row="3"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="ServerFingerprintValue"
+                            Grid.Row="3"
+                            Grid.Column="1"
+                           
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                    <TextBlock x:Uid="Settings_ServerNote" Style="{StaticResource CaptionTextStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
                     <TextBlock x:Uid="Settings_AppearanceHeader" Style="{StaticResource SectionTitleTextStyle}" />
                     <Grid ColumnSpacing="16" RowSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -69,11 +129,11 @@
                             TextWrapping="Wrap" />
 
                         <TextBlock
-                            x:Uid="Settings_ApprovalLabel"
+                            x:Uid="Settings_RemoteTargetLabel"
                             Grid.Row="1"
                             Opacity="0.7" />
                         <TextBlock
-                            x:Uid="Settings_ApprovalValue"
+                            x:Uid="Settings_RemoteTargetValue"
                             Grid.Row="1"
                             Grid.Column="1"
                             TextWrapping="Wrap" />
@@ -131,3 +191,4 @@
         </StackPanel>
     </ScrollViewer>
 </Page>
+

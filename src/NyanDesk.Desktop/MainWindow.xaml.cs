@@ -69,20 +69,10 @@ public sealed partial class MainWindow : Window
     public void HandleActivation(string? argument)
     {
         Activate();
-        string? code = AppEnvironment.TryExtractCode(argument);
-        if (code is not null)
-        {
-            App.State.SetPendingConnectCode(code);
-        }
-
         NavView.SelectedItem = NavView.MenuItems[0];
         if (ContentFrame.CurrentSourcePageType != typeof(HomePage))
         {
             ContentFrame.Navigate(typeof(HomePage));
-        }
-        else if (ContentFrame.Content is HomePage home)
-        {
-            home.ConsumePendingCode();
         }
 
         if (AppWindow.Presenter is OverlappedPresenter presenter &&

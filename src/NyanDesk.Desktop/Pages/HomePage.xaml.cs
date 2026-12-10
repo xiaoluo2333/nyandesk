@@ -1,19 +1,20 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using NyanDesk.Core.Devices;
+using NyanDesk.Core.Servers;
 using NyanDesk.Desktop.Services;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace NyanDesk.Desktop.Pages;
 
-/// <summary>Home page: device code, QR, service status and connection entry points.</summary>
+/// <summary>Home page: device code, server-key login and service status.</summary>
 public sealed partial class HomePage : Page
 {
     private readonly DispatcherQueueTimer _feedbackTimer;
     private DeviceIdentityInfo? _identity;
     private bool _isLoading;
+    private bool _isLoginBusy;
 
     public HomePage()
     {
@@ -28,43 +29,17 @@ public sealed partial class HomePage : Page
         Unloaded += OnUnloaded;
     }
 
-    /// <summary>Applies a device code forwarded from protocol activation.</summary>
-    public void ConsumePendingCode()
-    {
-        string? code = App.State.PendingConnectCode;
-        if (code is null)
-        {
-            return;
-        }
-
-        ConnectCodeBox.Text = DeviceCode.TryParse(code, out DeviceCode parsed)
-            ? parsed.ToDisplayString()
-            : code;
-        App.State.ClearPendingConnectCode();
-    }
-
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        App.State.Changed += OnAppStateChanged;
-        ConsumePendingCode();
-        await RefreshIdentityAsync();
+        await RefreshAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        App.State.Changed -= OnAppStateChanged;
         _feedbackTimer.Stop();
     }
 
-    private void OnAppStateChanged(object? sender, EventArgs e)
-    {
-        if (App.State.PendingConnectCode is not null)
-        {
-            ConsumePendingCode();
-        }
-    }
-
-    private async Task RefreshIdentityAsync()
+    private async Task RefreshAsync()
     {
         if (_isLoading)
         {
@@ -73,6 +48,7 @@ public sealed partial class HomePage : Page
 
         _isLoading = true;
         ShowLoading();
+        HideLoginError();
         try
         {
             DeviceIdentityInfo info = await App.IdentityClient.GetIdentityAsync();
@@ -82,14 +58,27 @@ public sealed partial class HomePage : Page
             App.State.SetDeviceCodeDisplay(info.DeviceCodeDisplay);
             ServiceValueText.Text = Strings.Get("Status_Available");
             ShowIdentity();
+
+            try
+            {
+                ServerLoginState state = await App.IdentityClient.GetServerLoginStateAsync();
+                ApplyLoginState(state);
+            }
+            catch (ServiceLoginException)
+            {
+                ApplyLoginState(state: null);
+                ShowLoginError(Strings.Get("Home_LoginStateError"));
+            }
         }
         catch (ServiceUnavailableException)
         {
             _identity = null;
             App.State.SetServiceStatus(ServiceStatus.Unavailable);
             App.State.SetDeviceCodeDisplay(null);
+            App.State.SetServerLogin(null);
             ServiceValueText.Text = Strings.Get("Status_Unavailable");
             ShowUnavailable();
+            ApplyLoginState(state: null);
         }
         finally
         {
@@ -102,6 +91,7 @@ public sealed partial class HomePage : Page
         LoadingState.Visibility = Visibility.Visible;
         UnavailableState.Visibility = Visibility.Collapsed;
         IdentityState.Visibility = Visibility.Collapsed;
+        LoginButton.IsEnabled = false;
     }
 
     private void ShowUnavailable()
@@ -109,6 +99,10 @@ public sealed partial class HomePage : Page
         LoadingState.Visibility = Visibility.Collapsed;
         UnavailableState.Visibility = Visibility.Visible;
         IdentityState.Visibility = Visibility.Collapsed;
+        LoginPanel.Visibility = Visibility.Visible;
+        LoggedInPanel.Visibility = Visibility.Collapsed;
+        LoginButton.IsEnabled = false;
+        ServerValueText.Text = Strings.Get("Status_Unknown");
     }
 
     private void ShowIdentity()
@@ -116,11 +110,40 @@ public sealed partial class HomePage : Page
         LoadingState.Visibility = Visibility.Collapsed;
         UnavailableState.Visibility = Visibility.Collapsed;
         IdentityState.Visibility = Visibility.Visible;
+        LoginButton.IsEnabled = true;
+    }
+
+    private void ApplyLoginState(ServerLoginState? state)
+    {
+        App.State.SetServerLogin(state);
+
+        if (state is { IsLoggedIn: true })
+        {
+            LoginPanel.Visibility = Visibility.Collapsed;
+            LoggedInPanel.Visibility = Visibility.Visible;
+            LoggedInServerValue.Text = state.ServerHost ?? state.ServerUrl ?? string.Empty;
+            LoggedInKeyValue.Text = state.KeyMasked ?? string.Empty;
+            LoggedInFingerprintValue.Text = state.KeyFingerprintHex ?? string.Empty;
+            LoggedInAtValue.Text = state.LoggedInAtUtc is { } loggedInAt
+                ? loggedInAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                : string.Empty;
+            ServerValueText.Text = state.ServerHost ?? string.Empty;
+            return;
+        }
+
+        LoginPanel.Visibility = Visibility.Visible;
+        LoggedInPanel.Visibility = Visibility.Collapsed;
+        LoggedInServerValue.Text = string.Empty;
+        LoggedInKeyValue.Text = string.Empty;
+        LoggedInFingerprintValue.Text = string.Empty;
+        LoggedInAtValue.Text = string.Empty;
+        ServerValueText.Text = Strings.Get("Status_NotLoggedIn");
+        LoginButton.IsEnabled = App.State.ServiceStatus == ServiceStatus.Available && !_isLoginBusy;
     }
 
     private async void OnRetryClick(object sender, RoutedEventArgs e)
     {
-        await RefreshIdentityAsync();
+        await RefreshAsync();
     }
 
     private void OnCopyClick(object sender, RoutedEventArgs e)
@@ -141,93 +164,121 @@ public sealed partial class HomePage : Page
         _feedbackTimer.Start();
     }
 
-    private async void OnQrClick(object sender, RoutedEventArgs e)
+    private async void OnLoginClick(object sender, RoutedEventArgs e)
     {
-        if (_identity is null)
+        if (_isLoginBusy)
         {
             return;
         }
 
-        string? tempPath = null;
+        HideLoginError();
+        string serverUrl = ServerUrlBox.Text.Trim();
+        string serverKey = ServerKeyBox.Password;
+
+        if (ServerEndpoint.Validate(serverUrl, out _) != ServerEndpointError.None)
+        {
+            ShowLoginError(Strings.Get("Home_LoginInvalidUrl"));
+            return;
+        }
+
+        if (ServerKeyPolicy.Validate(serverKey) != ServerKeyValidationError.None)
+        {
+            ShowLoginError(Strings.Get("Home_LoginInvalidKey"));
+            return;
+        }
+
+        SetLoginBusy(true);
         try
         {
-            byte[] publicKey = Convert.FromBase64String(_identity.PublicKeyBase64);
-            DeviceQrPayload payload = DeviceQrPayload.FromPublicIdentity(
-                DeviceCode.FromValue(_identity.DeviceCodeValue),
-                publicKey);
-            byte[] png = QrCodeService.CreatePng(payload.ToUriString());
-            if (png.Length < 8 || png[0] != 0x89 || png[1] != 0x50)
-            {
-                throw new InvalidDataException("Generated QR image is not a PNG.");
-            }
-
-            tempPath = Path.Combine(
-                Path.GetTempPath(),
-                "nyandesk-qr-" + Guid.NewGuid().ToString("N") + ".png");
-            await File.WriteAllBytesAsync(tempPath, png);
-
-            var image = new BitmapImage(new Uri(tempPath));
-            var content = new StackPanel { Spacing = 10 };
-            content.Children.Add(new Image
-            {
-                Source = image,
-                Width = 260,
-                Height = 260,
-                Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = Strings.Get("Home_QrHint"),
-                TextWrapping = TextWrapping.Wrap,
-                Opacity = 0.7,
-            });
-
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = Strings.Get("Home_QrTitle"),
-                Content = content,
-                CloseButtonText = Strings.Get("Home_Close"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-
-            await dialog.ShowAsync();
+            ServerLoginState state = await App.IdentityClient.LoginAsync(serverUrl, serverKey);
+            ServerKeyBox.Password = string.Empty;
+            ApplyLoginState(state);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (ServiceLoginException ex)
         {
-            App.LogDiagnostic("qr", ex);
-            try
-            {
-                var errorDialog = new ContentDialog
-                {
-                    XamlRoot = XamlRoot,
-                    Title = Strings.Get("Home_QrTitle"),
-                    Content = Strings.Get("Home_QrError"),
-                    CloseButtonText = Strings.Get("Home_Close"),
-                    DefaultButton = ContentDialogButton.Close,
-                };
-                await errorDialog.ShowAsync();
-            }
-            catch (Exception dialogException) when (dialogException is not OutOfMemoryException)
-            {
-                App.LogDiagnostic("qr.dialog", dialogException);
-            }
+            ShowLoginError(MapLoginError(ex.Code));
+        }
+        catch (ServiceUnavailableException)
+        {
+            App.State.SetServiceStatus(ServiceStatus.Unavailable);
+            ServiceValueText.Text = Strings.Get("Status_Unavailable");
+            ShowLoginError(Strings.Get("Home_LoginServiceUnavailable"));
         }
         finally
         {
-            if (tempPath is not null)
-            {
-                try
-                {
-                    File.Delete(tempPath);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-            }
+            SetLoginBusy(false);
         }
     }
+
+    private async void OnLogoutClick(object sender, RoutedEventArgs e)
+    {
+        if (_isLoginBusy)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = Strings.Get("Home_LogoutConfirmTitle"),
+            Content = Strings.Get("Home_LogoutConfirmBody"),
+            PrimaryButtonText = Strings.Get("Home_LogoutConfirmPrimary"),
+            CloseButtonText = Strings.Get("Home_Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        SetLoginBusy(true);
+        try
+        {
+            ServerLoginState state = await App.IdentityClient.LogoutAsync();
+            ApplyLoginState(state);
+        }
+        catch (ServiceLoginException ex)
+        {
+            ShowLoginError(MapLoginError(ex.Code));
+        }
+        catch (ServiceUnavailableException)
+        {
+            ShowLoginError(Strings.Get("Home_LoginServiceUnavailable"));
+        }
+        finally
+        {
+            SetLoginBusy(false);
+        }
+    }
+
+    private void SetLoginBusy(bool busy)
+    {
+        _isLoginBusy = busy;
+        LoginButton.IsEnabled = !busy && App.State.ServiceStatus == ServiceStatus.Available;
+        LoginProgress.IsActive = busy;
+        LoginProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        LogoutButton.IsEnabled = !busy;
+    }
+
+    private void ShowLoginError(string message)
+    {
+        LoginError.Text = message;
+        LoginError.Visibility = Visibility.Visible;
+    }
+
+    private void HideLoginError()
+    {
+        LoginError.Text = string.Empty;
+        LoginError.Visibility = Visibility.Collapsed;
+    }
+
+    private static string MapLoginError(string code) =>
+        code switch
+        {
+            "server_url_invalid" => Strings.Get("Home_LoginInvalidUrl"),
+            "server_key_invalid" => Strings.Get("Home_LoginInvalidKey"),
+            "identity_unavailable" => Strings.Get("Home_LoginIdentityUnavailable"),
+            _ => Strings.Get("Home_LoginFailed"),
+        };
 }

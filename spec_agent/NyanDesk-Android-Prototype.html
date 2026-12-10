@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NyanDesk 喵桌 · Android 完整交互原型</title>
+<style>
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:#F2F2EF;color:#151513;font-family:-apple-system,"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+  button{font:inherit;cursor:pointer}
+  [hidden]{display:none!important}
+  .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .sprite{position:absolute;width:0;height:0;overflow:hidden}
+
+  .shell{max-width:1240px;margin:0 auto;padding:64px 36px 88px}
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8B8B82}
+  .shell h1{font-size:clamp(34px,4.6vw,54px);line-height:1.06;letter-spacing:-.035em;font-weight:640;margin:17px 0 16px;max-width:820px}
+  .lede{max-width:680px;margin:0;font-size:14px;line-height:1.85;color:#61615A}
+  .layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:56px;margin-top:40px;align-items:start}
+  .side{position:sticky;top:28px}
+  .side h2{font-size:22px;letter-spacing:-.01em;font-weight:620;margin:0 0 8px}
+  .side p{font-size:12px;line-height:1.8;color:#6B6B64;margin:0}
+  .map{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:18px}
+  .map button{border:1px solid #DCDCD6;background:transparent;border-radius:9px;padding:9px 10px;text-align:left;font-size:11.5px;color:#3B3B36;transition:.16s}
+  .map button:hover{border-color:#C9C9C1}
+  .map button.active{background:#D93B6F;border-color:#D93B6F;color:#FFFFFF}
+  .notes{list-style:none;margin:22px 0 0;padding:0;border-top:1px solid #E4E4DE}
+  .notes li{font-size:11px;line-height:1.65;color:#76766E;padding:8px 0;border-bottom:1px solid #E4E4DE;display:flex;gap:7px}
+  .notes li::before{content:"";width:4px;height:4px;border-radius:50%;background:#D93B6F;margin-top:6px;flex:none}
+  .build-note{margin-top:18px;font-size:10px;line-height:1.7;color:#9A9A92}
+  .sources{margin-top:18px;border-top:1px solid #E4E4DE;padding-top:12px;font-size:10.5px;line-height:1.7;color:#76766E}
+  .sources summary{cursor:pointer;font-size:11px;color:#3B3B36}
+  .sources ul{margin:8px 0 0;padding-left:16px}
+  .sources li{margin:4px 0}
+  .sources a{color:#B82F5C;text-decoration:none}
+  .sources p{margin:8px 0 0}
+  .phone-wrap{display:flex;justify-content:center;min-width:0}
+  .phone{position:relative;width:100%;max-width:390px;height:844px;padding:8px;border-radius:46px;background:#0B0B0C;box-shadow:0 40px 70px -32px rgba(20,20,15,.45),0 4px 14px rgba(20,20,15,.12);flex:none}
+  .papp{--bg:#FFFFFF;--surface:#FFFFFF;--ink:#101114;--muted:#6F7076;--line:#ECECEF;--field:#F5F5F7;--accent:#D93B6F;--icon:#D93B6F;--btn:#D93B6F;--btn-ink:#FFFFFF;--nav:rgba(255,255,255,.97);position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;transition:background .22s,color .22s}
+  .papp[data-mode="dark"]{--bg:#0B0C0E;--surface:#16181C;--ink:#F3F4F6;--muted:#8D939D;--line:#25282E;--field:#17191D;--accent:#FF7C9C;--icon:#FF7C9C;--btn:#FF7C9C;--btn-ink:#1A0C12;--nav:rgba(11,12,14,.96)}
+  .papp *{scrollbar-width:none}
+  .papp *::-webkit-scrollbar{display:none}
+  .papp .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .p-sbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px 0;font-size:11px;font-weight:600;opacity:.9;flex:none}
+  .p-sbar .sbr{display:flex;align-items:center;gap:6px}
+  .p-sbar .ic{width:13px;height:13px;stroke-width:2}
+  .p-sbar .bat{width:20px}
+  .p-sbar .time{font-variant-numeric:tabular-nums}
+  .p-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+  .p-page{display:none;flex:1;min-height:0;flex-direction:column;animation:pageIn .18s ease}
+  .p-page.active{display:flex}
+  @keyframes pageIn{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+  .papp[data-view="session"] .p-sbar,.papp[data-view="session"] .p-tabbar{display:none}
+  .papp[data-view="settings"] .p-tabbar,.papp[data-view="security"] .p-tabbar,.papp[data-view="about"] .p-tabbar,.papp[data-view="server"] .p-tabbar,.papp[data-view="connection"] .p-tabbar,.papp[data-view="debug"] .p-tabbar{display:none}
+
+  .p-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px 0;flex:none}
+  .p-head h3{margin:0;font-size:27px;font-weight:640;letter-spacing:-.02em;line-height:1.15}
+  .p-head p{margin:6px 0 0;font-size:11.5px;color:var(--muted)}
+  .p-hactions{display:flex;align-items:center;gap:8px}
+  .p-iconbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--icon);display:grid;place-items:center;padding:0;flex:none}
+  .p-iconbtn .ic{width:16px;height:16px}
+  .p-srv{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:999px;font-size:9.5px;color:var(--muted);white-space:nowrap}
+  .p-srv i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+  .p-srv.off{color:var(--muted)}
+  .p-srv.off i{background:var(--muted)}
+  .p-setup{display:flex;align-items:center;gap:12px;margin:12px 0 2px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+  .p-setup>div{flex:1;min-width:0}
+  .p-setup strong{display:block;font-size:12px;font-weight:600}
+  .p-setup span{display:block;margin-top:3px;font-size:10.5px;line-height:1.5;color:var(--muted)}
+  .p-setup button{border:1px solid var(--line);background:var(--surface);color:var(--icon);font-size:10.5px;border-radius:8px;padding:6px 9px;flex:none}
+  .p-subhead{display:flex;align-items:center;gap:10px;padding:16px 22px 0;flex:none}
+  .p-subhead h3{margin:0;font-size:21px;font-weight:620;letter-spacing:-.01em}
+  .p-back{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--icon);display:grid;place-items:center;padding:0;flex:none}
+  .p-back .ic{width:15px;height:15px}
+
+  .p-search{margin:16px 22px 0;height:42px;background:var(--field);border:1px solid transparent;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+  .p-search .ic{width:15px;height:15px;color:var(--icon)}
+  .p-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:12.5px}
+  .p-search input::placeholder{color:var(--muted)}
+  .p-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+  .p-seg{margin:14px 22px 0;display:inline-flex;background:var(--field);padding:3px;border-radius:9px;flex:none;align-self:flex-start}
+  .p-seg button{border:0;background:transparent;color:var(--muted);font-size:11.5px;padding:6px 14px;border-radius:7px}
+  .p-seg button.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.07)}
+  .papp[data-mode="dark"] .p-seg button.active{background:#2A2F37;color:#FFFFFF;box-shadow:none}
+
+  .p-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 22px 20px}
+  .p-group{margin-top:16px}
+  .p-glabel{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .p-glabel b{font-weight:500;opacity:.65}
+  .p-device{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;background:transparent;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit}
+  .p-device:last-child{border-bottom:0}
+  .p-thumb{width:56px;height:42px;border-radius:9px;flex:none;position:relative;overflow:hidden;background:var(--field)}
+  .p-thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,rgba(255,255,255,.30),rgba(255,255,255,0) 58%)}
+  .wp-1{background:radial-gradient(120% 120% at 15% 10%,#8FB0CF,#48698C 72%)}
+  .wp-2{background:linear-gradient(135deg,#D9C7B4,#8F7B67)}
+  .wp-3{background:linear-gradient(135deg,#BFD3C1,#6E8B78)}
+  .wp-4{background:linear-gradient(135deg,#C9C4DA,#7B7396)}
+  .p-badge{position:absolute;left:5px;bottom:5px;width:13px;height:13px;padding:2px;border-radius:3px;background:rgba(255,255,255,.94);color:var(--icon);fill:currentColor;stroke-width:0;z-index:1}
+  .p-dmeta{flex:1;min-width:0}
+  .p-dmeta strong{display:block;font-size:13.5px;font-weight:560;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-dmeta span{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11px;color:var(--muted);white-space:nowrap}
+  .p-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+  .p-dot.off{background:var(--muted);opacity:.45}
+  .p-dlat{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+
+  .p-code-row{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--muted);font-size:11.5px;width:100%;text-align:left}
+  .p-code-row b{color:var(--accent);font-weight:550;margin-left:5px}
+  .p-code-row .ic{width:14px;height:14px;color:var(--icon)}
+
+  .p-tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--nav);padding:8px 4px 12px}
+  .p-tab{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;letter-spacing:.02em;padding:0}
+  .p-tab .ic{width:21px;height:21px;stroke-width:1.55;color:var(--icon);opacity:.5}
+  .p-tab.active{color:var(--accent)}
+  .p-tab.active .ic{opacity:1}
+
+  .p-card{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px}
+  .p-label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px}
+  .p-label:first-child{margin-top:0}
+  .p-input{display:flex;align-items:center;gap:8px;height:46px;background:var(--field);border:1px solid var(--line);border-radius:11px;padding:0 12px}
+  .p-input input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:13px}
+  .p-input input::placeholder{color:var(--muted)}
+  .p-input.code input{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;letter-spacing:.12em}
+  .p-input .p-link{border:0;background:transparent;color:var(--accent);font-size:11px;padding:0;flex:none}
+  .p-note{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;font-size:10.5px;line-height:1.6;color:var(--muted)}
+  .p-note .ic{width:12px;height:12px;margin-top:1px;color:var(--icon)}
+  .p-primary{width:100%;height:48px;border:0;border-radius:13px;background:var(--btn);color:var(--btn-ink);font-size:13.5px;font-weight:600;margin-top:16px}
+  .p-primary:active{opacity:.8}
+
+  .p-row{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;text-align:left}
+  .p-row:last-child{border-bottom:0}
+  .p-row .ml{flex:1;min-width:0}
+  .p-row .mv{font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}
+  .p-row .mv.ok{color:var(--accent)}
+  .p-row .ic{width:13px;height:13px;color:var(--icon)}
+  .p-row .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.05em;font-size:11px}
+  .p-rows{border-top:1px solid var(--line)}
+  .p-switch{width:34px;height:20px;border-radius:999px;border:0;background:var(--line);position:relative;transition:.2s;padding:0;flex:none;margin-left:auto}
+  .p-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .p-switch.on{background:var(--accent)}
+  .p-switch.on::after{left:16px}
+  .papp[data-mode="dark"] .p-switch:not(.on){background:#2A2F37}
+  .p-tag{font-size:9px;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:3px 7px;letter-spacing:.03em}
+
+  .p-profile{display:flex;align-items:center;gap:12px;padding:18px 0 20px;border-bottom:1px solid var(--line)}
+  .p-avatar{width:54px;height:54px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none;color:var(--icon)}
+  .p-avatar svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .p-name{flex:1;min-width:0}
+  .p-name strong{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-name span{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+  .p-online{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);flex:none}
+  .p-online i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .p-about{width:100%;display:flex;align-items:center;justify-content:space-between;margin-top:22px;padding:13px 0 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font-size:12.5px}
+  .p-about span{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .p-foot{margin:14px 0 4px;font-size:9.5px;letter-spacing:.08em;color:var(--muted);text-align:center}
+
+  .p-seal{display:flex;gap:11px;align-items:flex-start;padding:14px;margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
+  .p-seal .ic{width:20px;height:20px;color:var(--icon);flex:none;margin-top:1px}
+  .p-seal strong{display:block;font-size:12.5px;font-weight:600}
+  .p-seal span{display:block;margin-top:3px;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .p-debug-platform{cursor:default;user-select:none}
+  .p-debug-badge{margin-left:auto;font-size:8px;letter-spacing:.1em;font-weight:600;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:3px 7px;flex:none}
+  .p-select{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;padding:7px 8px;font-size:11px;max-width:112px}
+  .p-port{width:74px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;padding:7px 8px;font-size:11px;text-align:right}
+  .p-debug-error{color:var(--accent)}
+  .p-secondary{height:44px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:12px;font-size:11.5px;margin-top:8px;width:100%}
+  .p-debug-head{border-color:var(--accent)}
+  .p-hint{margin:0;padding:12px 0;font-size:11px;line-height:1.65;color:var(--muted)}
+  .p-mini{align-self:flex-start;border:1px solid var(--line);background:transparent;border-radius:9px;padding:7px 12px;font-size:11px;color:var(--icon);margin-bottom:12px}
+  .p-linkout{display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--field);border-radius:9px;margin-bottom:12px;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow:hidden}
+  .p-linkout .ic{width:12px;height:12px;flex:none;color:var(--icon)}
+  .p-linkout span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .p-linkout button{border:0;background:transparent;color:var(--accent);font-size:10.5px;padding:0;flex:none}
+  .p-progress{height:4px;border-radius:2px;background:var(--field);margin:-3px 0 9px;overflow:hidden}
+  .p-progress i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+
+  .p-scan{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-top:14px}
+  .p-radar{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--icon);flex:none;position:relative}
+  .p-radar::after{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid var(--line)}
+  .p-radar .ic{width:17px;height:17px}
+  .p-scan-meta{flex:1;min-width:0}
+  .p-scan-meta strong{display:block;font-size:12.5px;font-weight:600}
+  .p-scan-meta span{display:block;margin-top:3px;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .p-scan .p-mini{margin:0;flex:none}
+
+  .p-empty{padding:30px 12px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .p-empty .ic{width:22px;height:22px;color:var(--icon);opacity:.8}
+  .p-empty strong{font-size:12.5px;font-weight:600}
+  .p-empty span{font-size:10.5px;line-height:1.6;color:var(--muted)}
+  .p-empty button{margin-top:6px;border:1px solid var(--line);background:transparent;color:var(--icon);border-radius:8px;padding:9px 14px;font-size:10.5px;min-height:40px}
+
+  .p-about-head{display:flex;flex-direction:column;align-items:center;padding:22px 0 6px;text-align:center}
+  .p-mark{width:64px;height:64px;border-radius:18px;background:var(--field);display:grid;place-items:center;color:var(--icon)}
+  .p-mark svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .p-about-head strong{display:block;font-size:17px;font-weight:620;margin-top:12px}
+  .p-about-head span{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+  .p-build{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:0 14px}
+  .p-build .p-row{padding:9px 0}
+  .p-build .mv{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.02em}
+
+  /* session */
+  .p-page[data-page="session"]{position:absolute;inset:0;z-index:1;background:#090A0C;color:#FFFFFF}
+  .p-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(60% 34% at 50% 54%,rgba(120,170,205,.14),transparent 72%),#090A0C;padding:78px 14px 0}
+  .p-stage-head{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.34);text-transform:uppercase}
+  .p-remote{position:relative;width:100%;aspect-ratio:16/10;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 26px 60px rgba(0,0,0,.55),0 0 80px rgba(90,150,190,.10)}
+  .p-desk{position:absolute;inset:0;background:radial-gradient(120% 90% at 18% 8%,#DCE7F5,#B7C8DD 58%,#98ADC7);overflow:hidden}
+  .p-win{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:56%;aspect-ratio:16/10;background:rgba(255,255,255,.95);border-radius:5px;box-shadow:0 12px 28px rgba(20,35,55,.24);overflow:hidden}
+  .p-winbar{height:12px;display:flex;align-items:center;gap:2px;padding:0 5px;border-bottom:1px solid rgba(20,30,40,.08);background:rgba(250,251,253,.96)}
+  .p-winbar i{width:3px;height:3px;border-radius:50%;background:#C9D2DE}
+  .p-winbody{display:flex;height:calc(100% - 12px)}
+  .p-winside{width:22%;background:#F1F4F8;border-right:1px solid rgba(20,30,40,.06)}
+  .p-winmain{flex:1;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+  .p-winmain b{height:3px;border-radius:2px;background:#DDE4EE;display:block}
+  .p-winmain b:first-child{height:5px;background:#C6D2E2;width:40%;margin-bottom:2px}
+  .p-taskbar{position:absolute;left:0;right:0;bottom:0;height:15px;background:rgba(248,250,253,.62);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;gap:5px}
+  .p-taskbar i{width:5px;height:5px;border-radius:1.5px;background:rgba(40,60,85,.28)}
+  .p-taskbar i:last-child{width:16px;border-radius:2px;margin-left:6px}
+  .p-cursor{position:absolute;left:64%;top:62%;width:12px;height:12px;fill:#FFFFFF;stroke:#1B2733;stroke-width:1.2}
+  .p-cap{font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.38);font-variant-numeric:tabular-nums}
+
+  .p-sess-top{position:absolute;top:18px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+  .p-sess-name{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.20);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FFFFFF;font-size:11.5px;font-weight:500;max-width:190px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .p-sess-name i{width:5px;height:5px;border-radius:50%;background:#FF8FAE;flex:none}
+  .p-sess-actions{display:flex;align-items:center;gap:6px}
+  .p-sess-icon{width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,.20);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FF8FAE;display:grid;place-items:center;padding:0}
+  .p-sess-icon .ic{width:15px;height:15px}
+  .p-sess-exit{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.20);background:rgba(16,20,26,.42);backdrop-filter:blur(10px);color:#FFFFFF;font-size:11.5px}
+
+  .p-hud-panel{position:absolute;top:64px;left:14px;width:214px;z-index:5;background:rgba(14,18,24,.66);backdrop-filter:blur(14px);border:0;border-radius:12px;padding:10px 12px;color:#FFFFFF;box-shadow:none;pointer-events:none;opacity:1;transform:none}
+  .p-hp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .p-hp-head>span:first-child{font-size:10.5px;letter-spacing:.04em;color:#FFFFFF}
+  .p-hp-badge{display:block;font-size:10px;font-weight:500;color:#FF8FAE;border:0;background:none;padding:0}
+  .p-hp-list>div{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:2px 0;font-size:10.5px;border:0}
+  .p-hp-list span{color:rgba(255,255,255,.62)}
+  .p-hp-list b{font-weight:550;color:#FFFFFF;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .p-iconbtn,.p-back,.p-x,.p-sess-icon,.p-sessbar button,.p-mini,.p-link,.p-sess-quick button{position:relative}
+  .p-iconbtn::after,.p-back::after,.p-sess-icon::after{content:"";position:absolute;inset:-6px}
+  .p-x::after{content:"";position:absolute;inset:-8px}
+  .p-sessbar button::after{content:"";position:absolute;inset:-3px}
+  .p-switch::before{content:"";position:absolute;inset:-12px}
+  .p-sess-quick button{min-height:44px}
+  .p-row{min-height:48px}
+
+  .p-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .p-quick button{border:0;background:transparent;color:var(--icon);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;padding:2px 0}
+  .p-quick .ic{width:17px;height:17px}
+  .p-quick button.on{color:var(--accent)}
+
+  .p-sessbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(15,18,24,.62);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(8,14,20,.28)}
+  .p-sessbar button{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#FF8FAE;display:grid;place-items:center;padding:0}
+  .p-sessbar button.on{background:#FF8FAE;color:#2A0E17}
+  .p-sessbar .ic{width:17px;height:17px}
+
+  /* sheets */
+  .p-sheet{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
+  .p-shade{position:absolute;inset:0;background:rgba(10,12,14,.36);opacity:0;transition:.2s}
+  .p-sheet-card{position:relative;background:var(--surface);color:var(--ink);border-radius:22px 22px 0 0;padding:10px 20px 24px;transform:translateY(26px);opacity:0;transition:transform .26s cubic-bezier(.22,.9,.28,1),opacity .18s;max-height:88%;display:flex;flex-direction:column}
+  .p-sheet.open{pointer-events:auto}
+  .p-sheet.open .p-shade{opacity:1}
+  .p-sheet.open .p-sheet-card{transform:none;opacity:1}
+  .p-grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px;flex:none}
+  .p-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex:none}
+  .p-sheet-head h4{margin:0;font-size:16px;font-weight:600}
+  .p-sheet-head p{margin:4px 0 0;font-size:11px;color:var(--muted)}
+  .p-x{width:28px;height:28px;border:0;background:var(--field);border-radius:50%;color:var(--icon);display:grid;place-items:center;flex:none}
+  .p-x .ic{width:14px;height:14px}
+  .p-sheet-scroll{overflow-y:auto;min-height:0}
+  .p-sheet .p-label{margin-top:14px}
+  .p-sess-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:12px;padding:0 0 10px;border-bottom:1px solid var(--line);flex:none}
+  .p-sess-quick button{border:0;background:transparent;color:var(--icon);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;padding:2px 0}
+  .p-sess-quick .ic{width:17px;height:17px}
+  .p-sess-quick button.on{color:var(--accent)}
+  .p-sheet .p-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:20px;letter-spacing:.12em}
+  .p-sheet-foot{display:flex;justify-content:space-between;margin-top:8px}
+  .p-sheet-foot button{border:0;background:transparent;color:var(--icon);font-size:11px;padding:6px 0}
+  .p-danger{color:var(--accent)!important}
+
+  .p-sessset-row{padding:2px 0}
+  .p-sessset .p-seg{margin:8px 0 4px;align-self:stretch;justify-content:space-between}
+  .p-sessset .p-seg button{flex:1;text-align:center}
+  .p-sessset .p-row{min-height:44px;font-size:12px;padding:6px 0}
+  .p-sessset .p-label{margin:16px 0 6px}
+
+  /* landscape */
+  .land{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(5,6,8,.88);backdrop-filter:blur(8px);padding:24px;overflow:hidden}
+  .land[hidden]{display:none}
+  .land-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .land-frame{width:844px;height:390px;border-radius:26px;background:#090A0C;box-shadow:0 40px 100px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.10);overflow:hidden;position:relative;zoom:var(--ls,1)}
+  .land-top{position:absolute;top:14px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+  .land-pill{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(16,20,26,.5);backdrop-filter:blur(10px);color:#fff;font-size:11px}
+  .land-pill i{width:5px;height:5px;border-radius:50%;background:#FF8FAE}
+  .land-actions{display:flex;gap:6px}
+  .land-btn{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(16,20,26,.5);backdrop-filter:blur(10px);color:#FF8FAE;font-size:11px;display:flex;align-items:center;gap:5px}
+  .land-btn .ic{width:14px;height:14px}
+  .land-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:radial-gradient(60% 50% at 50% 50%,rgba(120,170,205,.14),transparent 72%),#090A0C;padding:42px 170px}
+  .land-remote{width:100%;max-width:460px;aspect-ratio:16/10;border-radius:5px;overflow:hidden;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 22px 50px rgba(0,0,0,.55)}
+  .land-cap{font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.38)}
+  .land-panel{position:absolute;left:16px;top:54px;width:214px;z-index:7;background:rgba(14,18,24,.66);backdrop-filter:blur(14px);border:0;border-radius:12px;padding:10px 12px;color:#FFFFFF;box-shadow:none;cursor:grab;touch-action:none;user-select:none}
+  .land-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .land-panel-head>span:first-child{font-size:10.5px;letter-spacing:.04em;color:#FFFFFF;flex:1}
+  .land-panel-badge{font-size:10px;color:#FF8FAE;border:0;padding:0;background:none;white-space:nowrap}
+  .land-panel-rows>div{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:2px 0;font-size:10.5px;border:0}
+  .land-panel-rows span{color:rgba(255,255,255,.62)}
+  .land-panel-rows b{font-weight:550;color:#FFFFFF;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .land-panel.dragging{opacity:.94}
+  .land-collapsed{position:absolute;left:16px;top:54px;width:42px;height:42px;border-radius:50%;z-index:8;background:rgba(14,18,24,.72);color:#FF8FAE;border:0;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.3);touch-action:none;padding:0}
+  .land-collapsed .ic{width:18px;height:18px}
+  .land-hud{position:absolute;left:16px;bottom:18px;display:flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(16,20,27,.7);backdrop-filter:blur(14px);color:#fff;font-size:10.5px}
+  .land-hud .dot{width:5px;height:5px;border-radius:50%;background:#FF8FAE}
+  .land-rail{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:999px;background:rgba(15,18,24,.62);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(16px)}
+  .land-rail button{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:#FF8FAE;display:grid;place-items:center;padding:0}
+  .land-rail button.on{background:#FF8FAE;color:#2A0E17}
+  .land-rail .ic{width:15px;height:15px}
+  .land-close{height:34px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(16,20,26,.6);color:#FFFFFF;font-size:11px;display:flex;align-items:center;gap:6px}
+  .land-close .ic{width:14px;height:14px}
+  .land-note{margin:0;font-size:10px;color:rgba(255,255,255,.45);letter-spacing:.05em}
+
+  .p-toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,10px);background:#151513;color:#F7F7F2;font-size:11px;padding:9px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;white-space:nowrap;max-width:86%;overflow:hidden;text-overflow:ellipsis}
+  .p-toast.show{opacity:1;transform:translate(-50%,0)}
+  .papp.sheet-open .p-toast{top:64px;bottom:auto;transform:translate(-50%,-8px)}
+  .papp.sheet-open .p-toast.show{transform:translate(-50%,0)}
+  .papp[data-mode="dark"] .p-toast{background:#F3F4F6;color:#151513}
+
+  @media(max-width:1000px){
+    .layout{grid-template-columns:1fr;gap:28px}
+    .side{position:static;max-width:640px;min-width:0}
+    .phone-wrap{order:-1;justify-content:center}
+    .map{grid-template-columns:repeat(4,1fr)}
+  }
+  @media(max-width:640px){
+    .shell{padding:38px 16px 56px}
+    .layout{gap:22px}
+    .map{grid-template-columns:repeat(2,1fr)}
+    .map button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .phone{height:720px;border-radius:40px;padding:6px}
+    .papp{border-radius:34px}
+    .p-head h3{font-size:25px}
+    .land{padding:12px}
+  }
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><path d="M5 4l6 16 2.5-6.5L20 11z"/><path d="M14 14l4 4"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-3 2 2-5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.6V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.6 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.6 1z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9.5 12.5l1.8 1.8 3.5-3.8"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="11" rx="5"/><path d="M12 4v4M8 5l1.5 3M16 5l-1.5 3M5 11h2M17 11h2M5 16h2M17 16h2M9 21l1-2M15 21l-1-2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a4.5 4.5 0 006.4 0l2.1-2.1a4.5 4.5 0 00-6.4-6.4L11 5.6"/><path d="M14 11a4.5 4.5 0 00-6.4 0l-2.1 2.1a4.5 4.5 0 006.4 6.4L13 18.4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 011-1h9"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 17h6"/><path d="M18 7a4 4 0 013 3.9"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3V7L7 10H4z"/><path d="M15 9.5a4 4 0 010 5M17.5 7a7 7 0 010 10"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6.1 9a7 7 0 0111.4-2L20 12M4 12l2.5 5a7 7 0 0011.4-2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 17v-3M9 17v-6M14 17V8M19 17V5"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0118 0M6 13a9.5 9.5 0 0112 0M9.5 16.5a4.5 4.5 0 015 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="8" rx="2"/><path d="M21 11v2"/><rect x="4.5" y="10" width="11" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<div class="shell">
+  <div class="eyebrow">NyanDesk 喵桌 · Android 主控端 · 完整交互原型</div>
+  <h1>桃红，浅色与深色，<br>所有页面。</h1>
+  <p class="lede">单机可点的最终 UI 参考：设备、远程、发现、我的、设置、安全与设备、服务器设置、关于、会话、会话设置、连接信息、文件传输与横屏。桃红是唯一强调色，浅色与深色模式的图标均为桃红；深色模式开关在「设置」里；语言入口按需求注释保留。</p>
+
+  <div class="layout">
+    <aside class="side">
+      <h2>页面地图</h2>
+      <p>点击任意页面可直接跳转；也可在手机里按底部导航操作。</p>
+      <div class="map" id="pageMap">
+        <button data-goto="devices" class="active">设备</button>
+        <button data-goto="remote">远程</button>
+        <button data-goto="discover">发现</button>
+        <button data-goto="me">我的</button>
+        <button data-goto="settings">设置</button>
+        <button data-goto="security">安全与设备</button>
+        <button data-goto="server">服务器设置</button>
+        <button data-goto="about">关于</button>
+        <button data-goto="session">会话</button>
+        <button data-goto="sessionSettings">会话设置</button>
+        <button data-goto="connection">连接信息</button>
+        <button data-file-open>文件传输</button>
+        <button data-landscape-open>横屏预览</button>
+      </div>
+      <ul class="notes">
+        <li>主题色统一桃红，浅色与深色图标同色，实际值见页面底部。</li>
+        <li>「深色模式开关」位于设置页，切换后整套界面即时换肤。</li>
+        <li>连接页不含画质档位；画质只作为会话连接信息展示。</li>
+        <li>网络类型只写 WiFi，不标代际。</li>
+        <li>会话连接信息默认展开、逐行排列，点击不再收起。</li>
+        <li>快捷操作在会话设置标题下；横屏浮窗可拖动，离开左边缘收成设置图标。</li>
+        <li>我的页已删除设备信息区；语言入口已注释，仅保留 zh-CN。</li>
+        <li>服务器设置位于安全与设备；保存 IP 与密钥并启用后，设备与连接才可用。</li>
+        <li>一次性链接由服务器 Web 后台 API 生成；审计只在 Web 后台，不在手机端。</li>
+        <li>更多 → 连接信息展示 IP、传输与会话详情；P2P 直连时不显示中转 IP。</li>
+        <li>关于为二级页，包含构建时间、提交、签名与加密信息。</li>
+      </ul>
+      <p class="build-note">原型规格 390 × 844 dp · 桃红 #D93B6F（浅色）/ #FF7C9C（深色） · 单文件 HTML/CSS/JS，无外部资源。</p>
+      <details class="sources">
+        <summary>设计依据与来源（仅链接，未复制素材）</summary>
+        <ul>
+          <li><a href="https://www.teamviewer.com/tr/global/support/knowledge-base/teamviewer-classic/mobile/android/improved-android-apps/" target="_blank" rel="noreferrer">TeamViewer · Improved Android Apps</a>：更少标签、设备列表细节、Material 规范。</li>
+          <li><a href="https://rustdesk.com/docs/en/client/android/" target="_blank" rel="noreferrer">RustDesk Android 文档</a>：触控/鼠标模式、底部工具栏、显示设置。</li>
+          <li><a href="https://ubuntuhandbook.org/index.php/2026/09/rustdesk-1-5-0-is-out-with-screen-zoom-and-pan-lock-for-mobile/" target="_blank" rel="noreferrer">RustDesk 1.5.0</a>：锁定画面缩放、移动端画布手势。</li>
+          <li><a href="https://guacamole.apache.org/doc/gug/using-guacamole.html" target="_blank" rel="noreferrer">Apache Guacamole 界面文档</a>：搜索、最近连接与空状态思路。</li>
+          <li><a href="https://docs.lizardbyte.dev/projects/sunshine-client/latest/" target="_blank" rel="noreferrer">Sunshine client</a> / <a href="https://moonlight-stream.com/" target="_blank" rel="noreferrer">Moonlight</a>：PC 卡片、焦点态、运行中标记；本稿保留极简列表，不复制封面素材。</li>
+          <li><a href="https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/clients/remote-desktop-android" target="_blank" rel="noreferrer">Microsoft RDP Android</a> / <a href="https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/clients/remote-desktop-ios" target="_blank" rel="noreferrer">iOS</a>：连接条常驻/可收起、横竖屏切换、捏合缩放。</li>
+          <li><a href="https://m2.material.io/design/usability/accessibility.html" target="_blank" rel="noreferrer">Material Accessibility</a>：对比度与触控目标；本稿提高了浅色次要文字对比度与关键按钮热区。</li>
+          <li><a href="https://www.ithome.com/1/035/833.htm" target="_blank" rel="noreferrer">IT之家 2026 远控对比</a> / <a href="https://xie.infoq.cn/article/345bf6bb26a33b994b6e2a7c5" target="_blank" rel="noreferrer">InfoQ 移动端远控</a>：横屏侧边工具栏、底栏一致性、减少画面遮挡。</li>
+        </ul>
+        <p>商业名称与页面版权归各自所有者；本项目仅做原创实现。链接不等于转载许可，引用第三方文字请按 README 的 CC 声明规则登记。</p>
+      </details>
+    </aside>
+
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="papp" id="protoApp" data-mode="light" data-view="devices">
+          <div class="p-sbar"><span class="time">9:41</span><span class="sbr"><svg class="ic"><use href="#i-signal"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic bat"><use href="#i-battery"/></svg></span></div>
+          <div class="p-body">
+            <section class="p-page active" data-page="devices">
+              <header class="p-head">
+                <div><h3>设备</h3><p>2 台在线 · 4 台设备</p></div>
+                <div class="p-hactions"><span class="p-srv off" id="serverPill"><i></i>服务器未配置</span><button class="p-iconbtn" data-goto="remote" aria-label="添加设备"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+              </header>
+              <label class="p-search"><svg class="ic"><use href="#i-search"/></svg><input id="deviceSearch" type="search" placeholder="搜索设备，或输入 9 位设备码" aria-label="搜索设备"></label>
+              <div class="p-seg" id="deviceFilter"><button class="active" data-mode="all">全部</button><button data-mode="online">在线</button></div>
+              <div class="p-scroll">
+                <div class="p-setup" id="serverBanner">
+                  <div><strong>先配置服务器</strong><span>填写服务器 IP 与密钥后，设备与连接才可用。</span></div>
+                  <button data-goto="server">去设置</button>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">在线 <b>2</b></div>
+                  <button class="p-device" data-device data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="上次连接 2 分钟前 · Windows 11">
+                    <span class="p-thumb wp-1"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                    <span class="p-dmeta"><strong>小罗的工作站</strong><span><i class="p-dot"></i>Windows 11 · 在线</span></span>
+                    <span class="p-dlat">12 ms</span>
+                  </button>
+                  <button class="p-device" data-device data-online="true" data-name="客厅主机" data-code="164702318" data-sub="上次连接 3 小时前 · Windows 11">
+                    <span class="p-thumb wp-2"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                    <span class="p-dmeta"><strong>客厅主机</strong><span><i class="p-dot"></i>Windows 11 · 在线</span></span>
+                    <span class="p-dlat">34 ms</span>
+                  </button>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">离线 <b>2</b></div>
+                  <button class="p-device" data-device data-online="false" data-name="书房笔记本" data-code="907552041" data-sub="上次连接 3 天前 · Windows 10">
+                    <span class="p-thumb wp-3"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                    <span class="p-dmeta"><strong>书房笔记本</strong><span><i class="p-dot off"></i>Windows 10 · 3 天前</span></span>
+                    <span class="p-dlat">离线</span>
+                  </button>
+                  <button class="p-device" data-device data-online="false" data-name="宿舍小主机" data-code="336481290" data-sub="上次连接 上周 · Windows 11">
+                    <span class="p-thumb wp-4"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                    <span class="p-dmeta"><strong>宿舍小主机</strong><span><i class="p-dot off"></i>Windows 11 · 上周</span></span>
+                    <span class="p-dlat">离线</span>
+                  </button>
+                </div>
+                <button class="p-code-row" id="deviceCodeRow" data-goto="remote"><span>没有看到设备？<b>输入设备码</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
+                <div class="p-empty" id="deviceEmpty" hidden>
+                  <svg class="ic"><use href="#i-search"/></svg>
+                  <strong>没有匹配的设备</strong>
+                  <span>换个关键词，或直接输入 9 位设备码。</span>
+                  <button data-goto="remote">手动连接</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="remote">
+              <header class="p-head"><div><h3>远程</h3><p>输入设备码，直接发起连接</p></div></header>
+              <div class="p-scroll">
+                <div class="p-card">
+                  <div class="p-label">设备码<span>9 位</span></div>
+                  <div class="p-input code"><input id="remoteCode" inputmode="numeric" placeholder="000 000 000" aria-label="设备码"></div>
+                  <div class="p-label">服务器密码<span>114 字符</span></div>
+                  <div class="p-input"><input id="remotePass" type="password" placeholder="粘贴或输入" aria-label="服务器密码"><button class="p-link" id="remotePaste">粘贴</button></div>
+                  <p class="p-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+                  <button class="p-primary" id="remoteConnect">连接</button>
+                </div>
+                <div class="p-glabel" style="margin-top:20px">最近连接</div>
+                <button class="p-device" data-device data-online="true" data-name="小罗的工作站" data-code="482913775" data-sub="2 分钟前 · Windows 11">
+                  <span class="p-thumb wp-1"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                  <span class="p-dmeta"><strong>小罗的工作站</strong><span><i class="p-dot"></i>Windows 11 · 在线</span></span>
+                  <span class="p-dlat">12 ms</span>
+                </button>
+                <button class="p-device" data-device data-online="true" data-name="客厅主机" data-code="164702318" data-sub="昨天 · Windows 11">
+                  <span class="p-thumb wp-2"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                  <span class="p-dmeta"><strong>客厅主机</strong><span><i class="p-dot"></i>Windows 11 · 在线</span></span>
+                  <span class="p-dlat">34 ms</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="discover">
+              <header class="p-head"><div><h3>发现</h3><p>同一局域网内可直接连接</p></div><button class="p-iconbtn" id="scanBtn" aria-label="扫描局域网"><svg class="ic"><use href="#i-refresh"/></svg></button></header>
+              <div class="p-scroll">
+                <div class="p-scan">
+                  <div class="p-radar"><svg class="ic"><use href="#i-wifi"/></svg></div>
+                  <div class="p-scan-meta"><strong id="scanTitle">局域网扫描</strong><span id="scanStatus">自动发现同一网络内的被控端</span></div>
+                  <button class="p-mini" id="scanAgain">扫描</button>
+                </div>
+                <div class="p-glabel" style="margin-top:20px">发现的设备</div>
+                <button class="p-device" data-device data-online="true" data-name="客厅主机" data-code="164702318" data-sub="192.168.1.24">
+                  <span class="p-thumb wp-2"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                  <span class="p-dmeta"><strong>客厅主机</strong><span><i class="p-dot"></i>同一局域网 · 可直连</span></span>
+                  <span class="p-dlat">直连</span>
+                </button>
+                <button class="p-device" data-device data-online="true" data-name="书房笔记本" data-code="907552041" data-sub="192.168.1.31">
+                  <span class="p-thumb wp-3"><svg class="p-badge"><use href="#i-win"/></svg></span>
+                  <span class="p-dmeta"><strong>书房笔记本</strong><span><i class="p-dot"></i>同一局域网 · 可直连</span></span>
+                  <span class="p-dlat">直连</span>
+                </button>
+                <div class="p-glabel" style="margin-top:20px">帮助</div>
+                <div class="p-rows">
+                  <button class="p-row" data-goto="remote"><span class="ml">如何用设备码连接</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-goto="security" data-back-to="discover"><span class="ml">一次性免验证链接</span><span class="mv">4 小时</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                </div>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="me">
+              <header class="p-head"><div><h3>我的</h3><p>本机 · 主控端</p></div><button class="p-iconbtn" data-goto="settings" aria-label="设置"><svg class="ic"><use href="#i-gear"/></svg></button></header>
+              <div class="p-scroll">
+                <div class="p-group">
+                  <div class="p-glabel">连接</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-goto="server"><span class="ml">服务器</span><span class="mv" id="meServerValue">未配置</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-copy-device><span class="ml">本机设备码</span><span class="mv mono">847 215 093</span><span class="p-tag">复制</span></button>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">安全</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-goto="security"><span class="ml">设备密钥</span><span class="mv ok">已启用</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-goto="security"><span class="ml">安全与设备</span><span class="mv">2 台已授权</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">通用</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-goto="settings"><span class="ml">设置</span><span class="mv">深色模式、通知</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <!-- i18n: 当前仅 zh-CN。语言入口保留但在默认构建中注释；启用多语言时取消注释。
+                    <button class="p-row"><span class="ml">语言</span><span class="mv">简体中文</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    -->
+                  </div>
+                </div>
+                <button class="p-about" data-goto="about">关于 NyanDesk<span>v1.0.0 · 1a2b3c</span></button>
+                <p class="p-foot">端到端加密 · 中转零知识</p>
+              </div>
+            </section>
+            <section class="p-page" data-page="settings">
+              <header class="p-subhead"><button class="p-back" data-back="me" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>设置</h3></header>
+              <div class="p-scroll">
+                <div class="p-group">
+                  <div class="p-glabel">外观</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">深色模式开关</span><span class="mv" id="modeLabel">浅色</span><button class="p-switch" id="darkSwitch" role="switch" aria-checked="false" aria-label="深色模式开关"></button></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">连接</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">自动重连</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="自动重连"></button></div>
+                    <div class="p-row"><span class="ml">连接通知</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="连接通知"></button></div>
+                    <div class="p-row"><span class="ml">IPv6 优先</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="IPv6 优先"></button></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">安全</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">安全桌面控制</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="安全桌面控制"></button></div>
+                    <div class="p-row"><span class="ml">剪贴板同步</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="剪贴板同步"></button></div>
+                    <div class="p-row"><span class="ml">遥测</span><button class="p-switch" role="switch" aria-checked="false" aria-label="遥测"></button></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">其他</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-goto="about" data-back-to="settings"><span class="ml">关于 NyanDesk</span><span class="mv">v1.0.0</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-goto="security" data-back-to="settings"><span class="ml">安全与设备</span><span class="mv">2 台已授权</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <!-- i18n: 当前仅 zh-CN。语言入口保留但默认注释；启用多语言时取消注释。
+                    <button class="p-row"><span class="ml">语言</span><span class="mv">简体中文</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    -->
+                  </div>
+                </div>
+                <p class="p-foot">NyanDesk 1.0.0 · 仅简体中文</p>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="security">
+              <header class="p-subhead"><button class="p-back" id="securityBack" data-back="me" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>安全与设备</h3></header>
+              <div class="p-scroll">
+                <div class="p-seal">
+                  <svg class="ic"><use href="#i-shield"/></svg>
+                  <div><strong>本机密钥已启用</strong><span>Ed25519 · 指纹 8F3A 91C2 7D44 0B6E</span></div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">服务器</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-goto="server" data-back-to="security"><span class="ml">服务器设置</span><span class="mv" id="serverStatusText">未启用</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-goto="server" data-back-to="security"><span class="ml">服务器地址</span><span class="mv mono" id="serverAddrText">未配置</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">本机</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">设备码</span><span class="mv mono">847 215 093</span><button class="p-tag" data-copy-device style="border:0;background:transparent">复制</button></div>
+                    <button class="p-row" data-toast="公钥指纹详情 · 视觉稿"><span class="ml">公钥指纹</span><span class="mv mono">8F3A 91C2…</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <div class="p-row"><span class="ml">安全桌面控制</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="安全桌面控制"></button></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">已授权设备</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">小罗的工作站</span><span class="mv">2 分钟前</span></div>
+                    <div class="p-row"><span class="ml">客厅主机</span><span class="mv">昨天 21:40</span></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">一次性免验证链接</div>
+                  <div class="p-rows">
+                    <p class="p-hint">由服务器 Web 后台 API 生成；4 小时内有效，仅可使用一次；中转服务器无法解密。</p>
+                    <button class="p-mini" id="genLink">生成链接</button>
+                    <div class="p-linkout" id="linkOut" hidden><svg class="ic"><use href="#i-link"/></svg><span>nyandesk://join/9f2c4a71b3</span><button id="copyLink">复制</button></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="server">
+              <header class="p-subhead"><button class="p-back" data-back="security" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>服务器设置</h3></header>
+              <div class="p-scroll">
+                <div class="p-seal">
+                  <svg class="ic"><use href="#i-server"/></svg>
+                  <div><strong id="serverState">服务器未启用</strong><span id="serverStateHint">填写地址与密钥后，设备列表与远程连接才可用</span></div>
+                </div>
+                <div class="p-card" style="margin-top:14px">
+                  <div class="p-label">服务器地址</div>
+                  <div class="p-input"><input id="serverHost" value="203.0.113.10" placeholder="IP 或域名" aria-label="服务器地址"></div>
+                  <div class="p-label">端口</div>
+                  <div class="p-input"><input id="serverPort" value="443" inputmode="numeric" aria-label="端口"></div>
+                  <div class="p-label">服务器密钥</div>
+                  <div class="p-input"><input id="serverKey" type="password" value="ndk_9f2c4a71b3" placeholder="服务器密钥" aria-label="服务器密钥"><button class="p-link" id="serverKeyPaste">粘贴</button></div>
+                  <div class="p-label">证书指纹<span>可选</span></div>
+                  <div class="p-input"><input id="serverFingerprint" value="SHA256:8F3A 91C2 7D44 0B6E" placeholder="SHA-256" aria-label="证书指纹"></div>
+                  <p class="p-note"><svg class="ic"><use href="#i-lock"/></svg>地址、密钥与指纹只保存在本机；保存后应用进入可用状态。</p>
+                  <button class="p-primary" id="saveServer">保存并启用</button>
+                  <div class="p-sheet-foot"><button id="testServer">测试连接</button><button data-toast="从剪贴板导入 · 视觉稿">从剪贴板导入</button></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="connection">
+              <header class="p-subhead"><button class="p-back" data-back="session" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>连接信息</h3></header>
+              <div class="p-scroll">
+                <div class="p-group">
+                  <div class="p-glabel">性能</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">当前延迟</span><span class="mv">12 ms</span></div>
+                    <div class="p-row"><span class="ml">中转延迟</span><span class="mv">4 ms</span></div>
+                    <div class="p-row"><span class="ml">编码延迟</span><span class="mv">6 ms</span></div>
+                    <div class="p-row"><span class="ml">丢包率</span><span class="mv">0.0 %</span></div>
+                    <div class="p-row"><span class="ml">网络类型</span><span class="mv">WiFi</span></div>
+                    <div class="p-row"><span class="ml">连接类型</span><span class="mv">P2P</span></div>
+                    <div class="p-row"><span class="ml">画质档位</span><span class="mv">超清</span></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">网络</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">被控端 IP</span><span class="mv mono">203.0.113.24</span></div>
+                    <div class="p-row"><span class="ml">主控端 IP</span><span class="mv mono">192.168.1.10</span></div>
+                    <div class="p-row"><span class="ml">连接路线</span><span class="mv">本机 → 小罗的工作站</span></div>
+                  </div>
+                  <p class="p-hint">当前为 P2P 直连，不经过中转服务器。</p>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">传输</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">协议</span><span class="mv">QUIC</span></div>
+                    <div class="p-row"><span class="ml">加密</span><span class="mv">TLS 1.3 · AES-256-GCM</span></div>
+                    <div class="p-row"><span class="ml">视频</span><span class="mv">H.264 · 硬件编码</span></div>
+                    <div class="p-row"><span class="ml">分辨率</span><span class="mv">1920 × 1080</span></div>
+                    <div class="p-row"><span class="ml">帧率</span><span class="mv">60 fps</span></div>
+                    <div class="p-row"><span class="ml">码率</span><span class="mv">16 Mbps</span></div>
+                  </div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">会话</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">设备码</span><span class="mv mono">482 913 775</span></div>
+                    <div class="p-row"><span class="ml">会话 ID</span><span class="mv mono">nds-7f3a-9c21</span></div>
+                    <div class="p-row"><span class="ml">已连接</span><span class="mv">00:12:48</span></div>
+                    <div class="p-row"><span class="ml">上行 / 下行</span><span class="mv">1.2 MB / 86.4 MB</span></div>
+                    <div class="p-row"><span class="ml">服务器</span><span class="mv mono" id="connectionServer">未配置</span></div>
+                  </div>
+                </div>
+                <button class="p-primary" data-toast="诊断信息已复制">复制诊断信息</button>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="about">
+              <header class="p-subhead"><button class="p-back" id="aboutBack" data-back="me" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>关于</h3></header>
+              <div class="p-scroll">
+                <div class="p-about-head">
+                  <span class="p-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 13L6 6l6.5 3.5a12 12 0 017 0L26 6l-1 7"/><path d="M16 9.5c5.2 0 9 3.6 9 8.3 0 4.8-4 8.7-9 8.7s-9-3.9-9-8.7c0-4.7 3.8-8.3 9-8.3z"/><path d="M12 17.5h.01M20 17.5h.01M14 21c1.3.8 2.7.8 4 0"/></svg></span>
+                  <strong>NyanDesk 喵桌</strong>
+                  <span>Android 主控端 · v1.0.0</span>
+                </div>
+                <div class="p-build">
+                  <div class="p-row"><span class="ml">构建时间</span><span class="mv">2026-12-06 20:04</span></div>
+                  <div class="p-row"><span class="ml">构建编号</span><span class="mv">20261206.2004</span></div>
+                  <div class="p-row"><span class="ml">证书时间</span><span class="mv">2026-12-06 20:02</span></div>
+                  <div class="p-row"><span class="ml">提交</span><span class="mv">1a2b3c</span></div>
+                  <div class="p-row"><span class="ml">分发渠道</span><span class="mv">GitHub Releases</span></div>
+                  <div class="p-row"><span class="ml">签名</span><span class="mv">NyanDesk Private CA</span></div>
+                  <div class="p-row"><span class="ml">平台</span><span class="mv p-debug-platform" id="platformText" role="button" tabindex="0">Android 16 · arm64-v8a</span></div>
+                  <div class="p-row" style="align-items:flex-start;flex-direction:column;gap:4px"><span class="ml">加密</span><span class="mv" style="text-align:left;white-space:normal">TLS 1.3 · X25519 + ML-KEM-768 · AES-256-GCM</span></div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">更多</div>
+                  <div class="p-rows">
+                    <button class="p-row" data-toast="开源许可 · Apache-2.0"><span class="ml">开源许可</span><span class="mv">Apache-2.0</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-copy-repo><span class="ml">仓库地址</span><span class="mv" style="font-size:9.5px">github.com/xiaoluo2333/nyandesk</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-toast="隐私政策 · 视觉稿"><span class="ml">隐私政策</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" data-toast="已是最新版本"><span class="ml">检查更新</span><span class="mv">已是最新</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  </div>
+                </div>
+                <p class="p-foot">端到端加密 · 中转零知识 · 仅 GitHub 分发</p>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="debug">
+              <header class="p-subhead"><button class="p-back" id="debugBack" data-back="about" aria-label="返回"><svg class="ic"><use href="#i-back"/></svg></button><h3>调试设置</h3><span class="p-debug-badge">DEBUG</span></header>
+              <div class="p-scroll">
+                <div class="p-seal p-debug-head">
+                  <svg class="ic"><use href="#i-bug"/></svg>
+                  <div><strong>开发者选项</strong><span>仅用于开发与支持；日志回传前会脱敏，调试模式 30 分钟后自动锁定。</span></div>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">日志</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">日志回传</span><button class="p-switch" id="logUploadSwitch" role="switch" aria-checked="false" aria-label="日志回传"></button></div>
+                    <div class="p-row"><span class="ml">日志等级</span><select class="p-select" id="logLevel" aria-label="日志等级"><option>Off</option><option>Error</option><option>Warn</option><option selected>Info</option><option>Debug</option><option>Verbose</option></select></div>
+                    <div class="p-row"><span class="ml">远程 debug 端口</span><input class="p-port" id="debugPort" value="9229" inputmode="numeric" aria-label="远程 debug 端口"></div>
+                  </div>
+                  <p class="p-hint">端口仅绑定本机，通过 adb forward 或已认证调试通道访问。</p>
+                </div>
+                <div class="p-group">
+                  <div class="p-glabel">诊断</div>
+                  <div class="p-rows">
+                    <div class="p-row"><span class="ml">调试 ID</span><span class="mv mono">ndbg-7f3a9c21</span></div>
+                    <button class="p-row" id="uploadNow"><span class="ml">立即上传一次日志</span><span class="mv">脱敏</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <button class="p-row" id="exportBundle"><span class="ml">导出诊断包</span><span class="mv">zip</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                    <div class="p-row"><span class="ml">日志保留</span><span class="mv">7 天</span></div>
+                  </div>
+                </div>
+                <button class="p-primary" id="saveDebug">保存调试设置</button>
+                <button class="p-secondary" id="lockDebug">锁定并退出调试</button>
+                <p class="p-foot">调试设置不会出现在正常导航中</p>
+              </div>
+            </section>
+
+            <section class="p-page" data-page="session">
+              <div class="p-stage">
+                <div class="p-stage-head"><span>我的电脑</span><span>已加密</span></div>
+                <div class="p-remote">
+                  <div class="p-desk">
+                    <div class="p-win">
+                      <div class="p-winbar"><i></i><i></i><i></i></div>
+                      <div class="p-winbody"><div class="p-winside"></div><div class="p-winmain"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+                    </div>
+                    <div class="p-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+                    <svg class="p-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+                  </div>
+                </div>
+                <div class="p-cap">16:10 · 1920 × 1080 · 横屏可铺满</div>
+              </div>
+              <div class="p-sess-top">
+                <span class="p-sess-name"><i></i><span id="sessionName">小罗的工作站</span></span>
+                <div class="p-sess-actions">
+                  <button class="p-sess-icon" data-landscape-open aria-label="旋转横屏"><svg class="ic"><use href="#i-rotate"/></svg></button>
+                  <button class="p-sess-exit" id="sessionExit">断开</button>
+                </div>
+              </div>
+              <div class="p-hud-panel" aria-label="连接信息">
+                <div class="p-hp-head"><span>连接信息</span><span class="p-hp-badge">已加密</span></div>
+                <div class="p-hp-list">
+                  <div><span>当前延迟</span><b>12 ms</b></div>
+                  <div><span>中转延迟</span><b>4 ms</b></div>
+                  <div><span>编码延迟</span><b>6 ms</b></div>
+                  <div><span>丢包率</span><b>0.0 %</b></div>
+                  <div><span>网络类型</span><b>WiFi</b></div>
+                  <div><span>连接类型</span><b>P2P</b></div>
+                  <div><span>画质档位</span><b>超清</b></div>
+                </div>
+              </div>
+              <div class="p-sessbar">
+                <button data-toast="键盘 · 视觉稿" aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+                <button id="mouseModeBtn" aria-label="切换输入模式"><svg class="ic"><use href="#i-mouse"/></svg></button>
+                <button id="displayBtn" aria-label="显示与设置"><svg class="ic"><use href="#i-sliders"/></svg></button>
+                  <button data-file-open aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+                <button data-landscape-open aria-label="全屏横屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+              </div>
+            </section>
+
+          </div>
+          <nav class="p-tabbar">
+            <button class="p-tab active" data-goto="devices"><svg class="ic"><use href="#i-monitor"/></svg>设备</button>
+            <button class="p-tab" data-goto="remote"><svg class="ic"><use href="#i-remote"/></svg>远程</button>
+            <button class="p-tab" data-goto="discover"><svg class="ic"><use href="#i-compass"/></svg>发现</button>
+            <button class="p-tab" data-goto="me"><svg class="ic"><use href="#i-user"/></svg>我的</button>
+          </nav>
+          <div class="p-sheet" id="connectSheet">
+            <div class="p-shade" data-close-sheet></div>
+            <div class="p-sheet-card">
+              <div class="p-grab"></div>
+              <div class="p-sheet-head"><div><h4 id="connectName">小罗的工作站</h4><p id="connectSub">上次连接 2 分钟前 · Windows 11</p></div><button class="p-x" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button></div>
+              <div class="p-label">设备码<span>9 位</span></div>
+              <div class="p-input code"><input id="connectCode" inputmode="numeric" aria-label="设备码"></div>
+              <div class="p-label">服务器密码<span id="connectPwCount">0 / 114</span></div>
+              <div class="p-input"><span id="connectPw" style="flex:1;font-size:11px;color:var(--muted)">未填写</span><button class="p-link" id="connectPaste">粘贴</button></div>
+              <p class="p-note"><svg class="ic"><use href="#i-lock"/></svg>端到端加密，中转无法读取密码与画面</p>
+              <button class="p-primary" id="connectGo">连接</button>
+              <div class="p-sheet-foot"><button data-toast="仅查看画面 · 视觉稿">仅查看画面</button><button data-toast="设备详情 · 视觉稿">设备详情</button></div>
+            </div>
+          </div>
+
+          <div class="p-sheet" id="sessSetSheet">
+            <div class="p-shade" data-close-sheet></div>
+            <div class="p-sheet-card">
+              <div class="p-grab"></div>
+              <div class="p-sheet-head"><div><h4>会话设置</h4><p>只影响当前会话</p></div><button class="p-x" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button></div>
+              <div class="p-sess-quick">
+                <button data-landscape-open><svg class="ic"><use href="#i-rotate"/></svg>旋转</button>
+                <button id="muteBtn" class="on"><svg class="ic"><use href="#i-volume"/></svg>声音</button>
+                <button id="watchBtn"><svg class="ic"><use href="#i-eye"/></svg>仅观看</button>
+                <button id="moreBtn"><svg class="ic"><use href="#i-more"/></svg>更多</button>
+              </div>
+              <div class="p-sheet-scroll p-sessset">
+                <div class="p-label">控制</div>
+                <div class="p-seg" data-seg id="inputModeSeg"><button class="active">屏幕触控</button><button>鼠标指针</button></div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">启用按键映射</span><button class="p-switch" role="switch" aria-checked="false" aria-label="启用按键映射"></button></div>
+                  <div class="p-row"><span class="ml">平板触控模式</span><button class="p-switch" role="switch" aria-checked="false" aria-label="平板触控模式"></button></div>
+                  <div class="p-row"><span class="ml">虚拟鼠标</span><button class="p-switch" role="switch" aria-checked="false" aria-label="虚拟鼠标"></button></div>
+                </div>
+                <div class="p-label">显示</div>
+                <div class="p-seg" data-seg><button class="active">适应</button><button>填充</button></div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">显示指针</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="显示指针"></button></div>
+                  <div class="p-row"><span class="ml">保持唤醒</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="保持唤醒"></button></div>
+                  <div class="p-row"><span class="ml">锁定画面缩放</span><button class="p-switch" role="switch" aria-checked="false" aria-label="锁定画面缩放"></button></div>
+                  <button class="p-row" data-landscape-open><span class="ml">旋转屏幕</span><span class="mv">横屏</span><svg class="ic"><use href="#i-rotate"/></svg></button>
+                </div>
+                <div class="p-label">声音</div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">声音回传</span><button class="p-switch on" id="soundSwitch" role="switch" aria-checked="true" aria-label="声音回传"></button></div>
+                </div>
+                <div class="p-label">安全</div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">仅观看</span><button class="p-switch" id="watchSwitch" role="switch" aria-checked="false" aria-label="仅观看"></button></div>
+                  <div class="p-row"><span class="ml">锁定被控输入</span><button class="p-switch" role="switch" aria-checked="false" aria-label="锁定被控输入"></button></div>
+                  <div class="p-row"><span class="ml">剪贴板同步</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="剪贴板同步"></button></div>
+                </div>
+                <div class="p-label">外设</div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">游戏手柄</span><button class="p-switch" role="switch" aria-checked="false" aria-label="游戏手柄"></button></div>
+                  <div class="p-row"><span class="ml">键盘</span><button class="p-switch on" role="switch" aria-checked="true" aria-label="键盘"></button></div>
+                </div>
+                <div class="p-label" id="sessMore">更多</div>
+                <div class="p-rows">
+                  <button class="p-row" data-goto="connection"><span class="ml">连接信息</span><span class="mv">详细指标</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-toast="显示桌面 · 视觉稿"><span class="ml">显示桌面</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-toast="显示所有窗口 · 视觉稿"><span class="ml">显示所有窗口</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-toast="已发送 Ctrl+Alt+Del"><span class="ml">发送 Ctrl+Alt+Del</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-toast="重启请求已发送"><span class="ml">重启被控端</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row p-danger" id="disconnectBtn"><span class="ml">断开连接</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-sheet" id="fileSheet">
+            <div class="p-shade" data-close-sheet></div>
+            <div class="p-sheet-card">
+              <div class="p-grab"></div>
+              <div class="p-sheet-head"><div><h4>文件传输</h4><p>小罗的工作站 · 端到端加密</p></div><button class="p-x" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button></div>
+              <div class="p-sheet-scroll">
+                <div class="p-card" style="margin-top:14px">
+                  <button class="p-row" data-toast="已打开系统文件选择器（演示）"><span class="ml">发送文件</span><span class="mv">本机 → 被控端</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                  <button class="p-row" data-toast="正在等待对方选择文件（演示）"><span class="ml">接收文件</span><span class="mv">被控端 → 本机</span><svg class="ic"><use href="#i-chev"/></svg></button>
+                </div>
+                <p class="p-note"><svg class="ic"><use href="#i-lock"/></svg>文件内容端到端加密，中转服务器无法读取</p>
+                <div class="p-label">最近传输</div>
+                <div class="p-rows">
+                  <div class="p-row"><span class="ml">NyanDesk-1.0.0.apk</span><span class="mv">42% · 12.4 MB/s</span></div>
+                  <div class="p-progress"><i style="width:42%"></i></div>
+                  <div class="p-row"><span class="ml">Screenshots.zip</span><span class="mv ok">已完成</span></div>
+                  <div class="p-row"><span class="ml">driver-backup.7z</span><span class="mv">等待接收</span></div>
+                </div>
+                <button class="p-primary" data-close-sheet>完成</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-sheet" id="debugAuthSheet">
+            <div class="p-shade" data-close-sheet></div>
+            <div class="p-sheet-card">
+              <div class="p-grab"></div>
+              <div class="p-sheet-head"><div><h4>开发者验证</h4><p>输入调试密码以进入调试设置</p></div><button class="p-x" data-close-sheet aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button></div>
+              <div class="p-label">调试密码</div>
+              <div class="p-input"><input id="debugPassword" type="password" inputmode="numeric" autocomplete="off" placeholder="调试密码" aria-label="调试密码"></div>
+              <p class="p-note p-debug-error" id="debugAuthError" hidden>密码错误，请重试</p>
+              <button class="p-primary" id="debugAuthGo">进入调试设置</button>
+              <p class="p-note"><svg class="ic"><use href="#i-lock"/></svg>仅用于开发与支持；连续失败会暂时锁定。</p>
+            </div>
+          </div>
+
+          <div class="p-toast" id="protoToast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="land" id="land" data-mode="light" hidden>
+  <div class="land-inner">
+    <div class="land-frame" id="landFrame">
+      <div class="land-stage">
+        <div class="land-remote">
+          <div class="p-desk">
+            <div class="p-win">
+              <div class="p-winbar"><i></i><i></i><i></i></div>
+              <div class="p-winbody"><div class="p-winside"></div><div class="p-winmain"><b></b><b style="width:88%"></b><b style="width:72%"></b><b style="width:80%"></b><b style="width:46%"></b></div></div>
+            </div>
+            <div class="p-taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+            <svg class="p-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 20z"/></svg>
+          </div>
+        </div>
+        <div class="land-cap">我的电脑 · 16:10 · 1920 × 1080</div>
+      </div>
+      <div class="land-top">
+        <span class="land-pill"><i></i><span id="landName">小罗的工作站</span></span>
+        <div class="land-actions">
+          <button class="land-btn" data-landscape-close><svg class="ic"><use href="#i-rotate"/></svg>返回竖屏</button>
+          <button class="land-btn" data-landscape-close>断开</button>
+        </div>
+      </div>
+      <div class="land-panel" id="landPanel">
+        <div class="land-panel-head" id="landDrag">
+          <span>连接信息</span>
+          <span class="land-panel-badge">已加密</span>
+        </div>
+        <div class="land-panel-rows">
+          <div><span>当前延迟</span><b>12 ms</b></div>
+          <div><span>中转延迟</span><b>4 ms</b></div>
+          <div><span>编码延迟</span><b>6 ms</b></div>
+          <div><span>丢包率</span><b>0.0 %</b></div>
+          <div><span>网络类型</span><b>WiFi</b></div>
+          <div><span>连接类型</span><b>P2P</b></div>
+          <div><span>画质档位</span><b>超清</b></div>
+        </div>
+      </div>
+      <button class="land-collapsed" id="landCollapsed" hidden aria-label="连接信息"><svg class="ic"><use href="#i-sliders"/></svg></button>
+      <div class="land-rail">
+        <button aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+        <button aria-label="鼠标"><svg class="ic"><use href="#i-mouse"/></svg></button>
+        <button class="on" data-landscape-settings aria-label="显示与设置"><svg class="ic"><use href="#i-sliders"/></svg></button>
+        <button aria-label="文件"><svg class="ic"><use href="#i-folder"/></svg></button>
+        <button aria-label="全屏"><svg class="ic"><use href="#i-expand"/></svg></button>
+      </div>
+    </div>
+    <button class="land-close" data-landscape-close><svg class="ic"><use href="#i-back"/></svg>返回竖屏</button>
+    <p class="land-note">横屏预览 · 画面保持 16:10，两侧留给悬浮信息与操作</p>
+  </div>
+</div>
+<script>
+(function(){
+  // i18n: 当前仅 zh-CN；语言入口按需求保留为 HTML 注释，接入多语言时替换为字典。
+  var LOCALES=['zh-CN'];
+  var app=document.getElementById('protoApp');
+  var toastEl=document.getElementById('protoToast');
+  var toastTimer;
+  var pages={};
+  document.querySelectorAll('.p-page').forEach(function(p){pages[p.dataset.page]=p;});
+  var mapButtons=document.querySelectorAll('#pageMap button');
+  var sessionName=document.getElementById('sessionName');
+  var landName=document.getElementById('landName');
+  var land=document.getElementById('land');
+  var landFrame=document.getElementById('landFrame');
+  var landPanel=document.getElementById('landPanel');
+  var landDrag=document.getElementById('landDrag');
+  var landCollapsed=document.getElementById('landCollapsed');
+  var landPos={left:16,top:54};
+  var landDragState=null;
+  var aboutBack='me';
+  var current='devices';
+  var sheetDevice={name:'',code:'',sub:''};
+
+  function toast(msg){
+    toastEl.textContent=msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){toastEl.classList.remove('show');},1800);
+  }
+  function syncMap(name){
+    mapButtons.forEach(function(b){
+      b.classList.toggle('active',b.dataset.goto===name);
+    });
+  }
+  function hideToast(){
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('show');
+  }
+  function syncSheetClass(){
+    app.classList.toggle('sheet-open',!!document.querySelector('.p-sheet.open'));
+  }
+  function closeSheets(){
+    document.querySelectorAll('.p-sheet.open').forEach(function(s){s.classList.remove('open');});
+    syncSheetClass();
+  }
+  function openSheet(id){
+    hideToast();
+    closeSheets();
+    var s=document.getElementById(id);
+    if(s){
+      s.classList.add('open');
+      var sc=s.querySelector('.p-sheet-scroll');
+      if(sc) sc.scrollTop=0;
+    }
+    syncSheetClass();
+  }
+  function show(name,opt){
+    opt=opt||{};
+    if(name==='sessionSettings'){
+      show('session');
+      syncMap('sessionSettings');
+      openSheet('sessSetSheet');
+      return;
+    }
+    if(name==='landscape'){openLandscape();return;}
+    if(!pages[name]) return;
+    hideToast();
+    if(name==='about'){
+      aboutBack=opt.backTo||aboutBack||'me';
+      var ab=document.getElementById('aboutBack');
+      if(ab) ab.dataset.back=aboutBack;
+    }
+    if(name==='security'){
+      var sb=document.getElementById('securityBack');
+      if(sb) sb.dataset.back=opt.backTo||'me';
+    }
+    app.dataset.view=name;
+    Object.keys(pages).forEach(function(k){pages[k].classList.toggle('active',k===name);});
+    document.querySelectorAll('.p-tab').forEach(function(t){
+      t.classList.toggle('active',t.dataset.goto===name);
+    });
+    syncMap(name);
+    var sc=pages[name].querySelector('.p-scroll');
+    if(sc) sc.scrollTop=0;
+    if(name!=='session'){
+      app.classList.remove('hud-open');
+    }
+    closeSheets();
+    current=name;
+  }
+
+  document.querySelectorAll('[data-goto]').forEach(function(el){
+    el.addEventListener('click',function(){
+      show(el.dataset.goto,{backTo:el.dataset.backTo});
+    });
+  });
+  document.querySelectorAll('[data-back]').forEach(function(el){
+    el.addEventListener('click',function(){show(el.dataset.back);});
+  });
+  document.querySelectorAll('[data-close-sheet]').forEach(function(el){
+    el.addEventListener('click',closeSheets);
+  });
+  document.querySelectorAll('[data-toast]').forEach(function(el){
+    el.addEventListener('click',function(){toast(el.dataset.toast);});
+  });
+
+  var darkSwitch=document.getElementById('darkSwitch');
+  function applyMode(mode){
+    app.dataset.mode=mode;
+    var dark=mode==='dark';
+    if(darkSwitch){
+      darkSwitch.classList.toggle('on',dark);
+      darkSwitch.setAttribute('aria-checked',dark?'true':'false');
+    }
+    var label=document.getElementById('modeLabel');
+    if(label) label.textContent=dark?'深色':'浅色';
+  }
+  if(darkSwitch){
+    darkSwitch.addEventListener('click',function(){
+      var next=app.dataset.mode==='dark'?'light':'dark';
+      applyMode(next);
+      toast(next==='dark'?'已切换到深色模式':'已切换到浅色模式');
+    });
+  }
+  applyMode('light');
+
+  document.querySelectorAll('.p-switch:not(#darkSwitch)').forEach(function(sw){
+    sw.addEventListener('click',function(){
+      var on=sw.classList.toggle('on');
+      sw.setAttribute('aria-checked',on?'true':'false');
+    });
+  });
+  document.querySelectorAll('.p-seg[data-seg]').forEach(function(seg){
+    seg.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click',function(){
+        seg.querySelectorAll('button').forEach(function(x){x.classList.remove('active');});
+        b.classList.add('active');
+      });
+    });
+  });
+
+  function fmt(v){
+    return (v||'').replace(/\D/g,'').slice(0,9).replace(/(\d{3})(?=\d)/g,'$1 ');
+  }
+  var connectName=document.getElementById('connectName');
+  var connectSub=document.getElementById('connectSub');
+  var connectCode=document.getElementById('connectCode');
+  var connectPw=document.getElementById('connectPw');
+  var connectPwCount=document.getElementById('connectPwCount');
+  function resetPw(){
+    if(!connectPw) return;
+    connectPw.textContent='未填写';
+    connectPw.style.color='var(--muted)';
+    connectPw.style.letterSpacing='0';
+    if(connectPwCount) connectPwCount.textContent='0 / 114';
+  }
+  var serverConfigured=false;
+  var serverPill=document.getElementById('serverPill');
+  var serverBanner=document.getElementById('serverBanner');
+  function updateServerUI(){
+    if(serverPill){
+      serverPill.innerHTML='<i></i>'+(serverConfigured?'服务器在线':'服务器未配置');
+      serverPill.classList.toggle('off',!serverConfigured);
+    }
+    if(serverBanner) serverBanner.hidden=serverConfigured;
+    var st=document.getElementById('serverStatusText');
+    if(st) st.textContent=serverConfigured?'已启用':'未启用';
+    var ss=document.getElementById('serverState');
+    if(ss) ss.textContent=serverConfigured?'服务器已启用':'服务器未启用';
+    var hint=document.getElementById('serverStateHint');
+    if(hint) hint.textContent=serverConfigured?'服务器已就绪，设备与远程连接可用':'填写地址与密钥后，设备列表与远程连接才可用';
+    var save=document.getElementById('saveServer');
+    if(save) save.textContent=serverConfigured?'保存修改':'保存并启用';
+    var host=document.getElementById('serverHost');
+    var addr=serverConfigured&&host?host.value.trim():'未配置';
+    var sa=document.getElementById('serverAddrText');
+    if(sa) sa.textContent=addr;
+    var ms=document.getElementById('meServerValue');
+    if(ms) ms.textContent=addr;
+    var cs=document.getElementById('connectionServer');
+    if(cs) cs.textContent=addr;
+  }
+  function requireServer(){
+    if(serverConfigured) return true;
+    toast('请先在安全与设备中配置服务器');
+    show('server');
+    return false;
+  }
+  updateServerUI();
+  document.querySelectorAll('[data-device]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      if(!requireServer()) return;
+      sheetDevice={name:btn.dataset.name,code:btn.dataset.code,sub:btn.dataset.sub};
+      if(connectName) connectName.textContent=sheetDevice.name;
+      if(connectSub) connectSub.textContent=sheetDevice.sub||'';
+      if(connectCode) connectCode.value=fmt(sheetDevice.code);
+      resetPw();
+      openSheet('connectSheet');
+    });
+  });
+  [connectCode,document.getElementById('remoteCode')].forEach(function(inp){
+    if(!inp) return;
+    inp.addEventListener('input',function(){inp.value=fmt(inp.value);});
+  });
+  var connectPaste=document.getElementById('connectPaste');
+  if(connectPaste){
+    connectPaste.addEventListener('click',function(){
+      connectPw.textContent='••••••••••••••••••••';
+      connectPw.style.color='var(--ink)';
+      connectPw.style.letterSpacing='2px';
+      connectPwCount.textContent='114 / 114';
+      toast('已粘贴 114 字符服务器密码');
+    });
+  }
+  var remotePass=document.getElementById('remotePass');
+  var remotePaste=document.getElementById('remotePaste');
+  if(remotePaste){
+    remotePaste.addEventListener('click',function(){
+      if(remotePass) remotePass.value='••••••••••••••••••••';
+      toast('已粘贴 114 字符服务器密码');
+    });
+  }
+  function enterSession(name){
+    sessionName.textContent=name||'远程设备';
+    show('session');
+  }
+  var connectGo=document.getElementById('connectGo');
+  if(connectGo){
+    connectGo.addEventListener('click',function(){
+      if(!requireServer()) return;
+      var raw=(connectCode.value||'').replace(/\D/g,'');
+      if(raw.length!==9){toast('请输入 9 位设备码');return;}
+      closeSheets();
+      enterSession(sheetDevice.name||'远程设备');
+      toast('已连接 · '+sessionName.textContent);
+    });
+  }
+  var remoteConnect=document.getElementById('remoteConnect');
+  if(remoteConnect){
+    remoteConnect.addEventListener('click',function(){
+      if(!requireServer()) return;
+      var code=document.getElementById('remoteCode');
+      var raw=(code.value||'').replace(/\D/g,'');
+      if(raw.length!==9){toast('请输入 9 位设备码');return;}
+      enterSession('远程设备 '+raw);
+      toast('已发起连接');
+    });
+  }
+
+  var search=document.getElementById('deviceSearch');
+  var filter=document.getElementById('deviceFilter');
+  function applyFilter(){
+    if(!search||!filter) return;
+    var q=search.value.trim().toLowerCase();
+    var mode=filter.querySelector('.active').dataset.mode;
+    var page=pages.devices;
+    var any=0;
+    page.querySelectorAll('.p-device').forEach(function(d){
+      var ok=(mode==='all'||d.dataset.online==='true')&&(!q||d.dataset.name.toLowerCase().indexOf(q)>-1);
+      d.hidden=!ok;
+    });
+    page.querySelectorAll('.p-group').forEach(function(g){
+      var count=0;
+      g.querySelectorAll('.p-device').forEach(function(d){if(!d.hidden)count++;});
+      var b=g.querySelector('.p-glabel b');
+      if(b) b.textContent=count;
+      g.hidden=count===0;
+      any+=count;
+    });
+    var empty=document.getElementById('deviceEmpty');
+    if(empty) empty.hidden=any>0;
+    var codeRow=document.getElementById('deviceCodeRow');
+    if(codeRow) codeRow.hidden=any===0&&(q||mode!=='all');
+  }
+  if(search) search.addEventListener('input',applyFilter);
+  if(filter){
+    filter.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click',function(){
+        filter.querySelectorAll('button').forEach(function(x){x.classList.remove('active');});
+        b.classList.add('active');
+        applyFilter();
+      });
+    });
+  }
+
+  var scanBtn=document.getElementById('scanBtn');
+  var scanAgain=document.getElementById('scanAgain');
+  function scan(){
+    var title=document.getElementById('scanTitle');
+    var status=document.getElementById('scanStatus');
+    title.textContent='正在扫描…';
+    status.textContent='查找同网段被控端';
+    scanBtn.disabled=true;
+    scanAgain.disabled=true;
+    toast('正在扫描局域网');
+    setTimeout(function(){
+      title.textContent='找到 2 台设备';
+      status.textContent='客厅主机、书房笔记本';
+      scanBtn.disabled=false;
+      scanAgain.disabled=false;
+      toast('扫描完成');
+    },900);
+  }
+  if(scanBtn) scanBtn.addEventListener('click',scan);
+  if(scanAgain) scanAgain.addEventListener('click',scan);
+
+  var genLink=document.getElementById('genLink');
+  var linkOut=document.getElementById('linkOut');
+  if(genLink){
+    genLink.addEventListener('click',function(){
+      if(!requireServer()) return;
+      linkOut.hidden=false;
+      genLink.textContent='重新生成';
+      toast('已生成 4 小时一次性链接');
+    });
+  }
+  var copyLink=document.getElementById('copyLink');
+  if(copyLink){
+    copyLink.addEventListener('click',function(){
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText('nyandesk://join/9f2c4a71b3').catch(function(){});
+      }
+      toast('链接已复制');
+    });
+  }
+  document.querySelectorAll('[data-copy-device]').forEach(function(el){
+    el.addEventListener('click',function(){
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText('847215093').catch(function(){});
+      }
+      toast('设备码已复制');
+    });
+  });
+
+  var saveServer=document.getElementById('saveServer');
+  if(saveServer){
+    saveServer.addEventListener('click',function(){
+      var host=document.getElementById('serverHost');
+      var key=document.getElementById('serverKey');
+      var port=document.getElementById('serverPort');
+      if(!host||!key||!host.value.trim()||!key.value.trim()){toast('请填写服务器地址与密钥');return;}
+      if(port&&port.value.trim()&&!/^\d{1,5}$/.test(port.value.trim())){toast('端口必须是数字');return;}
+      serverConfigured=true;
+      updateServerUI();
+      show('security');
+      toast('服务器已启用，应用可用');
+    });
+  }
+  var testServer=document.getElementById('testServer');
+  if(testServer){
+    testServer.addEventListener('click',function(){
+      var host=document.getElementById('serverHost');
+      var key=document.getElementById('serverKey');
+      if(!host||!key||!host.value.trim()||!key.value.trim()){toast('请先填写地址与密钥');return;}
+      toast('连接成功 · 18 ms');
+    });
+  }
+  var serverKeyPaste=document.getElementById('serverKeyPaste');
+  if(serverKeyPaste){
+    serverKeyPaste.addEventListener('click',function(){
+      var key=document.getElementById('serverKey');
+      if(key) key.value='ndk_9f2c4a71b3';
+      toast('已粘贴服务器密钥');
+    });
+  }
+
+  function debugHash(s){
+    var h=2166136261;
+    var v='nyandesk:'+s;
+    for(var i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619);}
+    return (h>>>0).toString(16);
+  }
+  var DEBUG_HASH='aad40a9c';
+  var debugTaps=0,debugTapTimer=null,debugFails=0,debugLockUntil=0,debugUnlockTimer=null;
+  function lockDebugMode(){
+    clearTimeout(debugUnlockTimer);
+    debugUnlockTimer=null;
+    if(app.dataset.view==='debug'){show('about');toast('调试模式已锁定');}
+  }
+  var platformText=document.getElementById('platformText');
+  if(platformText){
+    var tapPlatform=function(){
+      if(Date.now()<debugLockUntil) return;
+      debugTaps++;
+      clearTimeout(debugTapTimer);
+      debugTapTimer=setTimeout(function(){debugTaps=0;},1800);
+      if(debugTaps>=5){
+        debugTaps=0;
+        clearTimeout(debugTapTimer);
+        var err=document.getElementById('debugAuthError');
+        if(err) err.hidden=true;
+        openSheet('debugAuthSheet');
+        setTimeout(function(){
+          var p=document.getElementById('debugPassword');
+          if(p){p.value='';p.focus();}
+        },220);
+      }
+    };
+    platformText.addEventListener('click',tapPlatform);
+    platformText.addEventListener('keydown',function(e){
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();tapPlatform();}
+    });
+  }
+  var debugAuthGo=document.getElementById('debugAuthGo');
+  if(debugAuthGo){
+    var submitDebug=function(){
+      var p=document.getElementById('debugPassword');
+      var err=document.getElementById('debugAuthError');
+      if(Date.now()<debugLockUntil){
+        if(err){err.textContent='尝试过多，请稍后再试';err.hidden=false;}
+        return;
+      }
+      if(p&&debugHash(p.value.trim())===DEBUG_HASH){
+        debugFails=0;
+        if(err) err.hidden=true;
+        if(p) p.value='';
+        closeSheets();
+        show('debug');
+        toast('调试设置已解锁');
+        clearTimeout(debugUnlockTimer);
+        debugUnlockTimer=setTimeout(function(){
+          if(app.dataset.view==='debug'){show('about');toast('调试模式已自动锁定');}
+        },30*60*1000);
+      }else{
+        debugFails++;
+        if(err){err.textContent=debugFails>=3?'尝试过多，60 秒后重试':'密码错误，请重试';err.hidden=false;}
+        if(p) p.value='';
+        if(debugFails>=3){
+          debugLockUntil=Date.now()+60000;
+          debugFails=0;
+          setTimeout(function(){
+            var e=document.getElementById('debugAuthError');
+            if(e) e.hidden=true;
+          },60000);
+        }
+      }
+    };
+    debugAuthGo.addEventListener('click',submitDebug);
+    var debugPassword=document.getElementById('debugPassword');
+    if(debugPassword) debugPassword.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();submitDebug();}
+    });
+  }
+  var debugBack=document.getElementById('debugBack');
+  if(debugBack) debugBack.addEventListener('click',function(){
+    clearTimeout(debugUnlockTimer);
+    debugUnlockTimer=null;
+  });
+  var logUploadSwitch=document.getElementById('logUploadSwitch');
+  if(logUploadSwitch){
+    logUploadSwitch.addEventListener('click',function(){
+      setTimeout(function(){
+        toast(logUploadSwitch.classList.contains('on')?'日志回传已开启':'日志回传已关闭');
+      },0);
+    });
+  }
+  var saveDebug=document.getElementById('saveDebug');
+  if(saveDebug){
+    saveDebug.addEventListener('click',function(){
+      var port=document.getElementById('debugPort');
+      var n=port?parseInt(port.value,10):NaN;
+      if(!n||n<1024||n>65535){toast('端口需在 1024–65535 之间');return;}
+      toast('调试设置已保存');
+    });
+  }
+  var uploadNow=document.getElementById('uploadNow');
+  if(uploadNow) uploadNow.addEventListener('click',function(){toast('日志已脱敏上传');});
+  var exportBundle=document.getElementById('exportBundle');
+  if(exportBundle) exportBundle.addEventListener('click',function(){toast('诊断包已生成');});
+  var lockDebug=document.getElementById('lockDebug');
+  if(lockDebug) lockDebug.addEventListener('click',lockDebugMode);
+  document.querySelectorAll('[data-copy-repo]').forEach(function(el){
+    el.addEventListener('click',function(){
+      var url='https://github.com/xiaoluo2333/nyandesk';
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).catch(function(){});}
+      toast('仓库地址已复制');
+    });
+  });
+
+  var displayBtn=document.getElementById('displayBtn');
+  if(displayBtn) displayBtn.addEventListener('click',function(){openSheet('sessSetSheet');});
+  var mouseModeBtn=document.getElementById('mouseModeBtn');
+  var inputModeSeg=document.getElementById('inputModeSeg');
+  if(inputModeSeg){
+    var modeBtns=inputModeSeg.querySelectorAll('button');
+    modeBtns.forEach(function(b,i){
+      b.addEventListener('click',function(){
+        if(mouseModeBtn) mouseModeBtn.classList.toggle('on',i===1);
+      });
+    });
+  }
+  if(mouseModeBtn){
+    mouseModeBtn.addEventListener('click',function(){
+      if(!inputModeSeg) return;
+      var btns=inputModeSeg.querySelectorAll('button');
+      var mouse=!btns[1].classList.contains('active');
+      btns[0].classList.toggle('active',!mouse);
+      btns[1].classList.toggle('active',mouse);
+      mouseModeBtn.classList.toggle('on',mouse);
+      toast(mouse?'鼠标指针模式':'屏幕触控模式');
+    });
+  }
+  var moreBtn=document.getElementById('moreBtn');
+  if(moreBtn){
+    moreBtn.addEventListener('click',function(){show('connection');});
+  }
+  function bindQuickSwitch(btnId,swId,label){
+    var btn=document.getElementById(btnId);
+    var sw=document.getElementById(swId);
+    if(!btn) return;
+    btn.addEventListener('click',function(){
+      var on=btn.classList.toggle('on');
+      if(sw){
+        sw.classList.toggle('on',on);
+        sw.setAttribute('aria-checked',on?'true':'false');
+      }
+      toast(label+(on?'已开启':'已关闭'));
+    });
+    if(sw){
+      sw.addEventListener('click',function(){
+        btn.classList.toggle('on',sw.classList.contains('on'));
+      });
+    }
+  }
+  bindQuickSwitch('muteBtn','soundSwitch','声音');
+  bindQuickSwitch('watchBtn','watchSwitch','仅观看');
+  var exit=document.getElementById('sessionExit');
+  if(exit){
+    exit.addEventListener('click',function(){
+      show('devices');
+      toast('已断开连接');
+    });
+  }
+  var disconnectBtn=document.getElementById('disconnectBtn');
+  if(disconnectBtn){
+    disconnectBtn.addEventListener('click',function(){
+      closeSheets();
+      show('devices');
+      toast('已断开连接');
+    });
+  }
+
+  function setLandPos(){
+    if(landPanel){landPanel.style.left=landPos.left+'px';landPanel.style.top=landPos.top+'px';}
+    if(landCollapsed){landCollapsed.style.left=landPos.left+'px';landCollapsed.style.top=landPos.top+'px';}
+  }
+  function clampLand(left,top,w,h){
+    return {
+      left:Math.max(8,Math.min(844-w-8,left)),
+      top:Math.max(8,Math.min(390-h-8,top))
+    };
+  }
+  function dockLandPanel(){
+    landPos={left:16,top:54};
+    if(landPanel){landPanel.hidden=false;}
+    if(landCollapsed){landCollapsed.hidden=true;}
+    setLandPos();
+  }
+  function collapseLandPanel(){
+    var c=clampLand(landPos.left,landPos.top,42,42);
+    landPos=c;
+    if(landPanel){landPanel.hidden=true;}
+    if(landCollapsed){landCollapsed.hidden=false;}
+    setLandPos();
+  }
+  function landScale(){
+    var r=landFrame.getBoundingClientRect();
+    return r.width/844 || 1;
+  }
+  function startLandDrag(e,isIcon){
+    landDragState={x:e.clientX,y:e.clientY,left:landPos.left,top:landPos.top,icon:isIcon,moved:false,el:e.currentTarget,pid:e.pointerId};
+    try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
+    landPanel.classList.add('dragging');
+    e.preventDefault();
+  }
+  function moveLandDrag(e){
+    if(!landDragState) return;
+    var s=landScale();
+    var dx=(e.clientX-landDragState.x)/s;
+    var dy=(e.clientY-landDragState.y)/s;
+    if(Math.abs(dx)>3||Math.abs(dy)>3) landDragState.moved=true;
+    var w=landDragState.icon?42:landPanel.offsetWidth;
+    var h=landDragState.icon?42:landPanel.offsetHeight;
+    landPos=clampLand(landDragState.left+dx,landDragState.top+dy,w,h);
+    setLandPos();
+  }
+  function endLandDrag(e){
+    if(!landDragState) return;
+    var d=landDragState;
+    landDragState=null;
+    landPanel.classList.remove('dragging');
+    try{d.el.releasePointerCapture(e.pointerId);}catch(_){}
+    if(landPos.left<=48||(d.icon&&!d.moved)){
+      dockLandPanel();
+      return;
+    }
+    if(d.icon){
+      landCollapsed.hidden=false;
+      landPanel.hidden=true;
+    }else{
+      collapseLandPanel();
+    }
+  }
+  if(landPanel) landPanel.addEventListener('pointerdown',function(e){startLandDrag(e,false);});
+  if(landCollapsed) landCollapsed.addEventListener('pointerdown',function(e){startLandDrag(e,true);});
+  window.addEventListener('pointermove',moveLandDrag);
+  window.addEventListener('pointerup',endLandDrag);
+
+  function fitLand(){
+    var padX=window.innerWidth<=640?16:48;
+    var padY=window.innerWidth<=640?96:120;
+    var s=Math.min((window.innerWidth-padX)/844,(window.innerHeight-padY)/390,1);
+    landFrame.style.setProperty('--ls',Math.max(.3,s));
+  }
+  function openLandscape(){
+    closeSheets();
+    landName.textContent=sessionName.textContent;
+    land.hidden=false;
+    land.dataset.mode=app.dataset.mode;
+    dockLandPanel();
+    fitLand();
+  }
+  function closeLandscape(){land.hidden=true;}
+  document.querySelectorAll('[data-landscape-open]').forEach(function(el){
+    el.addEventListener('click',openLandscape);
+  });
+  document.querySelectorAll('[data-file-open]').forEach(function(el){
+    el.addEventListener('click',function(){
+      show('session');
+      openSheet('fileSheet');
+    });
+  });
+  document.querySelectorAll('[data-landscape-close]').forEach(function(el){
+    el.addEventListener('click',closeLandscape);
+  });
+  document.querySelectorAll('[data-landscape-settings]').forEach(function(el){
+    el.addEventListener('click',function(){
+      closeLandscape();
+      openSheet('sessSetSheet');
+    });
+  });
+  land.addEventListener('click',function(e){if(e.target===land)closeLandscape();});
+  window.addEventListener('resize',function(){if(!land.hidden)fitLand();});
+
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape') return;
+    if(!land.hidden){closeLandscape();return;}
+    if(document.querySelector('.p-sheet.open')){closeSheets();return;}
+  });
+
+  if(location.hash==='#landscape'){
+    show('session');
+    setTimeout(openLandscape,60);
+  }else if(location.hash==='#me'){
+    show('me');
+  }else if(location.hash==='#settings'){
+    show('settings');
+  }else if(location.hash==='#about'){
+    show('about');
+  }else if(location.hash==='#security'){
+    show('security');
+  }else if(location.hash==='#server'){
+    show('server');
+  }else if(location.hash==='#connection'){
+    show('connection');
+  }else if(location.hash==='#session'){
+    show('session');
+  }
+})();
+</script>
+</body>
+</html>
