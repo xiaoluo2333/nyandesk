@@ -1,0 +1,40 @@
+[Unit]
+Description=NyanDesk 喵桌 service (device identity, local IPC, session host)
+Documentation=https://github.com/xiaoluo2333/nyandesk
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nyandesk
+Group=nyandesk
+Environment=NYANDESK_DATA_DIR=/var/lib/nyandesk
+# Clients in this group may connect to the local IPC socket (0660).
+Environment=NYANDESK_IPC_GROUP=nyandesk
+ExecStart=/opt/nyandesk/service/NyanDesk.Service
+Restart=on-failure
+RestartSec=2
+StateDirectory=nyandesk
+StateDirectoryMode=0750
+RuntimeDirectory=nyandesk
+RuntimeDirectoryMode=0750
+UMask=0077
+
+# Hardening: the service never needs a kernel module, a device node or a shell.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,78 @@
+# NyanDesk 架构摘要
+
+> 来源：`README.md`、`spec_agent/NyanDesk-SPEC.md`（v2.2）的目录与 §0.3，以及仓库当前代码。
+> 整理时间：2026-12-14。详细规格以 Spec 为准，本文只做速查；改动架构时先改 Spec，再改本文。
+
+## 1. 产品与里程碑
+
+自托管、端到端加密、零内核驱动、低延迟的远程桌面 / 游戏串流系统。被控端以 Windows 为主，主控端覆盖 Windows、Android、Web。
+
+按 Spec §0.3 的里程碑顺序执行（不得跳级）：
+
+| 里程碑 | 交付物 | 退出条件 |
+|---|---|---|
+| M0 | 规格冻结、许可证清单、威胁模型、UI 方案 | 依赖 allowlist 通过 |
+| M1 | 仓库骨架、WinUI 3 壳、服务安装、9 位设备码、服务器密钥登录 | 干净 Windows 安装后可启动、显示设备码、无 Win32 标题栏 |
+| M2 | DXGI/WGC/GDI 采集、Media Foundation 编码、本地预览 | 1080p60 本机预览稳定、ACCESS_LOST 可恢复 |
+| M3 | QUIC 传输、信令、P2P/中继、E2EE 数据面、键鼠输入 | 跨 NAT 可连、中继零知识 |
+| M4 | Android / Web 主控 | 两端可连接并操作 Windows |
+| M5 | UAC/锁屏、文件、剪贴板、音频 | 安全桌面可见可控 |
+| M6 | 游戏模式、高刷、HDR、自适应码率 | 达到 §19 预算 |
+| M7 | 安全审计、模糊测试、签名、SBOM | 无高危漏洞、安装包签名 |
+| M8 | P1/P2 能力 | 按功能表验收 |
+
+## 2. 进程与信任边界
+
+| 进程 | Windows 形态 | Linux 形态（本次适配目标） | 职责 |
+|---|---|---|---|
+| Desktop | WinUI 3，Medium IL | 独立桌面壳（TBD，见 §5） | 唯一人机界面；不监听端口、不提权、不存明文私钥 |
+| Service | Windows 服务，LocalSystem，Session 0 | systemd 系统服务，专用系统用户 `nyandesk` | 设备身份、登录状态、IPC 服务端；后续承载会话/传输编排 |
+| Agent | 用户会话，Medium IL，`uiAccess=true` | 暂未适配（Linux 采集方案未定） | 采集、编码、输入注入 |
+| SecureHelper | SYSTEM + `uiAccess` | 不存在对应机制 | 仅安全桌面采集/输入 |
+| Server | ASP.NET Core 控制面 + C++ Edge | 同左（Linux 原生部署为主） | API、信令、中继、Web 托管 |
+| Android / Web | MAUI / TS | — | 仅主控 |
+
+统一约束：端到端加密、中继零知识、默认无遥测、零内核驱动、不引入 GPL/AGPL。
+
+## 3. 现有代码结构（2026-12-14）
+
+| 项目 | TFM | 跨平台 | 说明 |
+|---|---|---|---|
+| `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象 |
+| `NyanDesk.Ipc` | net10.0 | 是 | 帧格式、HMAC 握手、消息编解码、命名管道（Windows）/ Unix 域套接字（Linux） |
+| `NyanDesk.Service` | net10.0-windows | 适配中 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
+| `NyanDesk.Desktop` | net10.0-windows10.0.19041.0 | 否（WinUI 3） | 壳、导航、托盘、单实例、协议激活 |
+| `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
+| `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
+
+测试：`NyanDesk.Core.Tests`（95 项）、`NyanDesk.Ipc.Tests`（管道集成）、`NyanDesk.Service.Tests`。
+
+协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
+
+## 4. 平台适配层（Windows / Linux 共用核心，不分叉）
+
+原则：**领域逻辑不出现 `#if WINDOWS`**；平台差异收敛到少量适配接口，按操作系统在组合根（Service/壳的入口）选择实现。
+
+| 关注点 | 接口/边界 | Windows 实现 | Linux 实现 |
+|---|---|---|---|
+| 密钥保护 | `IDeviceIdentityStore` / `IServerLoginStateStore` + `IEncryptionKeyProvider` | DPAPI（`Dpapi*Store`） | AES-256-GCM 文件 + 主密钥文件（`Encrypted*Store`、`FileMasterKeyProvider`，0600/0700） |
+| 存储选择 | `SecretStoreFactory` | DPAPI | 加密文件 |
+| 本地 IPC | `IpcServerEndpoint` + 传输实现 | 命名管道 + ACL + `GetImpersonationUserName` | Unix 域套接字 + 文件权限 + `SO_PEERCRED` |
+| 服务宿主 | `IHost` 生命周期 | `AddWindowsService()` | 控制台宿主 + systemd unit（`Type=simple`） |
+| 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
+| 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
+| 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | 待定（见 §5） |
+| 屏幕采集 | `NyanDesk.Capture` | DXGI/WGC/GDI | 未实现；PipeWire/X11 方案需单独立项 |
+
+## 5. 未决问题（动手前需要确认）
+
+1. **Linux 桌面壳技术选型**：WinUI 3 仅 Windows。候选：Avalonia（MIT，XAML 风格，Linux 成熟，可复用 MVVM）；Uno Platform（Apache-2.0，WinUI XAML 兼容层，Linux 走 Skia）；无壳/本地 Web UI（零新 GUI 依赖，但不符合“桌面应用”体验）。默认建议 Avalonia，需登记依赖与 NOTICE。
+2. **Linux 采集/输入**：PipeWire（屏幕捕获 portal）或 X11 XShm；Wayland 下输入注入受限。属 M2 范围，本次不做。
+3. **服务器存储**：Spec 指定 PostgreSQL 17；云端首切片可用 JSON/SQLite 开发存储，接口保持可替换。
+4. **Linux 安装形态**：Spec §28.1 要求单文件自解压安装器；本次先产出 `dist_linux/<version>/` + systemd unit + 安装脚本，单文件安装器后续补齐。
+
+## 6. 构建产物约定
+
+- 版本号只到 alpha/beta；提交标题为 `{版本号}-{6位短哈希}`。
+- 产物按版本目录存放：`dist_windows/<version>/`、`dist_linux/<version>/`、`dist_server/<version>/`；禁止直接写在 `dist_*` 根目录。
+- 每次切换开发机前必须提交并推送到远端，保证 Windows 本地可直接 `git pull` 续写。

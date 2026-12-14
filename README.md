@@ -4,13 +4,14 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md) 与 [M2 计划](docs/M2-PLAN.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；Linux 服务宿主与 IPC 适配已完成（桌面壳选型中）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md) 与 [Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)。
 
 ## 平台
 
 | 平台 | 角色 | 技术 |
 |---|---|---|
 | Windows 10/11 | 被控端 + 主控端 | WinUI 3 / Windows App SDK、.NET 10 |
+| Linux（x64） | 被控端服务宿主（M1/M2） | .NET 10 + systemd；IPC 走 Unix 域套接字；桌面壳待定 |
 | Android 12+ | 仅主控（M4） | .NET MAUI |
 | Web | 主控/查看（M4） | TypeScript + WebCodecs + WebTransport |
 | 服务器 | 信令 / 中转 / STUN/TURN / Web 托管（M3） | ASP.NET Core 10、QUIC |
@@ -97,6 +98,32 @@ msiexec /x ".\dist_windows\<version>\installer\NyanDesk-<version>.msi"
 
 MSI 安装到 `%ProgramFiles%\NyanDesk\desktop` 与 `%ProgramFiles%\NyanDesk\service`，注册 `NyanDesk` 服务（LocalSystem、自动启动）、`nyandesk://` / `xlrd://` 协议与开始菜单快捷方式。卸载默认保留 `%ProgramData%\NyanDesk`（设备身份与服务器密钥），彻底清除需手动删除该目录。
 
+Linux（服务宿主与共享库；WinUI 桌面壳不在 Linux 构建范围内）：
+
+```bash
+# 只构建/测试跨平台项目（不含 WinUI 与原生采集）
+dotnet build NyanDesk.Linux.slnf -c Debug
+dotnet test NyanDesk.Linux.slnf -c Debug
+
+# 发布服务到 dist_linux/<version>/service（--dev 允许脏工作区，provenance 标记 gitDirty=true）
+DOTNET=$HOME/.dotnet/dotnet ./build/linux_build.sh --dev --version 0.0.1-alpha-<6位哈希>
+```
+
+运行与诊断（普通用户即可，无需 root）：
+
+```bash
+export NYANDESK_DATA_DIR=$HOME/.local/share/nyandesk
+./dist_linux/<version>/service/NyanDesk.Service --print-identity
+./dist_linux/<version>/service/NyanDesk.Service --console      # 前台运行
+./dist_linux/<version>/service/NyanDesk.Service --query-identity
+./dist_linux/<version>/service/NyanDesk.Service --query-server-login
+```
+
+- 数据目录：root / systemd 为 `/var/lib/nyandesk`（0750，`secrets/` 0700）；普通用户为 `$XDG_DATA_HOME/nyandesk`；可用 `NYANDESK_DATA_DIR` 覆盖。
+- IPC：Unix 域套接字，默认 `/run/nyandesk/*.sock` 或 `$XDG_RUNTIME_DIR/nyandesk/*.sock`；`NYANDESK_IPC_SOCKET` 可覆盖路径；`NYANDESK_IPC_GROUP=<组名>` 时套接字 0660、目录 0750，允许该组成员连接。
+- 密钥保护：Windows 用 DPAPI；Linux 用 AES-256-GCM 加密文件 + `secrets/master.key`（0600）。
+- systemd unit 模板：[build/systemd/nyandesk.service](build/systemd/nyandesk.service)，安装到 `/opt/nyandesk` 后 `systemctl enable --now nyandesk`。
+
 原生采集（M2，需要 Visual Studio C++ 工具链与 CMake）：
 
 ```powershell
@@ -125,6 +152,8 @@ pwsh ./build/native_build.ps1
 - [本地 IPC](docs/adr/0004-local-ipc.md)
 - [移除二维码/设备绑定与服务器密钥登录](docs/adr/0005-remove-qr-pairing-server-key-login.md)
 - [M2 采集与编码计划](docs/M2-PLAN.md)
+- [架构摘要](docs/ARCHITECTURE-SUMMARY.md)
+- [Linux 平台适配计划](docs/LINUX-PLATFORM-PLAN.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)

@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "NyanDesk.sln",
+    "projects": [
+      "src\\NyanDesk.Core\\NyanDesk.Core.csproj",
+      "src\\NyanDesk.Ipc\\NyanDesk.Ipc.csproj",
+      "src\\NyanDesk.Service\\NyanDesk.Service.csproj",
+      "tests\\NyanDesk.Core.Tests\\NyanDesk.Core.Tests.csproj",
+      "tests\\NyanDesk.Ipc.Tests\\NyanDesk.Ipc.Tests.csproj",
+      "tests\\NyanDesk.Service.Tests\\NyanDesk.Service.Tests.csproj"
+    ]
+  }
+}

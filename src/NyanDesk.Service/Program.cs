@@ -1,16 +1,19 @@
 using System.Globalization;
-using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NyanDesk.Core.Devices;
 using NyanDesk.Core.Servers;
+using NyanDesk.Core.Storage;
 using NyanDesk.Ipc;
 
 namespace NyanDesk.Service;
 
-/// <summary>Entry point for the NyanDesk Windows service.</summary>
-[SupportedOSPlatform("windows")]
+/// <summary>
+/// Entry point for the NyanDesk service host. Runs as a Windows service on
+/// Windows and as a systemd-managed console host on Linux; diagnostics are
+/// available on both.
+/// </summary>
 public static class Program
 {
     /// <summary>SCM service name.</summary>
@@ -60,7 +63,7 @@ public static class Program
         try
         {
             await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(
-                IpcConstants.ServicePipeName,
+                IpcServerEndpoint.Resolve(),
                 TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             ServerLoginStatePayload state = await client.GetServerLoginStateAsync().ConfigureAwait(false);
 
@@ -87,7 +90,7 @@ public static class Program
         try
         {
             await using IpcClientConnection client = await IpcClientConnection.ConnectAsync(
-                IpcConstants.ServicePipeName,
+                IpcServerEndpoint.Resolve(),
                 TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             IdentityResultPayload identity = await client.GetIdentityAsync().ConfigureAwait(false);
             DeviceCode code = DeviceCode.Parse(identity.DeviceCode);
@@ -100,7 +103,8 @@ public static class Program
                 "collisionCounter=" + identity.CollisionCounter.ToString(CultureInfo.InvariantCulture));
             return 0;
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or IpcRemoteException or IpcProtocolException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException
+            or IpcRemoteException or IpcProtocolException)
         {
             Console.Error.WriteLine("The local service is not reachable or has no identity.");
             return 5;
@@ -109,12 +113,13 @@ public static class Program
 
     private static async Task<int> PrintIdentityAsync(ServiceOptions options)
     {
-        string root = options.DataRoot ?? ProgramDataLayout.DefaultRoot;
+        string root = options.DataRoot ?? ServiceDataLayout.DefaultRoot;
         try
         {
-            ProgramDataLayout.EnsureIdentityDirectory(root);
-            using var identityService = new DeviceIdentityService(
-                new DpapiDeviceIdentityStore(ProgramDataLayout.GetIdentityFilePath(root)));
+            ServiceDataLayout.EnsureDataDirectory(root);
+            using FileMasterKeyProvider? keyProvider = CreateKeyProvider(root);
+            IDeviceIdentityStore store = SecretStoreFactory.CreateDeviceIdentityStore(root, keyProvider);
+            using var identityService = new DeviceIdentityService(store);
             DeviceIdentityInfo info = await identityService.GetOrCreateAsync().ConfigureAwait(false);
 
             Console.WriteLine("deviceCode=" + info.DeviceCodeDisplay);
@@ -139,14 +144,14 @@ public static class Program
 
     private static async Task<int> RunServiceAsync(ServiceOptions options)
     {
-        string root = options.DataRoot ?? ProgramDataLayout.DefaultRoot;
+        string root = options.DataRoot ?? ServiceDataLayout.DefaultRoot;
         try
         {
-            ProgramDataLayout.EnsureIdentityDirectory(root);
+            ServiceDataLayout.EnsureDataDirectory(root);
         }
         catch (UnauthorizedAccessException)
         {
-            Console.Error.WriteLine("Unable to create or protect the data directory. Run as administrator or the service account.");
+            Console.Error.WriteLine("Unable to create or protect the data directory. Run with sufficient privileges.");
             return 4;
         }
 
@@ -156,22 +161,23 @@ public static class Program
             ContentRootPath = AppContext.BaseDirectory,
         });
 
-        builder.Services.AddWindowsService(serviceOptions => serviceOptions.ServiceName = ServiceName);
+        if (OperatingSystem.IsWindows())
+        {
+            builder.Services.AddWindowsService(serviceOptions => serviceOptions.ServiceName = ServiceName);
+        }
+
         builder.Logging.SetMinimumLevel(LogLevel.Information);
 
-        builder.Services.AddSingleton<IDeviceIdentityStore>(
-            new DpapiDeviceIdentityStore(ProgramDataLayout.GetIdentityFilePath(root)));
+        RegisterSecretStores(builder.Services, root);
         builder.Services.AddSingleton<DeviceIdentityService>();
-        builder.Services.AddSingleton<IServerLoginStateStore>(
-            new DpapiServerLoginStateStore(ProgramDataLayout.GetServerLoginFilePath(root)));
         builder.Services.AddSingleton<ServerLoginService>();
         builder.Services.AddSingleton<IIpcRequestHandler, ServiceIpcHandler>();
         builder.Services.AddSingleton(serviceProvider =>
         {
             var handler = serviceProvider.GetRequiredService<IIpcRequestHandler>();
             var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("NyanDesk.Ipc");
-            return new IpcPipeServer(
-                IpcConstants.ServicePipeName,
+            return new IpcServer(
+                IpcServerEndpoint.Resolve(),
                 handler,
                 message => logger.LogDebug("IPC event {IpcEvent}", message));
         });
@@ -182,17 +188,48 @@ public static class Program
         return 0;
     }
 
+    private static void RegisterSecretStores(IServiceCollection services, string root)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            services.AddSingleton(_ => SecretStoreFactory.CreateDeviceIdentityStore(root));
+            services.AddSingleton(_ => SecretStoreFactory.CreateServerLoginStateStore(root));
+            return;
+        }
+
+        services.AddSingleton<IEncryptionKeyProvider>(
+            _ => new FileMasterKeyProvider(ServiceDataLayout.GetMasterKeyFilePath(root)));
+        services.AddSingleton(serviceProvider =>
+        {
+            var keyProvider = serviceProvider.GetRequiredService<IEncryptionKeyProvider>();
+            return SecretStoreFactory.CreateDeviceIdentityStore(root, keyProvider);
+        });
+        services.AddSingleton(serviceProvider =>
+        {
+            var keyProvider = serviceProvider.GetRequiredService<IEncryptionKeyProvider>();
+            return SecretStoreFactory.CreateServerLoginStateStore(root, keyProvider);
+        });
+    }
+
+    private static FileMasterKeyProvider? CreateKeyProvider(string root) =>
+        OperatingSystem.IsWindows()
+            ? null
+            : new FileMasterKeyProvider(ServiceDataLayout.GetMasterKeyFilePath(root));
+
     private static void PrintUsage()
     {
         Console.WriteLine("NyanDesk.Service");
         Console.WriteLine("用法:");
-        Console.WriteLine("  NyanDesk.Service.exe                          作为 Windows 服务运行");
-        Console.WriteLine("  NyanDesk.Service.exe --console                以控制台模式运行（本机调试）");
-        Console.WriteLine("  NyanDesk.Service.exe --print-identity [--data-dir <路径>]");
-        Console.WriteLine("  NyanDesk.Service.exe --query-identity         查询已运行服务的设备码");
-        Console.WriteLine("  NyanDesk.Service.exe --query-server-login     查询服务器密钥登录状态（密钥仅显示掩码）");
-        Console.WriteLine("  NyanDesk.Service.exe --help");
-        Console.WriteLine("说明: 设备私钥与服务器密钥以 DPAPI 加密保存；设备码是公开标识。");
+        Console.WriteLine("  NyanDesk.Service                              作为系统服务运行（Windows SCM / systemd）");
+        Console.WriteLine("  NyanDesk.Service --console                    以控制台模式运行（本机调试）");
+        Console.WriteLine("  NyanDesk.Service --print-identity [--data-dir <路径>]");
+        Console.WriteLine("  NyanDesk.Service --query-identity             查询已运行服务的设备码");
+        Console.WriteLine("  NyanDesk.Service --query-server-login         查询服务器密钥登录状态（密钥仅显示掩码）");
+        Console.WriteLine("  NyanDesk.Service --help");
+        Console.WriteLine(
+            OperatingSystem.IsWindows()
+                ? "说明: 设备私钥与服务器密钥以 DPAPI 加密保存；设备码是公开标识。"
+                : "说明: 设备私钥与服务器密钥以 AES-256-GCM 加密保存，主密钥位于 <数据目录>/secrets/master.key。");
     }
 
     private sealed class ServiceOptions

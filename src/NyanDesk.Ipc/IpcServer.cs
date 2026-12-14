@@ -1,43 +1,41 @@
-using System.IO.Pipes;
-using System.Runtime.Versioning;
-using System.Security.AccessControl;
+using System.Net.Sockets;
 using System.Security.Cryptography;
-using System.Security.Principal;
 using System.Text.Json;
 
 namespace NyanDesk.Ipc;
 
 /// <summary>
-/// Windows named-pipe server for the local service channel.
-/// The pipe ACL grants the current machine's users and administrators access and
-/// explicitly denies network logons. Every accepted connection is handshaken and
-/// authenticated with HMAC-SHA256.
+/// Local service channel: accepts connections from the platform transport
+/// (named pipe on Windows, Unix domain socket elsewhere), performs the HMAC
+/// handshake, verifies the peer identity and dispatches authenticated messages.
 /// </summary>
-[SupportedOSPlatform("windows")]
-public sealed class IpcPipeServer : IAsyncDisposable
+public sealed class IpcServer : IAsyncDisposable
 {
-    private readonly string _pipeName;
+    private readonly IpcServerEndpoint _endpoint;
     private readonly IIpcRequestHandler _handler;
     private readonly Action<string>? _log;
     private readonly SemaphoreSlim _slots = new(IpcConstants.MaxInstances, IpcConstants.MaxInstances);
     private readonly List<Task> _handlers = [];
     private readonly object _sync = new();
     private CancellationTokenSource? _cts;
-    private NamedPipeServerStream? _current;
+    private IpcChannelListener? _listener;
     private Task? _acceptLoop;
     private bool _disposed;
 
-    /// <summary>Creates a server for the given pipe name.</summary>
-    public IpcPipeServer(string pipeName, IIpcRequestHandler handler, Action<string>? log = null)
+    /// <summary>Creates a server for <paramref name="endpoint"/>.</summary>
+    public IpcServer(IpcServerEndpoint endpoint, IIpcRequestHandler handler, Action<string>? log = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pipeName);
+        ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(handler);
-        _pipeName = pipeName;
+        _endpoint = endpoint;
         _handler = handler;
         _log = log;
     }
 
-    /// <summary>Starts listening. The first pipe instance is created synchronously.</summary>
+    /// <summary>Endpoint this server listens on.</summary>
+    public IpcServerEndpoint Endpoint => _endpoint;
+
+    /// <summary>Starts listening. The transport is bound synchronously.</summary>
     public void Start()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -49,7 +47,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         _cts = new CancellationTokenSource();
         lock (_sync)
         {
-            _current = CreateServer();
+            _listener = IpcChannelListener.Create(_endpoint, _log);
         }
 
         _acceptLoop = AcceptLoopAsync(_cts.Token);
@@ -60,17 +58,23 @@ public sealed class IpcPipeServer : IAsyncDisposable
     {
         CancellationTokenSource? cts;
         Task? loop;
+        IpcChannelListener? listener;
         lock (_sync)
         {
             cts = _cts;
             loop = _acceptLoop;
+            listener = _listener;
             _cts = null;
             _acceptLoop = null;
-            _current?.Dispose();
-            _current = null;
+            _listener = null;
         }
 
         cts?.Cancel();
+        if (listener is not null)
+        {
+            await listener.DisposeAsync().ConfigureAwait(false);
+        }
+
         if (loop is not null)
         {
             try
@@ -120,15 +124,16 @@ public sealed class IpcPipeServer : IAsyncDisposable
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            NamedPipeServerStream server;
+            IpcChannelListener listener;
             lock (_sync)
             {
-                server = _current!;
+                listener = _listener ?? throw new ObjectDisposedException(nameof(IpcServer));
             }
 
+            IpcChannelConnection connection;
             try
             {
-                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                connection = await listener.AcceptAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -137,6 +142,11 @@ public sealed class IpcPipeServer : IAsyncDisposable
             catch (ObjectDisposedException)
             {
                 break;
+            }
+            catch (SocketException ex)
+            {
+                _log?.Invoke($"ipc.accept.socket_error={ex.SocketErrorCode}");
+                continue;
             }
             catch (IOException)
             {
@@ -150,7 +160,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
             }
             catch (OperationCanceledException)
             {
-                server.Dispose();
+                await connection.Stream.DisposeAsync().ConfigureAwait(false);
                 break;
             }
 
@@ -158,7 +168,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
             lock (_sync)
             {
                 _handlers.RemoveAll(static task => task.IsCompleted);
-                handlerTask = HandleConnectionAsync(server, cancellationToken);
+                handlerTask = HandleConnectionAsync(connection, cancellationToken);
                 _handlers.Add(handlerTask);
             }
 
@@ -168,54 +178,30 @@ public sealed class IpcPipeServer : IAsyncDisposable
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
-
-            try
-            {
-                lock (_sync)
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        break;
-                    }
-
-                    _current = CreateServer();
-                }
-            }
-            catch (IOException)
-            {
-                _log?.Invoke("ipc.accept.create_failed");
-                break;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                _log?.Invoke("ipc.accept.create_denied");
-                break;
-            }
         }
     }
 
-    private async Task HandleConnectionAsync(NamedPipeServerStream server, CancellationToken cancellationToken)
+    private async Task HandleConnectionAsync(IpcChannelConnection connection, CancellationToken cancellationToken)
     {
-        await using (server)
+        await using (connection.Stream)
         {
             byte[]? sessionKey = null;
             try
             {
                 _log?.Invoke("ipc.connection.accepted");
 
-                // GetImpersonationUserName requires that the client has already written
-                // at least one byte (otherwise Windows returns ERROR_CANNOT_IMPERSONATE).
-                // The handshake reads the Hello nonce first; no secrets are exchanged before
-                // the identity check below.
+                // The handshake must run before the identity check on Windows: the
+                // client has to have written a byte before impersonation is allowed.
+                // No secret is exchanged before the check below.
                 using (var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
                     handshakeCts.CancelAfter(IpcConstants.HandshakeTimeout);
-                    sessionKey = await IpcHandshake.AcceptServerAsync(server, handshakeCts.Token).ConfigureAwait(false);
+                    sessionKey = await IpcHandshake
+                        .AcceptServerAsync(connection.Stream, handshakeCts.Token)
+                        .ConfigureAwait(false);
                 }
 
-                string? user = server.GetImpersonationUserName();
-                _log?.Invoke("ipc.connection.identity_checked");
-                if (string.IsNullOrEmpty(user))
+                if (!connection.ValidatePeer())
                 {
                     _log?.Invoke("ipc.reject.no_identity");
                     return;
@@ -231,7 +217,9 @@ public sealed class IpcPipeServer : IAsyncDisposable
                         idleCts.CancelAfter(IpcConstants.IdleTimeout);
                         try
                         {
-                            message = await IpcMessageCodec.ReadAsync(server, sessionKey, idleCts.Token).ConfigureAwait(false);
+                            message = await IpcMessageCodec
+                                .ReadAsync(connection.Stream, sessionKey, idleCts.Token)
+                                .ConfigureAwait(false);
                         }
                         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                         {
@@ -245,7 +233,8 @@ public sealed class IpcPipeServer : IAsyncDisposable
                         break;
                     }
 
-                    await DispatchAsync(server, sessionKey, message, cancellationToken).ConfigureAwait(false);
+                    await DispatchAsync(connection.Stream, sessionKey, message, cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -273,7 +262,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
     }
 
     private async ValueTask DispatchAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         IpcMessage message,
         CancellationToken cancellationToken)
@@ -281,25 +270,25 @@ public sealed class IpcPipeServer : IAsyncDisposable
         switch (message.Type)
         {
             case IpcMessageType.GetIdentity:
-                await HandleGetIdentityAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
+                await HandleGetIdentityAsync(stream, sessionKey, cancellationToken).ConfigureAwait(false);
                 break;
 
             case IpcMessageType.GetServerLoginState:
-                await HandleServerLoginStateAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
+                await HandleServerLoginStateAsync(stream, sessionKey, cancellationToken).ConfigureAwait(false);
                 break;
 
             case IpcMessageType.ServerKeyLogin:
-                await HandleServerKeyLoginAsync(server, sessionKey, message.Payload, cancellationToken)
+                await HandleServerKeyLoginAsync(stream, sessionKey, message.Payload, cancellationToken)
                     .ConfigureAwait(false);
                 break;
 
             case IpcMessageType.ServerLogout:
-                await HandleServerLogoutAsync(server, sessionKey, cancellationToken).ConfigureAwait(false);
+                await HandleServerLogoutAsync(stream, sessionKey, cancellationToken).ConfigureAwait(false);
                 break;
 
             case IpcMessageType.Ping:
                 await IpcMessageCodec.WriteAsync(
-                    server,
+                    stream,
                     IpcMessageType.Pong,
                     ReadOnlyMemory<byte>.Empty,
                     sessionKey,
@@ -309,7 +298,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
             default:
                 _log?.Invoke("ipc.reject.unsupported_type");
                 await IpcMessageCodec.WriteAsync(
-                    server,
+                    stream,
                     IpcMessageType.Error,
                     IpcPayloads.CreateError(IpcErrorCodes.UnsupportedMessage, "Unsupported local message type."),
                     sessionKey,
@@ -319,7 +308,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
     }
 
     private async ValueTask HandleGetIdentityAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         CancellationToken cancellationToken)
     {
@@ -338,7 +327,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         {
             _log?.Invoke("ipc.identity.unavailable");
             await IpcMessageCodec.WriteAsync(
-                server,
+                stream,
                 IpcMessageType.Error,
                 IpcPayloads.CreateError(IpcErrorCodes.IdentityUnavailable, "Device identity is unavailable."),
                 sessionKey,
@@ -347,7 +336,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         }
 
         await IpcMessageCodec.WriteAsync(
-            server,
+            stream,
             IpcMessageType.IdentityResult,
             IpcPayloads.CreateIdentity(payload),
             sessionKey,
@@ -355,19 +344,19 @@ public sealed class IpcPipeServer : IAsyncDisposable
     }
 
     private async ValueTask HandleServerLoginStateAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         CancellationToken cancellationToken)
     {
         await WriteServerLoginStateAsync(
-            server,
+            stream,
             sessionKey,
             _handler.GetServerLoginStateAsync,
             cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask HandleServerKeyLoginAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         byte[] requestPayload,
         CancellationToken cancellationToken)
@@ -382,7 +371,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         catch (JsonException)
         {
             await WriteErrorAsync(
-                server,
+                stream,
                 sessionKey,
                 IpcErrorCodes.InvalidRequest,
                 "Server login request is malformed.",
@@ -393,7 +382,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         if (request is null)
         {
             await WriteErrorAsync(
-                server,
+                stream,
                 sessionKey,
                 IpcErrorCodes.InvalidRequest,
                 "Server login request is empty.",
@@ -402,26 +391,26 @@ public sealed class IpcPipeServer : IAsyncDisposable
         }
 
         await WriteServerLoginStateAsync(
-            server,
+            stream,
             sessionKey,
             token => _handler.ServerKeyLoginAsync(request, token),
             cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask HandleServerLogoutAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         CancellationToken cancellationToken)
     {
         await WriteServerLoginStateAsync(
-            server,
+            stream,
             sessionKey,
             _handler.ServerLogoutAsync,
             cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask WriteServerLoginStateAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         Func<CancellationToken, ValueTask<ServerLoginStatePayload>> action,
         CancellationToken cancellationToken)
@@ -439,7 +428,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         {
             _log?.Invoke($"ipc.server_login.{ex.Code}");
             await WriteErrorAsync(
-                server,
+                stream,
                 sessionKey,
                 ex.Code,
                 ex.Message,
@@ -452,7 +441,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         {
             _log?.Invoke("ipc.server_login.unavailable");
             await WriteErrorAsync(
-                server,
+                stream,
                 sessionKey,
                 IpcErrorCodes.ServerLoginUnavailable,
                 "Server login state is unavailable.",
@@ -461,7 +450,7 @@ public sealed class IpcPipeServer : IAsyncDisposable
         }
 
         await IpcMessageCodec.WriteAsync(
-            server,
+            stream,
             IpcMessageType.ServerLoginState,
             IpcPayloads.CreateServerLoginState(payload),
             sessionKey,
@@ -469,66 +458,15 @@ public sealed class IpcPipeServer : IAsyncDisposable
     }
 
     private static ValueTask WriteErrorAsync(
-        NamedPipeServerStream server,
+        Stream stream,
         byte[] sessionKey,
         string code,
         string message,
         CancellationToken cancellationToken) =>
         IpcMessageCodec.WriteAsync(
-            server,
+            stream,
             IpcMessageType.Error,
             IpcPayloads.CreateError(code, message),
             sessionKey,
             cancellationToken);
-
-    private NamedPipeServerStream CreateServer()
-    {
-        return NamedPipeServerStreamAcl.Create(
-            _pipeName,
-            PipeDirection.InOut,
-            IpcConstants.MaxInstances,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous,
-            inBufferSize: 64 * 1024,
-            outBufferSize: 64 * 1024,
-            CreatePipeSecurity());
-    }
-
-    private static PipeSecurity CreatePipeSecurity()
-    {
-        var security = new PipeSecurity();
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Deny));
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
-            PipeAccessRights.ReadWrite,
-            AccessControlType.Allow));
-
-        // Only the service account may create additional instances of the pipe;
-        // otherwise a local user could impersonate the service endpoint.
-        using var currentIdentity = WindowsIdentity.GetCurrent();
-        if (currentIdentity.User is not null)
-        {
-            security.AddAccessRule(new PipeAccessRule(
-                currentIdentity.User,
-                PipeAccessRights.FullControl,
-                AccessControlType.Allow));
-        }
-
-        return security;
-    }
 }

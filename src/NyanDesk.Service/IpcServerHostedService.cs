@@ -4,13 +4,13 @@ using NyanDesk.Ipc;
 
 namespace NyanDesk.Service;
 
-/// <summary>Starts and stops the local IPC pipe with the service lifetime.</summary>
+/// <summary>Starts and stops the local IPC channel with the service lifetime.</summary>
 public sealed class IpcServerHostedService : IHostedService
 {
-    private readonly IpcPipeServer _server;
+    private readonly IpcServer _server;
     private readonly ILogger<IpcServerHostedService> _logger;
 
-    public IpcServerHostedService(IpcPipeServer server, ILogger<IpcServerHostedService> logger)
+    public IpcServerHostedService(IpcServer server, ILogger<IpcServerHostedService> logger)
     {
         ArgumentNullException.ThrowIfNull(server);
         ArgumentNullException.ThrowIfNull(logger);
@@ -22,7 +22,9 @@ public sealed class IpcServerHostedService : IHostedService
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _server.Start();
-        _logger.LogInformation("Local IPC pipe started.");
+        _logger.LogInformation(
+            "Local IPC channel started ({Transport}).",
+            _server.Endpoint.UnixSocketPath ?? _server.Endpoint.Name);
         return Task.CompletedTask;
     }
 
@@ -30,6 +32,6 @@ public sealed class IpcServerHostedService : IHostedService
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _server.StopAsync().ConfigureAwait(false);
-        _logger.LogInformation("Local IPC pipe stopped.");
+        _logger.LogInformation("Local IPC channel stopped.");
     }
 }
