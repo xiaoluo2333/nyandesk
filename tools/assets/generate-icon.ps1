@@ -7,6 +7,10 @@
     ICO file. This is a development-time asset generator; it is not part of the
     runtime product and uses only Windows PowerShell / System.Drawing.
 
+    Superseded: the shipped icon is generated from the 1024x1024 master PNG by
+    tools/assets/generate-icon.py (see NyanDesk-icon-source.png). Running this
+    script overwrites Assets/NyanDesk.ico with the old placeholder artwork.
+
     Run from an elevated or normal Windows PowerShell session:
       powershell.exe -ExecutionPolicy Bypass -File ./tools/assets/generate-icon.ps1
 #>
