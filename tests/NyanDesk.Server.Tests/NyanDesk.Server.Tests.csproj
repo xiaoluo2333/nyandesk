@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>NyanDesk.Server.Tests</RootNamespace>
+    <AssemblyName>NyanDesk.Server.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NyanDesk.Server\NyanDesk.Server.csproj" />
+    <ProjectReference Include="..\..\src\NyanDesk.Core\NyanDesk.Core.csproj" />
+    <ProjectReference Include="..\..\src\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
+  </ItemGroup>
+</Project>

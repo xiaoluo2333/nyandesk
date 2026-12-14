@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NyanDesk.Server</RootNamespace>
+    <AssemblyName>NyanDesk.Server</AssemblyName>
+    <Description>NyanDesk control-plane server: device registration, server-key login and nd/1 signaling.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
+    <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
+  </ItemGroup>
+</Project>

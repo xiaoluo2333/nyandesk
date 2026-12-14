@@ -1,0 +1,62 @@
+using System.Reflection;
+
+namespace NyanDesk.Server;
+
+/// <summary>Configuration for <see cref="NyanDeskServer.Build"/>.</summary>
+public sealed record ServerOptions
+{
+    /// <summary>Version reported when no assembly informational version is available.</summary>
+    public const string DefaultVersion = "0.0.0-dev";
+
+    /// <summary>Default listen address used by <see cref="Program"/>.</summary>
+    public const string DefaultUrl = "http://127.0.0.1:8787";
+
+    /// <summary>
+    /// Directory holding <c>devices.json</c> and <c>admin-key.json</c>. Defaults to
+    /// <c>NYANDESK_SERVER_DATA_DIR</c>, then the XDG data home.
+    /// </summary>
+    public string DataDirectory { get; init; } = ServerDataLayout.ResolveDefault();
+
+    /// <summary>Version string advertised by the health endpoint and HELLO ack.</summary>
+    public string Version { get; init; } = ResolveVersion();
+
+    /// <summary>Listen URLs; tests use <c>http://127.0.0.1:0</c> to bind an ephemeral port.</summary>
+    public IReadOnlyList<string> Urls { get; init; } = [DefaultUrl];
+
+    /// <summary>Lifetime of an opaque signaling token.</summary>
+    public TimeSpan TokenTtl { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Accepted skew for device request timestamps.</summary>
+    public TimeSpan ClockSkew { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Failed server-key logins allowed per IP and device code inside <see cref="FailureWindow"/>.</summary>
+    public int MaxLoginFailures { get; init; } = 5;
+
+    /// <summary>Window used by the login failure rate limiter.</summary>
+    public TimeSpan FailureWindow { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Idle timeout of a signaling connection.</summary>
+    public TimeSpan IdleTimeout { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Plaintext server key installed on first start. Used by tests to install a
+    /// deterministic key; production runs leave this <c>null</c> so a random
+    /// 114-character key is generated and printed once.
+    /// </summary>
+    public string? ServerKey { get; init; }
+
+    private static string ResolveVersion()
+    {
+        string? informational = typeof(ServerOptions).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return DefaultVersion;
+        }
+
+        int metadataSeparator = informational.IndexOf('+', StringComparison.Ordinal);
+        return metadataSeparator > 0 ? informational[..metadataSeparator] : informational;
+    }
+}

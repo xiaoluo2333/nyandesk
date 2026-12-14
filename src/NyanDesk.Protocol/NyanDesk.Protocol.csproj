@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NyanDesk.Protocol</RootNamespace>
+    <AssemblyName>NyanDesk.Protocol</AssemblyName>
+    <Description>NyanDesk nd/1 wire protocol: frame header, control messages, error codes and device request signatures.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
+  </ItemGroup>
+</Project>

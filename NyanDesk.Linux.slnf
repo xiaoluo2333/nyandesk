@@ -4,9 +4,16 @@
     "projects": [
       "src\\NyanDesk.Core\\NyanDesk.Core.csproj",
       "src\\NyanDesk.Ipc\\NyanDesk.Ipc.csproj",
+      "src\\NyanDesk.Protocol\\NyanDesk.Protocol.csproj",
+      "src\\NyanDesk.Client\\NyanDesk.Client.csproj",
+      "src\\NyanDesk.Server\\NyanDesk.Server.csproj",
       "src\\NyanDesk.Service\\NyanDesk.Service.csproj",
       "tests\\NyanDesk.Core.Tests\\NyanDesk.Core.Tests.csproj",
       "tests\\NyanDesk.Ipc.Tests\\NyanDesk.Ipc.Tests.csproj",
+      "tests\\NyanDesk.Protocol.Tests\\NyanDesk.Protocol.Tests.csproj",
+      "tests\\NyanDesk.Client.Tests\\NyanDesk.Client.Tests.csproj",
+      "tests\\NyanDesk.Server.Tests\\NyanDesk.Server.Tests.csproj",
+      "tests\\NyanDesk.Integration.Tests\\NyanDesk.Integration.Tests.csproj",
       "tests\\NyanDesk.Service.Tests\\NyanDesk.Service.Tests.csproj"
     ]
   }

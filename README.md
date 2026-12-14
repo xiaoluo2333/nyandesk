@@ -154,6 +154,7 @@ pwsh ./build/native_build.ps1
 - [M2 采集与编码计划](docs/M2-PLAN.md)
 - [架构摘要](docs/ARCHITECTURE-SUMMARY.md)
 - [Linux 平台适配计划](docs/LINUX-PLATFORM-PLAN.md)
+- [控制面协议切片（nd/1）](docs/PROTOCOL-SLICE.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)

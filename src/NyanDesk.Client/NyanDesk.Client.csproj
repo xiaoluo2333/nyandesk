@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NyanDesk.Client</RootNamespace>
+    <AssemblyName>NyanDesk.Client</AssemblyName>
+    <Description>NyanDesk nd/1 client: signed control requests, server-key login and signaling channel.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
+    <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
+  </ItemGroup>
+</Project>

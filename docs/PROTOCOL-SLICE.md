@@ -1,0 +1,145 @@
+# 控制面协议切片（nd/1 control plane）
+
+> 状态：已实现（2026-12-14）。范围：设备注册、服务器密钥登录、信令通道握手与心跳。
+> 完整数据面（QUIC/WebTransport、E2EE 媒体帧）按 Spec M3 后续实现；本文件是客户端与服务端共同遵守的第一版契约。
+>
+> 实现：`NyanDesk.Protocol`（共享）、`NyanDesk.Server`（ASP.NET Core）、`NyanDesk.Client`（HttpClient + ClientWebSocket）。
+> 验证：协议 28 项、客户端 7 项、服务端 19 项、跨层集成 6 项（真实 HTTP + WebSocket，loopback）。
+
+## 1. 传输与编码
+
+| 项 | 约定 |
+|---|---|
+| 协议版本 | `nd/1`（`ProtocolConstants.VersionLabel`） |
+| 控制 API | HTTPS/HTTP + JSON，路径前缀 `/api/v1`；开发环境允许明文 `http://127.0.0.1` |
+| 信令 | WebSocket `/signal`，每个 WS 二进制消息恰好承载一个 nd/1 帧 |
+| 帧头 | Spec §17.3，42 字节定长，大端；`headerLen` 必须为 42 |
+| 控制帧负载 | UTF-8 JSON（`ControlMessage` 信封） |
+| 上限 | 控制负载 ≤ 1 MiB，JSON ≤ 256 KiB；超限返回 `ERROR` 并关闭 |
+| 未知帧类型 | 返回 `ERROR`（码 1016，消息 `unsupported frame type`），不主动断开 |
+| 版本不匹配 | 返回 `ERROR`（码 1010）后关闭 |
+
+## 2. 错误响应
+
+统一结构（HTTP 与 WS 一致）：
+
+```json
+{ "error": { "code": 1012, "message": "authentication failed", "diagnosticId": null } }
+```
+
+码值见 Spec §17.14（`ProtocolErrorCode`）。认证失败一律 `1012`，不区分“设备不存在/密钥错误/时间戳过期”。
+
+## 3. 设备签名（`DeviceRequestSignature`）
+
+所有写操作必须签名，请求头：
+
+| 头 | 内容 |
+|---|---|
+| `X-NyanDesk-Device` | Ed25519 公钥，unpadded base64url |
+| `X-NyanDesk-Timestamp` | Unix 秒 |
+| `X-NyanDesk-Signature` | base64(Ed25519 签名) |
+
+签名原文（UTF-8，`\n` 分隔）：
+
+```text
+ND-SIG/1
+{METHOD}
+{PATH}
+{UNIX_SECONDS}
+{lowercase_hex_sha256(request_body)}
+```
+
+- `PATH` 含查询串时不含 query，只含路径（例如 `/api/v1/devices/register`）。
+- 时间戳允许 ±120 s，超出即 `1012`（防重放）。
+- 服务端按公钥重新推导 9 位设备码，并与请求体/令牌中的设备码比对。
+
+## 4. 端点
+
+### GET `/api/v1/health`
+
+无需认证。
+
+```json
+{ "product": "NyanDesk", "version": "0.0.1-alpha-xxxxxx", "protocol": "nd/1", "serverTimeUtc": "2026-12-14T05:00:00Z" }
+```
+
+### POST `/api/v1/devices/register`
+
+签名请求体：
+
+```json
+{ "collisionCounter": 0, "deviceName": "office-pc", "platform": "linux" }
+```
+
+成功 200：
+
+```json
+{ "deviceCode": "264058113", "deviceCodeDisplay": "264-058-113", "fingerprint": "45fe…", "registeredAtUtc": "…" }
+```
+
+- 设备码由公钥 + `collisionCounter` 确定性派生（`DeviceCode.Derive`），与客户端本地算法一致。
+- 同一公钥重复注册幂等，返回首次注册时间。
+- 不同公钥撞码返回 409，错误码 `1001`，客户端应把 `collisionCounter` 加一后重试。
+- 服务端持久化：设备码 → 公钥、指纹、碰撞计数、设备名、平台、注册时间。
+
+### POST `/api/v1/auth/server-key`
+
+签名请求体：
+
+```json
+{ "serverKey": "<114 字符服务器密钥>", "deviceCode": "264058113" }
+```
+
+成功 200：
+
+```json
+{ "token": "<opaque>", "expiresAtUtc": "…", "serverTimeUtc": "…", "serverVersion": "0.0.1-alpha-xxxxxx" }
+```
+
+- 服务器密钥只保存 Argon2id 哈希 + salt；比较使用常量时间。
+- 令牌为 32 字节 CSPRNG（base64url），内存保存，绑定设备码与公钥，TTL 10 分钟；不落盘、不写日志。
+- 连续失败按 IP + 设备码限流：5 次/5 分钟，超限返回 429，错误码 `1003`。
+
+## 5. 信令握手（`/signal`）
+
+连接：`GET /signal`，`Authorization: Bearer <token>` 或 `?token=`（二选一，优先 Header）。
+
+```text
+C → S  WS 连接（校验令牌；无效 → HTTP 401，不升级）
+C → S  HELLO(0x01)  { "type":"signal.hello", "payload":{ "protocol":"nd/1",
+                       "deviceCode":"264058113", "role":"controller", "publicKeyBase64":"<std base64>" } }
+S → C  HELLO(0x01)  { "type":"signal.hello_ack", "payload":{ "protocol":"nd/1",
+                       "sessionId":"<8 字节 hex>", "serverVersion":"…", "serverTimeUtc":"…" } }
+C → S  PING(0x51)   { "type":"signal.ping", "payload":{ "nonce": 123 } }
+S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverTimeUtc":"…" } }
+任一方 DISCONNECT(0x60) 正常关闭
+```
+
+- `role`：`controller`（主控）或 `host`（被控）。首版仅记录，不路由。
+- 帧的 `sessionId` 字段在 HELLO 之前为 0，`hello_ack` 之后使用服务端分配值。
+- 空闲 60 s 无帧则关闭（`1004`/`1013` 由服务端记录，不额外发送）。
+- 令牌错误、设备码与令牌绑定不一致 → `ERROR(1012)` 后关闭。
+
+## 6. 代码位置
+
+| 层 | 位置 |
+|---|---|
+| 共享协议 | `src/NyanDesk.Protocol` |
+| 服务端 | `src/NyanDesk.Server` |
+| 客户端 | `src/NyanDesk.Client` |
+| 测试 | `tests/NyanDesk.Protocol.Tests`、`tests/NyanDesk.Server.Tests` |
+
+## 7. 已知边界
+
+- 尚未实现 QUIC/WebTransport 数据面、P2P、中继、E2EE 媒体加密（M3）。
+- 尚未实现 PostgreSQL 持久化与 `.xlkey` 加密文件；首版用 JSON 文件 + 内存令牌，接口保持可替换。
+- Web 后台、一次性链接、审计导出不在本切片。
+
+## 8. 实现约定（与上文细节差异）
+
+- `diagnosticId` 为空时错误 JSON 省略该字段（不影响解析）。
+- 控制面请求体上限 64 KiB；WebSocket 单消息上限 1 MiB；JSON 信封上限 256 KiB。
+- HELLO 只校验 `protocol` 与 `deviceCode`（与令牌绑定比对），`publicKeyBase64` 暂不比对，`role` 仅记录。
+- 认证类失败关闭码 1002/1007/1008；空闲超时以 1001 关闭并记录日志，不额外发送错误帧。
+- 重复注册返回首次记录（不更新名称/平台）；登录成功清零该 IP+设备码的失败计数。
+- 服务器版本来自程序集 InformationalVersion，发布脚本通过 `-p:Version` 注入。
