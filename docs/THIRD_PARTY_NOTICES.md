@@ -20,6 +20,7 @@
 | Microsoft.Windows.SDK.NET.Ref | 传递依赖 | 平台 SDK 例外（Microsoft 许可） | Windows SDK .NET 引用 |
 | Microsoft.Windows.AI.MachineLearning | 2.5.96 | 平台 SDK 例外（Microsoft 许可） | Windows App SDK 2.7 传递的 AI 组件；M1 未启用任何 AI 功能 |
 | H.NotifyIcon.WinUI | 2.4.1 | MIT | 系统托盘图标 |
+| Avalonia / Avalonia.Desktop / Avalonia.Themes.Fluent | 12.2.1 | MIT | Linux 桌面壳（ADR-0006，仅 `NyanDesk.Shell.Linux`） |
 | System.Drawing.Common | 传递依赖 | MIT | H.NotifyIcon 的图标转换依赖（仅 Windows） |
 | Microsoft.Win32.SystemEvents | 传递依赖 | MIT | System.Drawing.Common 依赖 | 否 |
 

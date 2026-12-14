@@ -39,13 +39,17 @@
 | 项目 | TFM | 跨平台 | 说明 |
 |---|---|---|---|
 | `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象 |
+| `NyanDesk.Protocol` | net10.0 | 是 | nd/1 帧头、控制消息、错误码、Ed25519 请求签名 |
 | `NyanDesk.Ipc` | net10.0 | 是 | 帧格式、HMAC 握手、消息编解码、命名管道（Windows）/ Unix 域套接字（Linux） |
-| `NyanDesk.Service` | net10.0-windows | 适配中 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
+| `NyanDesk.Client` | net10.0 | 是 | 控制面客户端：签名请求、服务器密钥登录、信令 WebSocket |
+| `NyanDesk.Server` | net10.0 | 是 | ASP.NET Core 控制面：health、设备注册、服务器密钥登录、`/signal` |
+| `NyanDesk.Service` | net10.0;net10.0-windows | 是 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
+| `NyanDesk.Shell.Linux` | net10.0 | 是（Avalonia） | Linux 桌面壳：本地服务状态、设备码、服务器健康检查与登录 |
 | `NyanDesk.Desktop` | net10.0-windows10.0.19041.0 | 否（WinUI 3） | 壳、导航、托盘、单实例、协议激活 |
 | `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
 | `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
 
-测试：`NyanDesk.Core.Tests`（95 项）、`NyanDesk.Ipc.Tests`（管道集成）、`NyanDesk.Service.Tests`。
+测试：`NyanDesk.Core.Tests`（100）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（28）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（19）、`NyanDesk.Integration.Tests`（6，真实 HTTP/WebSocket）、`NyanDesk.Service.Tests`（14）。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -61,12 +65,12 @@
 | 服务宿主 | `IHost` 生命周期 | `AddWindowsService()` | 控制台宿主 + systemd unit（`Type=simple`） |
 | 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
 | 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
-| 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | 待定（见 §5） |
+| 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | Avalonia（`NyanDesk.Shell.Linux`，见 ADR-0006） |
 | 屏幕采集 | `NyanDesk.Capture` | DXGI/WGC/GDI | 未实现；PipeWire/X11 方案需单独立项 |
 
 ## 5. 未决问题（动手前需要确认）
 
-1. **Linux 桌面壳技术选型**：WinUI 3 仅 Windows。候选：Avalonia（MIT，XAML 风格，Linux 成熟，可复用 MVVM）；Uno Platform（Apache-2.0，WinUI XAML 兼容层，Linux 走 Skia）；无壳/本地 Web UI（零新 GUI 依赖，但不符合“桌面应用”体验）。默认建议 Avalonia，需登记依赖与 NOTICE。
+1. **Linux 桌面壳技术选型**：已决定采用 Avalonia（MIT），见 [ADR-0006](adr/0006-linux-desktop-shell.md)；实现为 `NyanDesk.Shell.Linux`。依赖登记与 NOTICE/SBOM 更新仍需补齐。
 2. **Linux 采集/输入**：PipeWire（屏幕捕获 portal）或 X11 XShm；Wayland 下输入注入受限。属 M2 范围，本次不做。
 3. **服务器存储**：Spec 指定 PostgreSQL 17；云端首切片可用 JSON/SQLite 开发存储，接口保持可替换。
 4. **Linux 安装形态**：Spec §28.1 要求单文件自解压安装器；本次先产出 `dist_linux/<version>/` + systemd unit + 安装脚本，单文件安装器后续补齐。

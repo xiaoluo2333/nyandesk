@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；Linux 服务宿主与 IPC 适配已完成（桌面壳选型中）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md) 与 [Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；Linux 服务宿主、IPC、桌面壳（Avalonia）与 nd/1 控制面协议（客户端/服务端）已完成。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 ## 平台
 
@@ -123,6 +123,26 @@ export NYANDESK_DATA_DIR=$HOME/.local/share/nyandesk
 - IPC：Unix 域套接字，默认 `/run/nyandesk/*.sock` 或 `$XDG_RUNTIME_DIR/nyandesk/*.sock`；`NYANDESK_IPC_SOCKET` 可覆盖路径；`NYANDESK_IPC_GROUP=<组名>` 时套接字 0660、目录 0750，允许该组成员连接。
 - 密钥保护：Windows 用 DPAPI；Linux 用 AES-256-GCM 加密文件 + `secrets/master.key`（0600）。
 - systemd unit 模板：[build/systemd/nyandesk.service](build/systemd/nyandesk.service)，安装到 `/opt/nyandesk` 后 `systemctl enable --now nyandesk`。
+
+服务端控制面（Linux 原生）：
+
+```bash
+dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
+# 或发布到 dist_server/<version>/server
+./build/server_build.sh --dev --version 0.0.1-alpha-<6位哈希>
+```
+
+- 首次启动生成 114 字符服务器密钥并只打印一次（仅保存 Argon2id 哈希 + salt）。
+- 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`；契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
+
+Linux 桌面壳（Avalonia，需先启动本地服务）：
+
+```bash
+dotnet run --project src/NyanDesk.Shell.Linux
+```
+
+- 壳层通过 Unix 域套接字读取设备码与登录态，并用共享客户端探测云端 `health`；不读取私钥。
+- 「需人工验收」标记：托盘常驻、Wayland 窗口置顶、Linux 采集预览；未验证功能不会在 UI 中禁用。
 
 原生采集（M2，需要 Visual Studio C++ 工具链与 CMake）：
 

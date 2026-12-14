@@ -7,6 +7,7 @@
       "src\\NyanDesk.Protocol\\NyanDesk.Protocol.csproj",
       "src\\NyanDesk.Client\\NyanDesk.Client.csproj",
       "src\\NyanDesk.Server\\NyanDesk.Server.csproj",
+      "src\\NyanDesk.Shell.Linux\\NyanDesk.Shell.Linux.csproj",
       "src\\NyanDesk.Service\\NyanDesk.Service.csproj",
       "tests\\NyanDesk.Core.Tests\\NyanDesk.Core.Tests.csproj",
       "tests\\NyanDesk.Ipc.Tests\\NyanDesk.Ipc.Tests.csproj",
