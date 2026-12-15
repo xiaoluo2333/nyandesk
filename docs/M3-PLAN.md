@@ -1,0 +1,31 @@
+# M3 实施计划（数据面 / E2EE / PostgreSQL / .xlkey）
+
+目标：在 M2 控制面之上打通「会话创建 → 审批 → 候选交换 → 数据面握手 → E2EE 输入/媒体 → 中继回退」，
+并落地 PostgreSQL 持久化与 `.xlkey` 服务器密钥文件。Windows 与 Linux 共用同一套核心代码。
+
+## 切片与验收
+
+| 切片 | 内容 | 文件 | 测试 | 风险与对策 |
+|---|---|---|---|---|
+| S1 | ND-HS/2 握手、AES-256-GCM 帧、1024 重放窗口、双阶段重密钥、SAS | `src/NyanDesk.Protocol/Security/*` | 握手互通、SAS 一致、篡改/重放/乱序拒绝、重密钥后旧帧宽限 | 密钥方向映射错误 → 用互通测试锁定；X25519 低阶点 → 全零共享秘密拒绝 |
+| S2 | 输入事件二进制编解码、限速、释放全键、光标更新/预测、视频分片重组 | `src/NyanDesk.Protocol/Input/*`、`src/NyanDesk.Protocol/Media/*` | 编解码往返、64 事件上限、令牌桶、释放全键、200ms 超时 | 键码平台差异 → 仅映射确定性键；分片超 MTU → 载荷 1024B，加密后 ≤1100B |
+| S3 | 会话创建/审批/候选交换/ICE、`signal.peer` 路由、presence 查询 | `src/NyanDesk.Server/Sessions/*`、`src/NyanDesk.Server/Signal/SignalHub.cs`、`Client/NyanDeskServerClient.cs` | 未知主机 404、生命周期、候选归属、无会话拒绝路由、他人 token 401 | 会话劫持 → 令牌绑定 session+role+device；枚举 → 统一 401/404 文案 |
+| S4 | 零知识中继、短时令牌、带宽/时长配额 | `src/NyanDesk.Server/Relay/*` | 双端密文原样转发、跨会话不串流、超配额 1008 关闭 | 中继解析内容 → 只做字节拷贝并统计；滥用 → 令牌 2 分钟 + 令牌桶 |
+| S5 | 数据通道抽象、WebSocket `/data`、QUIC 传输（运行时探测）、端到端会话 | `src/NyanDesk.Protocol/Transport/*`、`Security/SecureSession.cs`、`Server/Data/*`、`Client/Transport/*` | 内存回环握手、输入/视频/光标往返、篡改拒绝、身份钉扎失败、经服务器密文端到端 | 云端无 libmsquic → 运行时探测并回退 WebSocket；QUIC 无 datagram API → 单流长度分帧 |
+| S6 | PostgreSQL 17 存储（设备/会话/中继审计）与迁移、JSON 开发回退 | `src/NyanDesk.Server/Storage/*`、`migrations/*.sql` | 存储契约测试（无 `NYANDESK_TEST_POSTGRES` 时跳过） | 云端无 PG → 提供回退与可重复迁移；SQL 注入 → 全参数化 |
+| S7 | `.xlkey` 加密服务器密钥、master key、`secret reset` | `src/NyanDesk.Server/Crypto/XlKey*.cs` | 往返、篡改、权限 0600、指纹、轮换 | 无 TPM → 文件 + machine-id 派生；丢失 master key → 明确的 reset 流程 |
+| S8 | 文档、CI 矩阵、产物目录、截图、提交推送 | `docs/*`、`.github/workflows/*`、`build/*` | 全量 `dotnet test NyanDesk.Linux.slnf` | Windows 构建 → CI `windows-latest` 独立矩阵 |
+
+## 数据面帧序
+
+1. 控制器 `POST /api/v1/sessions` → 拿到 controller session token。
+2. 主机 `POST /api/v1/sessions/{id}/approve` → 拿到 host session token。
+3. 双方 `POST /candidates`，`GET /ice` 取对端候选与 relay 凭据。
+4. 双方通过信令交换 offer/answer（SDP 或 QUIC 参数），随后连接 `/data`（直连回退）或 `/relay`。
+5. 在数据通道上跑 ND-HS/2：X25519 + Ed25519 签名 + HKDF-SHA256 + Finished MAC，输出 6 位 SAS。
+6. 之后所有 `Input/Video/Cursor/Stats/Rekey` 帧均为 AES-256-GCM 密文；服务器与中继只见密文。
+
+## 验收口径
+
+- 无 PostgreSQL / 无 libmsquic 的机器仍可构建、运行控制面与 WebSocket 数据面；相关集成测试按环境变量跳过并在输出中说明。
+- 人机协同项（SAS 比对、Wayland 注入、托盘）在 UI 标注为「待人工验证」，不因未测试而禁用功能。

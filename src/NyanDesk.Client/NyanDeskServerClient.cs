@@ -25,6 +25,12 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
     /// <summary>Relative path of the server-key login endpoint.</summary>
     public const string LoginPath = "/api/v1/auth/server-key";
 
+    /// <summary>Relative path of the session collection.</summary>
+    public const string SessionsPath = "/api/v1/sessions";
+
+    /// <summary>Relative path of relay token issuance.</summary>
+    public const string RelayTokenPath = "/api/v1/relay/token";
+
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
     private readonly DeviceIdentityService _identity;
@@ -122,6 +128,123 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
                 payload.ServerVersion);
     }
 
+    /// <summary>Creates a session toward <paramref name="hostDeviceCode"/> and returns a controller token.</summary>
+    public async Task<SessionTicket> CreateSessionAsync(
+        string hostDeviceCode,
+        string permission = "view",
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostDeviceCode);
+        DeviceIdentityInfo identity = await _identity.GetOrCreateAsync(cancellationToken).ConfigureAwait(false);
+
+        var body = new CreateSessionRequest(hostDeviceCode, permission, identity.DeviceCodeCompact);
+        using HttpResponseMessage response = await SendSignedAsync(
+            HttpMethod.Post,
+            SessionsPath,
+            body,
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        CreateSessionResponse? payload = await ReadJsonAsync<CreateSessionResponse>(response, cancellationToken)
+            .ConfigureAwait(false);
+        return payload is null
+            ? throw new ServerRequestException(ProtocolErrorCode.Internal, "Session response was empty.")
+            : new SessionTicket(
+                payload.SessionId,
+                payload.State,
+                payload.Token,
+                payload.ExpiresAtUtc,
+                payload.HostOnline,
+                payload.ServerTimeUtc);
+    }
+
+    /// <summary>Reads session state using a controller or host session token.</summary>
+    public async Task<RemoteSession> GetSessionAsync(
+        string sessionId,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendBearerAsync(
+            HttpMethod.Get,
+            $"{SessionsPath}/{Uri.EscapeDataString(sessionId)}",
+            token,
+            body: null,
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await ReadJsonAsync<RemoteSession>(response, cancellationToken).ConfigureAwait(false)
+            ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "Session response was empty.");
+    }
+
+    /// <summary>Approves or rejects a pending session as the host device.</summary>
+    public async Task<SessionApproval> ApproveSessionAsync(
+        string sessionId,
+        bool approved,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendSignedAsync(
+            HttpMethod.Post,
+            $"{SessionsPath}/{Uri.EscapeDataString(sessionId)}/approve",
+            new ApproveSessionRequest(approved),
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await ReadJsonAsync<SessionApproval>(response, cancellationToken).ConfigureAwait(false)
+            ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "Approval response was empty.");
+    }
+
+    /// <summary>Publishes this side's connectivity candidates.</summary>
+    public async Task AddCandidatesAsync(
+        string sessionId,
+        string token,
+        IReadOnlyList<IceCandidate> candidates,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendBearerAsync(
+            HttpMethod.Post,
+            $"{SessionsPath}/{Uri.EscapeDataString(sessionId)}/candidates",
+            token,
+            new { candidates },
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Fetches peer candidates and relay information.</summary>
+    public async Task<SessionIceInfo> GetIceAsync(
+        string sessionId,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendBearerAsync(
+            HttpMethod.Get,
+            $"{SessionsPath}/{Uri.EscapeDataString(sessionId)}/ice",
+            token,
+            body: null,
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await ReadJsonAsync<SessionIceInfo>(response, cancellationToken).ConfigureAwait(false)
+            ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "ICE response was empty.");
+    }
+
+    /// <summary>Mints a short-lived relay token for this session.</summary>
+    public async Task<RelayTokenInfo> GetRelayTokenAsync(
+        string sessionId,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendBearerAsync(
+            HttpMethod.Post,
+            $"{RelayTokenPath}?sessionId={Uri.EscapeDataString(sessionId)}",
+            token,
+            body: null,
+            cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await ReadJsonAsync<RelayTokenInfo>(response, cancellationToken).ConfigureAwait(false)
+            ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "Relay token response was empty.");
+    }
+
     /// <summary>Opens the signaling channel and completes the HELLO handshake.</summary>
     public async Task<SignalConnection> ConnectSignalAsync(
         ServerSession session,
@@ -194,6 +317,35 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
             Query = string.Empty,
         };
         return builder.Uri;
+    }
+
+    private async Task<HttpResponseMessage> SendBearerAsync(
+        HttpMethod method,
+        string path,
+        string token,
+        object? body,
+        CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null)
+        {
+            byte[] bodyBytes = JsonSerializer.SerializeToUtf8Bytes(body, ControlMessageCodec.Options);
+            request.Content = new ByteArrayContent(bodyBytes);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        try
+        {
+            return await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            request.Dispose();
+        }
     }
 
     private async Task<HttpResponseMessage> SendSignedAsync<T>(
@@ -304,6 +456,18 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
         DateTimeOffset ExpiresAtUtc,
         DateTimeOffset ServerTimeUtc,
         string ServerVersion);
+
+    private sealed record CreateSessionRequest(string HostDeviceCode, string Permission, string ControllerDeviceCode);
+
+    private sealed record CreateSessionResponse(
+        string SessionId,
+        RemoteSessionState State,
+        string Token,
+        DateTimeOffset ExpiresAtUtc,
+        bool HostOnline,
+        DateTimeOffset ServerTimeUtc);
+
+    private sealed record ApproveSessionRequest(bool Approved);
 
     private sealed record ErrorEnvelope(ErrorBody? Error);
 

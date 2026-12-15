@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using NyanDesk.Server.Auth;
 using NyanDesk.Server.Http;
+using NyanDesk.Server.Sessions;
 
 namespace NyanDesk.Server.Signal;
 
@@ -14,6 +15,8 @@ public static class SignalEndpoint
         HttpContext context,
         ServerOptions options,
         TokenStore tokens,
+        SessionStore sessions,
+        SignalHub hub,
         ILogger<SignalConnection> logger)
     {
         ServerToken? token = ResolveToken(context, tokens);
@@ -28,7 +31,7 @@ public static class SignalEndpoint
         }
 
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
-        var connection = new SignalConnection(socket, token, options, logger);
+        var connection = new SignalConnection(socket, token, options, sessions, hub, logger);
         await connection.RunAsync(context.RequestAborted).ConfigureAwait(false);
         return Results.Empty;
     }

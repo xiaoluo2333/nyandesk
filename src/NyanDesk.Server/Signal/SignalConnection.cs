@@ -4,13 +4,15 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using NyanDesk.Protocol;
 using NyanDesk.Server.Auth;
+using NyanDesk.Server.Sessions;
 
 namespace NyanDesk.Server.Signal;
 
 /// <summary>
 /// Serves a single authenticated signaling WebSocket. Every binary message carries
-/// exactly one nd/1 frame; HELLO negotiates the session, PING/PONG keeps it alive
-/// and anything else is answered with an ERROR frame.
+/// exactly one nd/1 frame; HELLO negotiates the session, PING/PONG keeps it alive,
+/// <c>signal.peer</c> routes envelopes inside an approved session and anything else
+/// is answered with an ERROR frame.
 /// </summary>
 public sealed class SignalConnection
 {
@@ -20,20 +22,35 @@ public sealed class SignalConnection
     private readonly WebSocket _socket;
     private readonly ServerToken _token;
     private readonly ServerOptions _options;
+    private readonly SessionStore _sessions;
+    private readonly SignalHub _hub;
     private readonly ILogger _logger;
+    private readonly SemaphoreSlim _sendGate = new(1, 1);
     private ulong _sessionId;
     private ulong _sequence;
+    private Guid? _peerId;
+    private string _role = "unknown";
 
     /// <summary>Creates a handler for an accepted socket.</summary>
-    public SignalConnection(WebSocket socket, ServerToken token, ServerOptions options, ILogger logger)
+    public SignalConnection(
+        WebSocket socket,
+        ServerToken token,
+        ServerOptions options,
+        SessionStore sessions,
+        SignalHub hub,
+        ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(sessions);
+        ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(logger);
         _socket = socket;
         _token = token;
         _options = options;
+        _sessions = sessions;
+        _hub = hub;
         _logger = logger;
     }
 
@@ -81,6 +98,14 @@ public sealed class SignalConnection
         {
             _logger.LogDebug("Signaling connection for device {DeviceCode} was cancelled.", _token.DeviceCode);
         }
+        finally
+        {
+            if (_peerId is { } peerId)
+            {
+                _hub.Unregister(_token.DeviceCode, peerId);
+                _peerId = null;
+            }
+        }
     }
 
     private async Task<bool> HandleMessageAsync(InboundMessage message, CancellationToken cancellationToken)
@@ -118,6 +143,9 @@ public sealed class SignalConnection
 
             case FrameType.Pong:
                 return true;
+
+            case FrameType.Signal:
+                return await HandlePeerAsync(frame, cancellationToken).ConfigureAwait(false);
 
             case FrameType.Disconnect:
                 _logger.LogInformation("Device {DeviceCode} requested disconnect.", _token.DeviceCode);
@@ -183,6 +211,12 @@ public sealed class SignalConnection
             _sessionId = CreateSessionId();
         }
 
+        _role = hello.Role;
+        if (_peerId is null)
+        {
+            _peerId = _hub.Register(_token.DeviceCode, hello.Role, SendControlAsync);
+        }
+
         string sessionId = _sessionId.ToString("x16", CultureInfo.InvariantCulture);
         await SendAsync(
             FrameType.Hello,
@@ -195,7 +229,7 @@ public sealed class SignalConnection
             "Signaling session {SessionId} established for device {DeviceCode} with role {Role}.",
             sessionId,
             _token.DeviceCode,
-            hello.Role);
+            _role);
         return true;
     }
 
@@ -225,8 +259,69 @@ public sealed class SignalConnection
         return true;
     }
 
-    private static ControlMessage? TryReadControlMessage(ProtocolFrame frame)
+    private async Task<bool> HandlePeerAsync(ProtocolFrame frame, CancellationToken cancellationToken)
     {
+        ControlMessage? message = TryReadControlMessage(frame);
+        SignalPeerPayload? peer = message is null || message.Type != ControlMessageTypes.SignalPeer
+            ? null
+            : TryReadPayload<SignalPeerPayload>(message);
+
+        if (peer is null || string.IsNullOrWhiteSpace(peer.Kind) || string.IsNullOrWhiteSpace(peer.TargetDeviceCode))
+        {
+            await SendErrorAndCloseAsync(
+                ProtocolErrorCode.Internal,
+                "malformed signaling envelope",
+                WebSocketCloseStatus.InvalidPayloadData,
+                cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        string target = peer.TargetDeviceCode;
+        if (string.Equals(target, _token.DeviceCode, StringComparison.Ordinal))
+        {
+            await SendAsync(
+                FrameType.Error,
+                ControlMessageCodec.Create(
+                    ControlMessageTypes.SignalError,
+                    new ErrorPayload((int)ProtocolErrorCode.Internal, "cannot route to self", null)),
+                cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        DateTimeOffset now = ServerTime.UtcNow;
+        if (!_sessions.HasPair(_token.DeviceCode, target, now))
+        {
+            _logger.LogInformation(
+                "Rejected signaling route from {Source} to {Target}: no shared session.",
+                _token.DeviceCode,
+                target);
+            await SendAsync(
+                FrameType.Error,
+                ControlMessageCodec.Create(
+                    ControlMessageTypes.SignalError,
+                    new ErrorPayload((int)ProtocolErrorCode.PermissionDenied, "no shared session", null)),
+                cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        var delivered = ControlMessageCodec.Create(
+            ControlMessageTypes.SignalPeer,
+            new SignalPeerPayload(peer.Kind, peer.Body, null, _token.DeviceCode, peer.SessionId));
+
+        if (!await _hub.SendAsync(target, delivered).ConfigureAwait(false))
+        {
+            await SendAsync(
+                FrameType.Error,
+                ControlMessageCodec.Create(
+                    ControlMessageTypes.SignalError,
+                    new ErrorPayload((int)ProtocolErrorCode.DeviceOffline, "target device is offline", null)),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private static ControlMessage? TryReadControlMessage(ProtocolFrame frame)    {
         try
         {
             return ControlMessageCodec.Deserialize(frame.Payload);
@@ -280,12 +375,29 @@ public sealed class SignalConnection
         }
 
         byte[] payload = ControlMessageCodec.Serialize(message);
-        _sequence++;
-        byte[] frame = ProtocolFrameCodec.Encode(type, payload, _sessionId, _sequence);
-        await _socket
-            .SendAsync(new ArraySegment<byte>(frame), WebSocketMessageType.Binary, endOfMessage: true, cancellationToken)
-            .ConfigureAwait(false);
+        await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_socket.State != WebSocketState.Open)
+            {
+                return;
+            }
+
+            _sequence++;
+            byte[] frame = ProtocolFrameCodec.Encode(type, payload, _sessionId, _sequence);
+            await _socket
+                .SendAsync(new ArraySegment<byte>(frame), WebSocketMessageType.Binary, endOfMessage: true, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _sendGate.Release();
+        }
     }
+
+    /// <summary>Pushes a server-originated control message to this connection.</summary>
+    internal Task SendControlAsync(ControlMessage message) =>
+        SendAsync(FrameType.Signal, message, CancellationToken.None);
 
     private async Task CloseAsync(
         WebSocketCloseStatus status,

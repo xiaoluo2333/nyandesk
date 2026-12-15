@@ -38,6 +38,24 @@ public sealed record ServerOptions
     /// <summary>Idle timeout of a signaling connection.</summary>
     public TimeSpan IdleTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>Lifetime of a session awaiting host approval.</summary>
+    public TimeSpan SessionPendingTtl { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Maximum lifetime of an approved or active session.</summary>
+    public TimeSpan SessionActiveTtl { get; init; } = TimeSpan.FromHours(12);
+
+    /// <summary>Lifetime of a relay access token.</summary>
+    public TimeSpan RelayTokenTtl { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Public relay URL advertised to peers; empty disables relay advertisement.</summary>
+    public string? RelayUrl { get; init; }
+
+    /// <summary>Per-session relay bandwidth quota in bytes per second (default 100 Mbps).</summary>
+    public double RelayPerSessionBytesPerSecond { get; init; } = 100_000_000d / 8d;
+
+    /// <summary>Maximum relay session duration.</summary>
+    public TimeSpan RelayMaxSessionDuration { get; init; } = TimeSpan.FromHours(12);
+
     /// <summary>
     /// Plaintext server key installed on first start. Used by tests to install a
     /// deterministic key; production runs leave this <c>null</c> so a random

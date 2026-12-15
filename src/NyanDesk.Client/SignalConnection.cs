@@ -128,6 +128,43 @@ public sealed class SignalConnection : IAsyncDisposable
         return message;
     }
 
+    /// <summary>
+    /// Routes a signaling envelope to another device that shares a session. The
+    /// server only forwards opaque bodies; media keys never transit the server.
+    /// </summary>
+    public Task SendPeerAsync(
+        string targetDeviceCode,
+        string kind,
+        object body,
+        string? sessionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetDeviceCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        ArgumentNullException.ThrowIfNull(body);
+
+        var payload = new SignalPeerPayload(
+            kind,
+            System.Text.Json.JsonSerializer.SerializeToElement(body, ControlMessageCodec.Options),
+            targetDeviceCode,
+            null,
+            sessionId);
+
+        return SendAsync(
+            FrameType.Signal,
+            ControlMessageCodec.Create(ControlMessageTypes.SignalPeer, payload),
+            cancellationToken);
+    }
+
+    /// <summary>Reads a routed peer envelope, or returns <c>null</c> for other messages.</summary>
+    public static SignalPeerPayload? ReadPeer(ControlMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return message.Type == ControlMessageTypes.SignalPeer
+            ? ControlMessageCodec.ReadPayload<SignalPeerPayload>(message)
+            : null;
+    }
+
     /// <summary>Sends a ping and waits for the matching pong.</summary>
     public async Task<SignalPongPayload> PingAsync(CancellationToken cancellationToken = default)
     {

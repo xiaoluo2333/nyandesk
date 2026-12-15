@@ -40,6 +40,12 @@ public static class ControlMessageTypes
     /// <summary>Heartbeat response.</summary>
     public const string SignalPong = "signal.pong";
 
+    /// <summary>Peer-to-peer signaling envelope routed by the server within a session.</summary>
+    public const string SignalPeer = "signal.peer";
+
+    /// <summary>Server notice that a host came online or went offline.</summary>
+    public const string SignalPresence = "signal.presence";
+
     /// <summary>Error reply; carries <see cref="ErrorPayload"/>.</summary>
     public const string SignalError = "signal.error";
 }
@@ -146,3 +152,22 @@ public sealed record ErrorPayload(
     [property: JsonRequired] int Code,
     [property: JsonRequired] string Message,
     string? DiagnosticId);
+
+/// <summary>
+/// Payload for <see cref="ControlMessageTypes.SignalPeer"/>. The controller sends
+/// <see cref="TargetDeviceCode"/>; the server rewrites it into
+/// <see cref="FromDeviceCode"/> for the receiver.
+/// </summary>
+public sealed record SignalPeerPayload(
+    [property: JsonRequired] string Kind,
+    [property: JsonRequired] JsonElement Body,
+    string? TargetDeviceCode,
+    string? FromDeviceCode,
+    string? SessionId);
+
+/// <summary>Payload for <see cref="ControlMessageTypes.SignalPresence"/>.</summary>
+public sealed record SignalPresencePayload(
+    [property: JsonRequired] string DeviceCode,
+    [property: JsonRequired] bool Online,
+    [property: JsonRequired] string Role);
+

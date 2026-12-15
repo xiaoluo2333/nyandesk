@@ -27,6 +27,75 @@ public sealed record ServerSession(
     public bool IsValidAt(DateTimeOffset now) => now < ExpiresAtUtc;
 }
 
+/// <summary>Client-side view of a remote session state (numbers match the server).</summary>
+public enum RemoteSessionState
+{
+    /// <summary>Waiting for host approval.</summary>
+    Pending = 0,
+
+    /// <summary>Approved; peers may connect.</summary>
+    Approved = 1,
+
+    /// <summary>E2EE data channel active.</summary>
+    Active = 2,
+
+    /// <summary>Rejected by the host.</summary>
+    Rejected = 3,
+
+    /// <summary>Closed.</summary>
+    Closed = 4,
+
+    /// <summary>Expired.</summary>
+    Expired = 5,
+}
+
+/// <summary>Connectivity candidate exchanged through signaling.</summary>
+public sealed record IceCandidate(string Type, string Address, int Port, uint Priority, string? Foundation);
+
+/// <summary>Session state returned by <c>GET /api/v1/sessions/{id}</c>.</summary>
+public sealed record RemoteSession(
+    string SessionId,
+    string ControllerDeviceCode,
+    string HostDeviceCode,
+    string Permission,
+    RemoteSessionState State,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? DecidedAtUtc,
+    DateTimeOffset ExpiresAtUtc,
+    bool HostOnline,
+    IReadOnlyList<IceCandidate> ControllerCandidates,
+    IReadOnlyList<IceCandidate> HostCandidates);
+
+/// <summary>Session created by <c>POST /api/v1/sessions</c>.</summary>
+public sealed record SessionTicket(
+    string SessionId,
+    RemoteSessionState State,
+    string Token,
+    DateTimeOffset ExpiresAtUtc,
+    bool HostOnline,
+    DateTimeOffset ServerTimeUtc);
+
+/// <summary>Result of host approval.</summary>
+public sealed record SessionApproval(
+    string SessionId,
+    RemoteSessionState State,
+    string? Token,
+    DateTimeOffset? ExpiresAtUtc,
+    DateTimeOffset ServerTimeUtc);
+
+/// <summary>ICE information and short-lived relay credentials.</summary>
+public sealed record SessionIceInfo(
+    string SessionId,
+    RemoteSessionState State,
+    string? RelayUrl,
+    string? RelayToken,
+    DateTimeOffset? RelayTokenExpiresAtUtc,
+    IReadOnlyList<IceCandidate> ControllerCandidates,
+    IReadOnlyList<IceCandidate> HostCandidates);
+
+/// <summary>Relay access token minted by <c>POST /api/v1/relay/token</c>.</summary>
+public sealed record RelayTokenInfo(string Token, string? RelayUrl, DateTimeOffset ExpiresAtUtc);
+
 /// <summary>Error returned by the server as <c>{"error":{"code":…}}</c>.</summary>
 public sealed class ServerRequestException : Exception
 {

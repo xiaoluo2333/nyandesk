@@ -25,6 +25,15 @@ public static class ApiErrors
     public static IResult InvalidRequest(string message) =>
         Create(StatusCodes.Status400BadRequest, ProtocolErrorCode.Internal, message);
 
+    /// <summary>404 with error code 1004 without revealing whether the device exists.</summary>
+    public static IResult DeviceUnavailable() =>
+        Create(StatusCodes.Status404NotFound, ProtocolErrorCode.DeviceOffline, "target device is unavailable");
+
+    /// <summary>409 with error code 1013 when a session is not in the required state.</summary>
+    public static IResult SessionStateConflict() =>
+        Create(StatusCodes.Status409Conflict, ProtocolErrorCode.SessionTimeout, "session state conflict");
+
+
     private static IResult Create(int statusCode, ProtocolErrorCode code, string message) =>
         Results.Json(
             new ErrorEnvelope(new ErrorBody((int)code, message)),

@@ -84,6 +84,12 @@ public enum FrameType : byte
     /// <summary>Graceful disconnect.</summary>
     Disconnect = 0x60,
 
+    /// <summary>ND-HS/2 key update carried on the reliable control stream (M3 extension).</summary>
+    Rekey = 0x61,
+
+    /// <summary>Control-plane signaling envelope routed to a session peer (M3 extension).</summary>
+    Signal = 0x62,
+
     /// <summary>Error frame.</summary>
     Error = 0x7F,
 }

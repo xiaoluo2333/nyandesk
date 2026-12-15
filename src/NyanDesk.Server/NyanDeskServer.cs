@@ -3,6 +3,8 @@ using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
+using NyanDesk.Server.Relay;
+using NyanDesk.Server.Sessions;
 using NyanDesk.Server.Signal;
 
 namespace NyanDesk.Server;
@@ -42,6 +44,11 @@ public static class NyanDeskServer
             provider.GetRequiredService<ILogger<DeviceRegistry>>()));
         builder.Services.AddSingleton<TokenStore>();
         builder.Services.AddSingleton<FailureRateLimiter>();
+        builder.Services.AddSingleton<SessionStore>();
+        builder.Services.AddSingleton<SessionTokenStore>();
+        builder.Services.AddSingleton<RelayTokenStore>();
+        builder.Services.AddSingleton<RelayHub>();
+        builder.Services.AddSingleton<SignalHub>();
         builder.Services.AddHostedService<ServerKeyBootstrapService>();
 
         WebApplication app = builder.Build();
@@ -51,6 +58,20 @@ public static class NyanDeskServer
         app.MapPost(DeviceEndpoints.RegisterPath, DeviceEndpoints.RegisterAsync);
         app.MapPost(DeviceEndpoints.ServerKeyPath, DeviceEndpoints.AuthenticateAsync);
         app.Map(ProtocolConstants.SignalPath, SignalEndpoint.HandleAsync);
+
+        app.MapPost(SessionEndpoints.SessionsPath, SessionEndpoints.CreateAsync);
+        app.MapGet(SessionEndpoints.SessionsPath + "/{sessionId}", SessionEndpoints.Get);
+        app.MapPost(
+            SessionEndpoints.SessionsPath + "/{sessionId}" + SessionEndpoints.ApproveSuffix,
+            SessionEndpoints.ApproveAsync);
+        app.MapPost(
+            SessionEndpoints.SessionsPath + "/{sessionId}" + SessionEndpoints.CandidatesSuffix,
+            SessionEndpoints.AddCandidates);
+        app.MapGet(
+            SessionEndpoints.SessionsPath + "/{sessionId}" + SessionEndpoints.IceSuffix,
+            SessionEndpoints.GetIce);
+        app.MapPost(SessionEndpoints.RelayTokenPath, SessionEndpoints.IssueRelayToken);
+        app.Map(RelayEndpoint.Path, RelayEndpoint.HandleAsync);
 
         return app;
     }
