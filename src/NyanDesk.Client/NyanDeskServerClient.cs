@@ -245,6 +245,31 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
             ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "Relay token response was empty.");
     }
 
+    /// <summary>Opens the authenticated <c>/data</c> E2EE transport for a session.</summary>
+    public Task<Transport.WebSocketMessageTransport> ConnectDataAsync(
+        string sessionId,
+        string sessionToken,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionToken);
+
+        Uri uri = BuildWebSocketUri("/data", $"access_token={Uri.EscapeDataString(sessionToken)}&sessionId={Uri.EscapeDataString(sessionId)}");
+        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/data", cancellationToken);
+    }
+
+    /// <summary>Opens the zero-knowledge relay transport with a short-lived relay token.</summary>
+    public Task<Transport.WebSocketMessageTransport> ConnectRelayAsync(
+        string relayToken,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relayToken);
+
+        Uri uri = BuildWebSocketUri("/relay", $"token={Uri.EscapeDataString(relayToken)}");
+        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/relay", cancellationToken);
+    }
+
     /// <summary>Opens the signaling channel and completes the HELLO handshake.</summary>
     public async Task<SignalConnection> ConnectSignalAsync(
         ServerSession session,
@@ -316,6 +341,21 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
             Path = ProtocolConstants.SignalPath,
             Query = string.Empty,
         };
+        return builder.Uri;
+    }
+
+    private Uri BuildWebSocketUri(string path, string query)
+    {
+        Uri baseAddress = _http.BaseAddress
+            ?? throw new InvalidOperationException("The client has no base address.");
+
+        var builder = new UriBuilder(baseAddress)
+        {
+            Scheme = baseAddress.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws",
+            Path = path,
+            Query = query,
+        };
+
         return builder.Uri;
     }
 

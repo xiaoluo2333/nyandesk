@@ -1,6 +1,7 @@
 using NyanDesk.Protocol;
 using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
+using NyanDesk.Server.Data;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
 using NyanDesk.Server.Relay;
@@ -48,6 +49,7 @@ public static class NyanDeskServer
         builder.Services.AddSingleton<SessionTokenStore>();
         builder.Services.AddSingleton<RelayTokenStore>();
         builder.Services.AddSingleton<RelayHub>();
+        builder.Services.AddSingleton<DataChannelHub>();
         builder.Services.AddSingleton<SignalHub>();
         builder.Services.AddHostedService<ServerKeyBootstrapService>();
 
@@ -72,6 +74,7 @@ public static class NyanDeskServer
             SessionEndpoints.GetIce);
         app.MapPost(SessionEndpoints.RelayTokenPath, SessionEndpoints.IssueRelayToken);
         app.Map(RelayEndpoint.Path, RelayEndpoint.HandleAsync);
+        app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);
 
         return app;
     }

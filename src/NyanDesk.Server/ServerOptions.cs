@@ -56,6 +56,9 @@ public sealed record ServerOptions
     /// <summary>Maximum relay session duration.</summary>
     public TimeSpan RelayMaxSessionDuration { get; init; } = TimeSpan.FromHours(12);
 
+    /// <summary>Per-session data-channel quota in bytes per second (default 200 Mbps).</summary>
+    public double DataChannelBytesPerSecond { get; init; } = 200_000_000d / 8d;
+
     /// <summary>
     /// Plaintext server key installed on first start. Used by tests to install a
     /// deterministic key; production runs leave this <c>null</c> so a random
