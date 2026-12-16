@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -33,9 +34,9 @@ public sealed class MainWindow : Window
     {
         Title = "NyanDesk 喵桌";
         Width = 940;
-        Height = 700;
+        Height = 760;
         MinWidth = 720;
-        MinHeight = 560;
+        MinHeight = 600;
         Background = ShellPalette.Background;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -72,7 +73,7 @@ public sealed class MainWindow : Window
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Height = 108,
+            Height = 156,
             Background = ShellPalette.SurfaceRaised,
             Foreground = ShellPalette.TextMuted,
             FontFamily = new FontFamily("DejaVu Sans Mono, monospace"),
@@ -207,8 +208,9 @@ public sealed class MainWindow : Window
             ApplyLoginState(state);
             AppendLog("已从本地服务读取设备码与登录状态。");
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException
-            or IpcRemoteException or IpcProtocolException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or SocketException
+            or UnauthorizedAccessException or IpcRemoteException or IpcProtocolException
+            or PlatformNotSupportedException)
         {
             _deviceCode.Text = "— — — — — — — — —";
             _deviceDetail.Text = "未连接。先运行：NyanDesk.Service --console";
@@ -282,7 +284,8 @@ public sealed class MainWindow : Window
             SetStatus(_serverStatus, $"登录被拒绝：{ex.Code}", ShellPalette.Danger);
             AppendLog($"登录失败：{ex.Code} / {ex.Message}");
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or IpcProtocolException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or SocketException
+            or IpcProtocolException)
         {
             SetStatus(_serverStatus, "本地服务不可用，无法保存登录", ShellPalette.Danger);
             AppendLog($"登录失败：{ex.GetType().Name}");
@@ -301,7 +304,8 @@ public sealed class MainWindow : Window
             SetStatus(_serverStatus, "已登出服务器", ShellPalette.TextMuted);
             AppendLog("已登出服务器登录态。");
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or IpcRemoteException or IpcProtocolException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or SocketException
+            or IpcRemoteException or IpcProtocolException)
         {
             AppendLog($"登出失败：{ex.GetType().Name}");
         }
