@@ -1,4 +1,5 @@
 using System.Reflection;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server;
 
@@ -12,13 +13,20 @@ public sealed record ServerOptions
     public const string DefaultUrl = "http://127.0.0.1:8787";
 
     /// <summary>
-    /// Directory holding <c>devices.json</c> and <c>admin-key.json</c>. Defaults to
-    /// <c>NYANDESK_SERVER_DATA_DIR</c>, then the XDG data home.
+    /// Directory holding <c>devices.json</c>, <c>.xlkey</c> and <c>master.key</c>.
+    /// Defaults to <c>NYANDESK_SERVER_DATA_DIR</c>, then the XDG data home.
     /// </summary>
     public string DataDirectory { get; init; } = ServerDataLayout.ResolveDefault();
 
     /// <summary>Version string advertised by the health endpoint and HELLO ack.</summary>
     public string Version { get; init; } = ResolveVersion();
+
+    /// <summary>
+    /// Persistence backend. Defaults to the JSON files in
+    /// <see cref="DataDirectory"/> and switches to PostgreSQL when
+    /// <c>NYANDESK_POSTGRES</c> is set.
+    /// </summary>
+    public StorageOptions Storage { get; init; } = StorageOptions.FromEnvironment();
 
     /// <summary>Listen URLs; tests use <c>http://127.0.0.1:0</c> to bind an ephemeral port.</summary>
     public IReadOnlyList<string> Urls { get; init; } = [DefaultUrl];

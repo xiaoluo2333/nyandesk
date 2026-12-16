@@ -10,4 +10,14 @@
     <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
     <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Storage\Migrations\*.sql">
+      <LogicalName>migrations/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

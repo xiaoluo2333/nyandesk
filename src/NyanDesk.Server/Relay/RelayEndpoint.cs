@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using NyanDesk.Server.Http;
 using NyanDesk.Server.Sessions;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server.Relay;
 
@@ -22,6 +23,7 @@ public static class RelayEndpoint
         RelayTokenStore relayTokens,
         RelayHub relay,
         SessionStore sessions,
+        AuditLog audit,
         ILogger<RelayHub> logger)
     {
         RelayAccessToken? token = ResolveToken(context, relayTokens);
@@ -56,6 +58,10 @@ public static class RelayEndpoint
             token.Role,
             token.SessionId);
 
+        await audit.TryWriteAsync(
+            new AuditEvent(AuditKinds.RelayJoined, now, token.SessionId, token.DeviceCode, token.Role.ToString()))
+            .ConfigureAwait(false);
+
         try
         {
             await RunAsync(socket, token, relay, logger, context.RequestAborted).ConfigureAwait(false);
@@ -67,6 +73,13 @@ public static class RelayEndpoint
                 "Relay peer {Role} left session {SessionId}.",
                 token.Role,
                 token.SessionId);
+            await audit.TryWriteAsync(
+                new AuditEvent(
+                    AuditKinds.RelayLeft,
+                    ServerTime.UtcNow,
+                    token.SessionId,
+                    token.DeviceCode,
+                    token.Role.ToString())).ConfigureAwait(false);
         }
 
         return Results.Empty;

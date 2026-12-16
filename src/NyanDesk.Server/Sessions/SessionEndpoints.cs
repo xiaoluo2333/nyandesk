@@ -3,6 +3,7 @@ using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
 using NyanDesk.Server.Http;
 using NyanDesk.Server.Signal;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server.Sessions;
 
@@ -69,10 +70,11 @@ public static class SessionEndpoints
     public static async Task<IResult> CreateAsync(
         HttpContext context,
         ServerOptions options,
-        DeviceRegistry devices,
+        IDeviceStore devices,
         SessionStore sessions,
         SessionTokenStore sessionTokens,
         SignalHub hub,
+        AuditLog audit,
         ILogger<ControlApiLog> logger,
         CancellationToken cancellationToken)
     {
@@ -146,6 +148,9 @@ public static class SessionEndpoints
 
         logger.LogInformation("Session {SessionId} created from {Controller} to {Host}.", session.SessionId,
             controllerCode, hostCode);
+        await audit.TryWriteAsync(
+            new AuditEvent(AuditKinds.SessionCreated, now, session.SessionId, controllerCode, permission),
+            cancellationToken).ConfigureAwait(false);
 
         return Results.Json(
             new CreateSessionResponse(
@@ -182,7 +187,9 @@ public static class SessionEndpoints
         ServerOptions options,
         SessionStore sessions,
         SessionTokenStore sessionTokens,
-        DeviceRegistry devices,
+        IDeviceStore devices,
+        SignalHub hub,
+        AuditLog audit,
         ILogger<ControlApiLog> logger,
         CancellationToken cancellationToken)
     {
@@ -223,6 +230,9 @@ public static class SessionEndpoints
         {
             sessionTokens.RevokeSession(sessionId);
             logger.LogInformation("Session {SessionId} was rejected by the host.", sessionId);
+            await audit.TryWriteAsync(
+                new AuditEvent(AuditKinds.SessionRejected, now, sessionId, session.HostDeviceCode),
+                cancellationToken).ConfigureAwait(false);
             return Results.Json(
                 new ApproveSessionResponse(sessionId, SessionState.Rejected, null, null, now.UtcDateTime),
                 ApiJson.Options);
@@ -235,6 +245,9 @@ public static class SessionEndpoints
             session.ExpiresAtUtc);
 
         logger.LogInformation("Session {SessionId} was approved by the host.", sessionId);
+        await audit.TryWriteAsync(
+            new AuditEvent(AuditKinds.SessionApproved, now, sessionId, session.HostDeviceCode),
+            cancellationToken).ConfigureAwait(false);
         return Results.Json(
             new ApproveSessionResponse(
                 sessionId,

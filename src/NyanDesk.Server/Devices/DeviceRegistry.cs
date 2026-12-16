@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NyanDesk.Core.Devices;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server.Devices;
 
@@ -8,7 +9,7 @@ namespace NyanDesk.Server.Devices;
 /// JSON-backed registry of device public keys. The file is loaded once and
 /// rewritten atomically on every registration; lookups are by compact device code.
 /// </summary>
-public sealed class DeviceRegistry : IDisposable
+public sealed class DeviceRegistry : IDeviceStore, IDisposable
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {

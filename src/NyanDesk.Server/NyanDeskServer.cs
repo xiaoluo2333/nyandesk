@@ -7,6 +7,7 @@ using NyanDesk.Server.Endpoints;
 using NyanDesk.Server.Relay;
 using NyanDesk.Server.Sessions;
 using NyanDesk.Server.Signal;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server;
 
@@ -40,9 +41,32 @@ public static class NyanDeskServer
 
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<AdminKeyStore>();
-        builder.Services.AddSingleton(static provider => new DeviceRegistry(
-            ServerDataLayout.GetDevicesFilePath(provider.GetRequiredService<ServerOptions>().DataDirectory),
-            provider.GetRequiredService<ILogger<DeviceRegistry>>()));
+
+        StorageOptions storage = options.Storage;
+        if (storage.UsesPostgres)
+        {
+            string connectionString = storage.PostgresConnectionString!;
+            builder.Services.AddSingleton(_ => new PostgresStorage(connectionString));
+            builder.Services.AddSingleton<PostgresMigrator>();
+            builder.Services.AddHostedService<PostgresInitializationService>();
+            builder.Services.AddSingleton<IDeviceStore>(static provider => new PostgresDeviceStore(
+                provider.GetRequiredService<PostgresStorage>().DataSource,
+                provider.GetRequiredService<ILogger<PostgresDeviceStore>>()));
+            builder.Services.AddSingleton<IAuditStore>(static provider =>
+                new PostgresAuditStore(provider.GetRequiredService<PostgresStorage>().DataSource));
+        }
+        else
+        {
+            builder.Services.AddSingleton(static provider => new DeviceRegistry(
+                ServerDataLayout.GetDevicesFilePath(provider.GetRequiredService<ServerOptions>().DataDirectory),
+                provider.GetRequiredService<ILogger<DeviceRegistry>>()));
+            builder.Services.AddSingleton<IDeviceStore>(static provider =>
+                provider.GetRequiredService<DeviceRegistry>());
+            builder.Services.AddSingleton<IAuditStore>(static provider => new JsonAuditStore(
+                ServerDataLayout.GetAuditFilePath(provider.GetRequiredService<ServerOptions>().DataDirectory)));
+        }
+
+        builder.Services.AddSingleton<AuditLog>();
         builder.Services.AddSingleton<TokenStore>();
         builder.Services.AddSingleton<FailureRateLimiter>();
         builder.Services.AddSingleton<SessionStore>();

@@ -4,6 +4,7 @@ using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Http;
+using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server.Endpoints;
 
@@ -83,7 +84,7 @@ public static class DeviceEndpoints
     public static async Task<IResult> RegisterAsync(
         HttpContext context,
         ServerOptions options,
-        DeviceRegistry devices,
+        IDeviceStore devices,
         ILogger<ControlApiLog> logger,
         CancellationToken cancellationToken)
     {
@@ -137,7 +138,7 @@ public static class DeviceEndpoints
         HttpContext context,
         ServerOptions options,
         AdminKeyStore adminKeys,
-        DeviceRegistry devices,
+        IDeviceStore devices,
         TokenStore tokens,
         FailureRateLimiter limiter,
         ILogger<ControlApiLog> logger,
