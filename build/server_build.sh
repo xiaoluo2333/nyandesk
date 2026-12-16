@@ -102,7 +102,7 @@ cat >"$out_dir/provenance.json" <<JSON
   "platform": "$runtime",
   "toolchain": { "dotnet": "$dotnet_version", "os": "$(uname -sr)" },
   "certificate": null,
-  "crypto": "Ed25519 device request signatures; Argon2id server key hash (m=65536 KiB, t=3, p=1)"
+  "crypto": "Ed25519 device request signatures; AES-256-GCM .xlkey with machine-bound master key; AES-256-GCM E2EE data plane"
 }
 JSON
 

@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；Linux 服务宿主、IPC、桌面壳（Avalonia）与 nd/1 控制面协议（客户端/服务端）已完成。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥。Linux 服务宿主、IPC、桌面壳（Avalonia）与 nd/1 控制面协议（客户端/服务端）已完成。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 ## 平台
 
@@ -43,7 +43,7 @@ M1 交付范围：
 - `NyanDesk.Desktop`：WinUI 3 壳、自定义标题栏、Mica、NavigationView、首页/设备/设置/关于、托盘、单实例、协议激活。
 - `NyanDesk.Capture`（C++20/MSVC）：M2 原生采集库；DXGI 显示器枚举与单帧捕获探针。
 - WiX v6 MSI 安装包：安装服务、桌面程序、协议注册与开始菜单快捷方式，支持标准卸载。
-- CI：GitHub Actions 构建、测试与许可证门禁（`.github/workflows/ci.yml`）。
+- CI：GitHub Actions 双平台矩阵——Windows 全解决方案（构建、测试、许可证门禁）与 Linux（构建、测试、真实 PostgreSQL 17 服务容器）见 `.github/workflows/ci.yml`；推送 `v*` 标签自动构建 Linux 服务/服务器包与 Windows MSI 并发布 Release，见 `.github/workflows/release.yml`。
 
 不包含：采集、编码、网络会话、UAC/安全桌面、文件/剪贴板/音频、Android/Web 客户端；Agent/SecureHelper 仅占位。
 
@@ -132,8 +132,10 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 ./build/server_build.sh --dev --version 0.0.1-alpha-<6位哈希>
 ```
 
-- 首次启动生成 114 字符服务器密钥并只打印一次（仅保存 Argon2id 哈希 + salt）。
-- 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`；契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 首次启动生成 114 字符服务器密钥，以 AES-256-GCM 加密写入 `.xlkey`（0600）并只打印一次；主密钥在 `master.key`，并混入机器指纹绑定。
+- 换机或丢失主密钥时执行 `NyanDesk.Server secret reset [--data-dir <路径>]`：删除 `.xlkey` 与旧版 `admin-key.json`，生成新密钥并仅打印一次。
+- 设置 `NYANDESK_POSTGRES=<连接串>` 切换到 PostgreSQL 17 存储（启动时自动迁移）；未设置时使用 `devices.json` 与 `audit.jsonl`。
+- 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 Linux 桌面壳（Avalonia，需先启动本地服务）：
 

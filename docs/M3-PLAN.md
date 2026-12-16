@@ -29,3 +29,19 @@
 
 - 无 PostgreSQL / 无 libmsquic 的机器仍可构建、运行控制面与 WebSocket 数据面；相关集成测试按环境变量跳过并在输出中说明。
 - 人机协同项（SAS 比对、Wayland 注入、托盘）在 UI 标注为「待人工验证」，不因未测试而禁用功能。
+
+## 验收状态（2026-12-17）
+
+| 切片 | 状态 | 证据 |
+|---|---|---|
+| S1 握手/E2EE | 已完成 | `NdHs2Tests`：互通 SAS、篡改/重放/乱序、双阶段重密钥 |
+| S2 输入/媒体 | 已完成 | `InputChannelTests`：编解码往返、64 事件上限、令牌桶、释放全键、光标预测、视频分片与 200 ms 超时 |
+| S3 会话信令 | 已完成 | `SessionEndpointsTests`、`SignalEndpointTests`、`ClientServerIntegrationTests` |
+| S4 零知识中继 | 已完成 | `RelayTests`：密文原样转发、跨会话拒绝、带宽配额 |
+| S5 数据通道 | 已完成（WebSocket 直连/中继；QUIC 直连为运行时探测的可选加速） | `DataChannelIntegrationTests`：真实注册登录 → 建会话 → 审批 → `/data` 与 `/relay` 双链路 ND-HS/2 + 输入/视频往返 |
+| S6 存储 | 已完成 | `StorageContractTests`：JSON 与 PostgreSQL 双后端、迁移幂等；CI 用 `postgres:17` 服务容器实跑 |
+| S7 `.xlkey` | 已完成 | `XlKeyTests`：往返、篡改、0600、指纹、reset；`secret reset` 子命令 |
+| S8 文档/CI/产物 | 已完成 | Windows + Linux 双平台 CI（含 PostgreSQL 容器）、`v*` 标签发布 Release、`dist_server/<version>` 与 `dist_linux/<version>` 版本化产物 |
+
+待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉。
+

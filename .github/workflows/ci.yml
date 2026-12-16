@@ -15,8 +15,8 @@ env:
   DOTNET_NOLOGO: '1'
 
 jobs:
-  build-test-license:
-    name: Build, test and license gate
+  windows:
+    name: Windows build, test and license gate
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -41,3 +41,64 @@ jobs:
       - name: License gate
         shell: pwsh
         run: ./tools/license-gate/license-gate.ps1 -Root .
+
+  linux:
+    name: Linux build, test and PostgreSQL storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      NYANDESK_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=postgres;Database=postgres
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install libmsquic for the QUIC transport probe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmsquic || echo "libmsquic unavailable; QUIC tests will skip"
+
+      - name: Restore
+        run: dotnet restore NyanDesk.Linux.slnf
+
+      - name: Build
+        run: dotnet build NyanDesk.Linux.slnf -c Release --no-restore
+
+      - name: Test
+        run: dotnet test NyanDesk.Linux.slnf -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Publish Linux artifacts
+        run: |
+          version="0.0.1-alpha-$(git rev-parse --short=6 HEAD)"
+          ./build/server_build.sh --version "$version"
+          ./build/linux_build.sh --version "$version"
+          tar -C "dist_server/$version" -czf "nyandesk-server-$version.tar.gz" .
+          tar -C "dist_linux/$version" -czf "nyandesk-service-$version.tar.gz" .
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            nyandesk-server-*.tar.gz
+            nyandesk-service-*.tar.gz
+          retention-days: 14

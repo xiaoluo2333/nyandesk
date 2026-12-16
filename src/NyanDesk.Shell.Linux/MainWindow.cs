@@ -120,7 +120,7 @@ public sealed class MainWindow : Window
 
         var footer = new TextBlock
         {
-            Text = "需人工验收：托盘常驻、Wayland 窗口置顶、Linux 采集预览。未验证功能不会在 UI 中禁用。",
+            Text = "需人工验收：SAS 六位码人工比对、Wayland 窗口置顶、托盘常驻、Linux 采集预览。未验证功能不会在 UI 中禁用。",
             Foreground = ShellPalette.Warning,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,

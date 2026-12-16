@@ -96,7 +96,7 @@ ND-SIG/1
 { "token": "<opaque>", "expiresAtUtc": "…", "serverTimeUtc": "…", "serverVersion": "0.0.1-alpha-xxxxxx" }
 ```
 
-- 服务器密钥只保存 Argon2id 哈希 + salt；比较使用常量时间。
+- 服务器密钥以 AES-256-GCM 加密保存在 `.xlkey`，启动时解密一次并在内存中持有；比较使用常量时间。
 - 令牌为 32 字节 CSPRNG（base64url），内存保存，绑定设备码与公钥，TTL 10 分钟；不落盘、不写日志。
 - 连续失败按 IP + 设备码限流：5 次/5 分钟，超限返回 429，错误码 `1003`。
 
@@ -131,8 +131,8 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 
 ## 7. 已知边界
 
-- 尚未实现 QUIC/WebTransport 数据面、P2P、中继、E2EE 媒体加密（M3）。
-- 尚未实现 PostgreSQL 持久化与 `.xlkey` 加密文件；首版用 JSON 文件 + 内存令牌，接口保持可替换。
+- 数据面（ND-HS/2 握手、AES-256-GCM 帧、`/data`、`/relay`、输入/视频/光标）在 M3 已实现，帧序见 [M3 计划](M3-PLAN.md)；QUIC 直连仍为运行时探测后的回退项。
+- PostgreSQL 17 持久化与 `.xlkey` 加密服务器密钥已实现；未配置 `NYANDESK_POSTGRES` 时回退 JSON 文件。
 - Web 后台、一次性链接、审计导出不在本切片。
 
 ## 8. 实现约定（与上文细节差异）
