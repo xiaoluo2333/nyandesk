@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Endpoints;
 
@@ -26,12 +28,19 @@ public sealed class HealthEndpointTests
     }
 
     [Fact]
-    public async Task ServerKeyBootstrap_GeneratesKeyOnceAndNeverStoresPlaintext()
+    public async Task ServerKeyBootstrap_EncryptsKeyAndReturnsItOnce()
     {
         string dataDirectory = ServerTestHost.CreateTempDirectory();
         try
         {
-            ServerKeyInitialization first = await ServerKeyBootstrap.EnsureAsync(dataDirectory, providedKey: null);
+            var options = new ServerOptions
+            {
+                DataDirectory = dataDirectory,
+                Urls = [ServerTestHost.LoopbackEphemeralUrl],
+            };
+
+            using var store = new AdminKeyStore(options, NullLogger<AdminKeyStore>.Instance);
+            ServerKeyInitialization first = await store.EnsureInitializedAsync();
             Assert.True(first.Created);
             Assert.NotNull(first.PlaintextKey);
             Assert.Equal(114, first.PlaintextKey.Length);
@@ -40,27 +49,36 @@ public sealed class HealthEndpointTests
             Assert.Contains(first.PlaintextKey, char.IsAsciiLetterLower);
             Assert.Contains(first.PlaintextKey, c => ServerKeyGenerator.SpecialCharacters.Contains(c, StringComparison.Ordinal));
 
-            string persisted = await File.ReadAllTextAsync(ServerDataLayout.GetAdminKeyFilePath(dataDirectory));
-            Assert.DoesNotContain(first.PlaintextKey, persisted, StringComparison.Ordinal);
+            byte[] persisted = await File.ReadAllBytesAsync(XlKeyStore.GetPath(dataDirectory));
+            Assert.DoesNotContain(first.PlaintextKey, Encoding.UTF8.GetString(persisted), StringComparison.Ordinal);
 
-            AdminKeyRecord? record = await ServerKeyBootstrap.TryLoadAsync(dataDirectory);
-            Assert.NotNull(record);
-            Assert.True(ServerKeyBootstrap.Verify(first.PlaintextKey, record));
-            Assert.False(ServerKeyBootstrap.Verify(first.PlaintextKey + "x", record));
+            XlKeyContent? loaded = await XlKeyStore.TryLoadAsync(dataDirectory);
+            Assert.NotNull(loaded);
+            Assert.Equal(first.PlaintextKey, loaded!.ServerKey);
+            Assert.Equal(XlKeyFile.ComputeFingerprint(first.PlaintextKey), loaded.Fingerprint);
 
-            ServerKeyInitialization second = await ServerKeyBootstrap.EnsureAsync(dataDirectory, providedKey: null);
+            Assert.True(await store.VerifyAsync(first.PlaintextKey));
+            Assert.False(await store.VerifyAsync(first.PlaintextKey + "x"));
+
+            using var restarted = new AdminKeyStore(options, NullLogger<AdminKeyStore>.Instance);
+            ServerKeyInitialization second = await restarted.EnsureInitializedAsync();
             Assert.False(second.Created);
             Assert.Null(second.PlaintextKey);
+            Assert.True(await restarted.VerifyAsync(first.PlaintextKey));
 
             if (!OperatingSystem.IsWindows())
             {
                 Assert.Equal(
                     UnixFileMode.UserRead | UnixFileMode.UserWrite,
-                    File.GetUnixFileMode(ServerDataLayout.GetAdminKeyFilePath(dataDirectory)));
+                    File.GetUnixFileMode(XlKeyStore.GetPath(dataDirectory)));
+                Assert.Equal(
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                    File.GetUnixFileMode(MasterKeyFile.GetPath(dataDirectory)));
                 Assert.Equal(
                     UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
                     File.GetUnixFileMode(dataDirectory));
-            }        }
+            }
+        }
         finally
         {
             Directory.Delete(dataDirectory, recursive: true);

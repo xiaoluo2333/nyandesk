@@ -18,8 +18,11 @@ public static class ServerDataLayout
     /// <summary>File name of the registered device registry.</summary>
     public const string DevicesFileName = "devices.json";
 
-    /// <summary>File name of the Argon2id-hashed server key.</summary>
+    /// <summary>File name of the legacy Argon2id server-key record, removed by <c>secret reset</c>.</summary>
     public const string AdminKeyFileName = "admin-key.json";
+
+    /// <summary>File name of the append-only audit log used without PostgreSQL.</summary>
+    public const string AuditFileName = "audit.jsonl";
 
     private const UnixFileMode PrivateDirectoryMode =
         UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
@@ -63,6 +66,13 @@ public static class ServerDataLayout
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         return Path.Combine(dataDirectory, AdminKeyFileName);
+    }
+
+    /// <summary>Full path of the JSON-lines audit log.</summary>
+    public static string GetAuditFilePath(string dataDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
+        return Path.Combine(dataDirectory, AuditFileName);
     }
 
     /// <summary>Creates <paramref name="dataDirectory"/> and restricts it to the current account.</summary>

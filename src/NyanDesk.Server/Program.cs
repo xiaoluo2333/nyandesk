@@ -8,9 +8,17 @@ public static class Program
     /// <summary>Environment variable holding a comma-separated listen URL list.</summary>
     public const string UrlsEnvironmentVariable = "NYANDESK_SERVER_URLS";
 
+    /// <summary>Subcommand that manages the encrypted server key.</summary>
+    public const string SecretCommand = "secret";
+
     /// <summary>Runs the server until shutdown.</summary>
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], SecretCommand, StringComparison.Ordinal))
+        {
+            return await RunSecretAsync(args[1..]).ConfigureAwait(false);
+        }
+
         CommandLine commandLine;
         try
         {
@@ -58,6 +66,85 @@ public static class Program
             Console.Error.WriteLine("The NyanDesk server could not start: " + ex.Message);
             return 3;
         }
+    }
+
+    /// <summary>Implements <c>NyanDesk.Server secret reset</c>.</summary>
+    private static async Task<int> RunSecretAsync(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            PrintSecretUsage();
+            return 2;
+        }
+
+        if (args[0] is "--help" or "-h")
+        {
+            PrintSecretUsage();
+            return 0;
+        }
+
+        if (!string.Equals(args[0], "reset", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"Unknown secret command: {args[0]}");
+            PrintSecretUsage();
+            return 2;
+        }
+
+        string dataDirectory = ServerDataLayout.ResolveDefault();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], "--data-dir", StringComparison.Ordinal))
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--data-dir requires a path.");
+                    return 2;
+                }
+
+                dataDirectory = Path.GetFullPath(args[++i]);
+            }
+            else
+            {
+                Console.Error.WriteLine($"Unknown argument: {args[i]}");
+                PrintSecretUsage();
+                return 2;
+            }
+        }
+
+        try
+        {
+            Crypto.XlKeyContent content = await Crypto.XlKeyStore
+                .ResetAsync(dataDirectory)
+                .ConfigureAwait(false);
+
+            Console.Out.WriteLine("================================================================");
+            Console.Out.WriteLine(" NyanDesk server key reset - shown once, store it securely now");
+            Console.Out.WriteLine(" " + content.ServerKey);
+            Console.Out.WriteLine(" Fingerprint: " + content.Fingerprint);
+            Console.Out.WriteLine(" Data directory: " + dataDirectory);
+            Console.Out.WriteLine(" Restart the server to load the new key.");
+            Console.Out.WriteLine("================================================================");
+            Console.Out.Flush();
+            return 0;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Access to the data directory was denied.");
+            return 4;
+        }
+        catch (IOException ex)
+        {
+            Console.Error.WriteLine("The server key could not be reset: " + ex.Message);
+            return 3;
+        }
+    }
+
+    private static void PrintSecretUsage()
+    {
+        Console.WriteLine("NyanDesk.Server secret");
+        Console.WriteLine("用法:");
+        Console.WriteLine("  NyanDesk.Server secret reset [--data-dir <路径>]");
+        Console.WriteLine("说明: 删除 .xlkey 与旧版 admin-key.json，生成新的服务器密钥并仅打印一次。");
     }
 
     private static CommandLine Parse(string[] args)
@@ -136,8 +223,9 @@ public static class Program
         Console.WriteLine("NyanDesk.Server");
         Console.WriteLine("用法:");
         Console.WriteLine("  NyanDesk.Server [--data-dir <路径>] [--urls <url[,url]>] [--version <版本>]");
+        Console.WriteLine("  NyanDesk.Server secret reset [--data-dir <路径>]");
         Console.WriteLine("  NyanDesk.Server --help");
-        Console.WriteLine("说明: 首次启动会生成 114 字符服务器密钥并仅打印一次；后续启动不再打印。");
+        Console.WriteLine("说明: 首次启动会生成 114 字符服务器密钥（加密保存于 .xlkey）并仅打印一次。");
         Console.WriteLine("      数据目录可用 " + ServerDataLayout.DataDirectoryEnvironmentVariable + " 覆盖。");
     }
 
