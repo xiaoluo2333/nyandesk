@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
+using NyanDesk.Protocol.Transport;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Endpoints;
 
@@ -25,6 +26,10 @@ public sealed class HealthEndpointTests
         Assert.True(
             DateTimeOffset.UtcNow - health.ServerTimeUtc.ToUniversalTime() < TimeSpan.FromMinutes(1),
             "health serverTimeUtc should be close to now");
+        Assert.NotNull(health.DataPlane);
+        Assert.Equal("websocket", health.DataPlane!.Transport);
+        Assert.Equal(QuicSupport.Current.IsSupported, health.DataPlane.QuicSupported);
+        Assert.False(string.IsNullOrWhiteSpace(health.DataPlane.QuicReason));
     }
 
     [Fact]

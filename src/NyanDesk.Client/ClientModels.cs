@@ -7,7 +7,21 @@ public sealed record ServerHealth(
     string Product,
     string Version,
     string Protocol,
-    DateTimeOffset ServerTimeUtc);
+    DateTimeOffset ServerTimeUtc,
+    DataPlaneHealth? DataPlane = null)
+{
+    /// <summary>Transport clients should use for the data plane today.</summary>
+    public string DataPlaneTransport => DataPlane?.Transport ?? "websocket";
+
+    /// <summary>Whether the server platform can terminate QUIC.</summary>
+    public bool QuicSupported => DataPlane?.QuicSupported ?? false;
+}
+
+/// <summary>Data-plane capabilities advertised by the server.</summary>
+/// <param name="Transport">Transport clients should use today.</param>
+/// <param name="QuicSupported">Whether the platform QUIC stack is usable.</param>
+/// <param name="QuicReason">MsQuic label, or why QUIC is unavailable.</param>
+public sealed record DataPlaneHealth(string Transport, bool QuicSupported, string QuicReason);
 
 /// <summary>Result of a device registration.</summary>
 public sealed record DeviceRegistration(

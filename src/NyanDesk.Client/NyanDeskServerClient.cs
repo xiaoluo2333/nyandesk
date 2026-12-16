@@ -68,7 +68,12 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
             .ConfigureAwait(false);
         return payload is null
             ? throw new ServerRequestException(ProtocolErrorCode.Internal, "Health response was empty.")
-            : new ServerHealth(payload.Product, payload.Version, payload.Protocol, payload.ServerTimeUtc);
+            : new ServerHealth(
+                payload.Product,
+                payload.Version,
+                payload.Protocol,
+                payload.ServerTimeUtc,
+                payload.DataPlane);
     }
 
     /// <summary>
@@ -479,7 +484,12 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private sealed record HealthResponse(string Product, string Version, string Protocol, DateTimeOffset ServerTimeUtc);
+    private sealed record HealthResponse(
+        string Product,
+        string Version,
+        string Protocol,
+        DateTimeOffset ServerTimeUtc,
+        DataPlaneHealth? DataPlane = null);
 
     private sealed record RegisterRequest(int CollisionCounter, string? DeviceName, string Platform);
 

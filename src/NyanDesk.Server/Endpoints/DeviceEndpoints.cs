@@ -1,5 +1,6 @@
 using NyanDesk.Core.Devices;
 using NyanDesk.Protocol;
+using NyanDesk.Protocol.Transport;
 using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Devices;
@@ -46,7 +47,19 @@ public sealed record ServerKeyLoginResponse(
 /// <param name="Version">Server version string.</param>
 /// <param name="Protocol">Protocol label, always <c>nd/1</c>.</param>
 /// <param name="ServerTimeUtc">Server clock at request time.</param>
-public sealed record HealthResponse(string Product, string Version, string Protocol, DateTime ServerTimeUtc);
+/// <param name="DataPlane">Advertised data-plane transport and QUIC probe result.</param>
+public sealed record HealthResponse(
+    string Product,
+    string Version,
+    string Protocol,
+    DateTime ServerTimeUtc,
+    DataPlaneHealth? DataPlane = null);
+
+/// <summary>Data-plane capabilities advertised by the health endpoint.</summary>
+/// <param name="Transport">Transport clients should use today.</param>
+/// <param name="QuicSupported">Whether the platform QUIC stack is usable.</param>
+/// <param name="QuicReason">MsQuic label, or why QUIC is unavailable.</param>
+public sealed record DataPlaneHealth(string Transport, bool QuicSupported, string QuicReason);
 
 /// <summary>Log category marker for the HTTP control API.</summary>
 public sealed class ControlApiLog
@@ -75,8 +88,14 @@ public static class DeviceEndpoints
     public static IResult Health(ServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        QuicSupportInfo quic = QuicSupport.Current;
         return Results.Json(
-            new HealthResponse("NyanDesk", options.Version, ProtocolConstants.VersionLabel, ServerTime.UtcNow.UtcDateTime),
+            new HealthResponse(
+                "NyanDesk",
+                options.Version,
+                ProtocolConstants.VersionLabel,
+                ServerTime.UtcNow.UtcDateTime,
+                new DataPlaneHealth("websocket", quic.IsSupported, quic.Reason)),
             ApiJson.Options);
     }
 

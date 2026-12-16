@@ -131,7 +131,8 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 
 ## 7. 已知边界
 
-- 数据面（ND-HS/2 握手、AES-256-GCM 帧、`/data`、`/relay`、输入/视频/光标）在 M3 已实现，帧序见 [M3 计划](M3-PLAN.md)；QUIC 直连仍为运行时探测后的回退项。
+- 数据面（ND-HS/2 握手、AES-256-GCM 帧、`/data`、`/relay`、输入/视频/光标）在 M3 已实现，帧序见 [M3 计划](M3-PLAN.md)。
+- `GET /api/v1/health` 的 `dataPlane` 字段暴露 `transport`、`quicSupported` 与 `quicReason`；服务器启动时同样探测 msquic。QUIC 数据面本身留待具备 libmsquic 的切片，当前统一走 WebSocket（`/data` 优先，必要时 `/relay`）。
 - PostgreSQL 17 持久化与 `.xlkey` 加密服务器密钥已实现；未配置 `NYANDESK_POSTGRES` 时回退 JSON 文件。
 - Web 后台、一次性链接、审计导出不在本切片。
 

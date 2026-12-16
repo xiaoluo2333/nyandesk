@@ -235,7 +235,11 @@ public sealed class MainWindow : Window
                 _serverStatus,
                 $"服务器可用 · {health.Product} {health.Version} · {health.Protocol}",
                 ShellPalette.Success);
+            string quic = health.QuicSupported
+                ? "QUIC 可用（当前仍走 WebSocket 数据面）"
+                : $"QUIC 不可用（{health.DataPlane?.QuicReason}）";
             AppendLog($"健康检查成功：{baseAddress} · 服务器时间 {health.ServerTimeUtc:u}");
+            AppendLog($"数据面 {health.DataPlaneTransport} · {quic}");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
             or ServerRequestException or UriFormatException)

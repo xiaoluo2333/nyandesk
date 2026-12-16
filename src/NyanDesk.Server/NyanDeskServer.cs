@@ -1,4 +1,5 @@
 using NyanDesk.Protocol;
+using NyanDesk.Protocol.Transport;
 using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Data;
@@ -79,6 +80,13 @@ public static class NyanDeskServer
 
         WebApplication app = builder.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
+        QuicSupportInfo quic = QuicSupport.Current;
+        app.Logger.LogInformation(
+            quic.IsSupported
+                ? "QUIC is available ({Reason}); the WebSocket data plane remains the default."
+                : "QUIC is unavailable ({Reason}); using the WebSocket data plane.",
+            quic.Reason);
 
         app.MapGet(DeviceEndpoints.HealthPath, DeviceEndpoints.Health);
         app.MapPost(DeviceEndpoints.RegisterPath, DeviceEndpoints.RegisterAsync);
