@@ -21,6 +21,8 @@
 | Microsoft.Windows.AI.MachineLearning | 2.5.96 | 平台 SDK 例外（Microsoft 许可） | Windows App SDK 2.7 传递的 AI 组件；M1 未启用任何 AI 功能 |
 | H.NotifyIcon.WinUI | 2.4.1 | MIT | 系统托盘图标 |
 | Avalonia / Avalonia.Desktop / Avalonia.Themes.Fluent | 12.2.1 | MIT | Linux 桌面壳（ADR-0006，仅 `NyanDesk.Shell.Linux`） |
+| Avalonia.Angle / Avalonia.Angle.Windows.Natives | 传递依赖 | BSD-3-Clause（nuspec 以文件形式携带许可证，人工核对为 ANGLE 的 BSD-3-Clause） | Avalonia 的 ANGLE 渲染后端（仅 Windows 目标，Linux 壳运行时不加载） |
+| Npgsql | 10.0.4 | PostgreSQL | 服务器 PostgreSQL 17 存储后端（`NyanDesk.Server`，未配置时回退 JSON） |
 | System.Drawing.Common | 传递依赖 | MIT | H.NotifyIcon 的图标转换依赖（仅 Windows） |
 | Microsoft.Win32.SystemEvents | 传递依赖 | MIT | System.Drawing.Common 依赖 | 否 |
 
