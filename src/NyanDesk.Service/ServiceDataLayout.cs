@@ -109,19 +109,23 @@ public static class ServiceDataLayout
         if (OperatingSystem.IsWindows())
         {
             EnsureWindowsAcl(root);
-            return;
         }
-
-        File.SetUnixFileMode(
-            root,
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
-            UnixFileMode.GroupRead | UnixFileMode.GroupExecute);
+        else
+        {
+            File.SetUnixFileMode(
+                root,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                UnixFileMode.GroupRead | UnixFileMode.GroupExecute);
+        }
 
         string secrets = GetSecretsDirectory(root);
         Directory.CreateDirectory(secrets);
-        File.SetUnixFileMode(
-            secrets,
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                secrets,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [SupportedOSPlatform("windows")]
