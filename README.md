@@ -44,6 +44,7 @@ M1 交付范围：
 - `NyanDesk.Capture`（C++20/MSVC）：M2 原生采集库；DXGI 显示器枚举与单帧捕获探针。
 - WiX v6 MSI 安装包：安装服务、桌面程序、协议注册与开始菜单快捷方式，支持标准卸载。
 - CI：GitHub Actions 双平台矩阵——Windows 全解决方案（构建、测试、许可证门禁）与 Linux（构建、测试、真实 PostgreSQL 17 服务容器）见 `.github/workflows/ci.yml`；推送 `v*` 标签自动构建 Linux 服务/服务器包与 Windows MSI 并发布 Release，见 `.github/workflows/release.yml`。
+- 最新发布：[v0.3.8-alpha-7f4cd5](https://github.com/xiaoluo2333/nyandesk/releases/tag/v0.3.8-alpha-7f4cd5)（MSI + Linux server/service）；人工验收项见 [Issues](https://github.com/xiaoluo2333/nyandesk/issues)。
 
 不包含：采集、编码、网络会话、UAC/安全桌面、文件/剪贴板/音频、Android/Web 客户端；Agent/SecureHelper 仅占位。
 

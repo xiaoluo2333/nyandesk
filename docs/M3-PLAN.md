@@ -45,3 +45,22 @@
 
 待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉。
 
+## 交付物（v0.3.8-alpha-7f4cd5）
+
+- Release：<https://github.com/xiaoluo2333/nyandesk/releases/tag/v0.3.8-alpha-7f4cd5>
+  - `NyanDesk-0.3.8-alpha-7f4cd5.msi`（Windows，WiX v6，服务 + WinUI 3 桌面）
+  - `nyandesk-server-0.3.8-alpha-7f4cd5.tar.gz`、`nyandesk-service-0.3.8-alpha-7f4cd5.tar.gz`（Linux）
+- 云桌面本地版本化产物：`dist_server/0.3.8-alpha-7f4cd5/`、`dist_linux/0.3.8-alpha-7f4cd5/`（各含 `provenance.json` 与 `sha256sums.txt`）。
+- 云桌面实测截图：`/workspace/nyandesk-assets/m3/linux-shell-m3.png`（Xvfb + 发布版服务器 + 发布版服务）：设备码 785-854-727、服务器 `0.3.8-alpha-7f4cd5` 可用、服务器密钥登录成功（掩码回显）、日志显示「数据面 websocket · QUIC 不可用（libmsquic 不可用）」、底部「需人工验收」提示。
+- CI：Windows（构建/测试/许可证门禁）与 Linux（构建/测试/PostgreSQL 17 服务容器/产物打包）均通过。
+
+## 人工验收与后续工作项
+
+- [#1 SAS 六位码人工比对](https://github.com/xiaoluo2333/nyandesk/issues/1)
+- [#2 Linux 采集预览、Wayland 注入与窗口置顶](https://github.com/xiaoluo2333/nyandesk/issues/2)
+- [#3 Windows MSI 安装/卸载与托盘视觉](https://github.com/xiaoluo2333/nyandesk/issues/3)
+- [#4 QUIC 数据面与 NAT 穿透（后续切片）](https://github.com/xiaoluo2333/nyandesk/issues/4)
+
+已知边界：会话状态仍保存在服务器内存（含审计落库），重启后需重新建会话；QUIC 仅做运行时探测与能力上报，数据面统一 WebSocket。
+
+
