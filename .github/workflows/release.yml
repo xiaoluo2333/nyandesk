@@ -46,8 +46,8 @@ jobs:
       - name: Publish artifacts
         run: |
           version="${{ steps.version.outputs.value }}"
-          ./build/server_build.sh --version "$version" --no-restore
-          ./build/linux_build.sh --version "$version" --no-restore
+          ./build/server_build.sh --version "$version"
+          ./build/linux_build.sh --version "$version"
           tar -C "dist_server/$version" -czf "nyandesk-server-$version.tar.gz" .
           tar -C "dist_linux/$version" -czf "nyandesk-service-$version.tar.gz" .
 

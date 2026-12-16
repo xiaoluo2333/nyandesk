@@ -143,6 +143,7 @@ Write-Host "Publishing NyanDesk $Version to $versionRoot" -ForegroundColor Cyan
 
 & $Dotnet publish (Join-Path $root 'src/NyanDesk.Service/NyanDesk.Service.csproj') `
     -c $Configuration `
+    -f 'net10.0-windows' `
     -r win-x64 `
     --self-contained true `
     -p:PublishSingleFile=false `
@@ -151,6 +152,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Service publish failed.' }
 
 & $Dotnet publish (Join-Path $root 'src/NyanDesk.Desktop/NyanDesk.Desktop.csproj') `
     -c $Configuration `
+    -f 'net10.0-windows10.0.19041.0' `
     -r win-x64 `
     --self-contained true `
     -p:WindowsAppSDKSelfContained=true `
