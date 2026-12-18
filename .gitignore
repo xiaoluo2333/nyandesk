@@ -47,3 +47,7 @@ spec_agent/.trae-html-share-packages/
 
 # Ad-hoc screenshots
 mmexport*.png
+
+# Web frontend
+web/node_modules/
+web/dist/

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%238b7cff'/%3E%3Cpath d='M6 11c0-2.6 2.7-4.6 6-4.6s6 2 6 4.6c0 1-.4 1.9-1 2.7M8.4 14.5c-1 .8-1.6 1.9-1.6 3 0 .6.4 1 1 1h8.4c.6 0 1-.4 1-1 0-1.1-.6-2.2-1.6-3' fill='none' stroke='%230b0916' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'nonce-nyandesk-bootstrap'; style-src 'self' 'nonce-nyandesk-bootstrap'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    />
+    <title>NyanDesk 喵桌</title>
+  </head>
+  <body>
+    <div id="app" class="app-root">
+      <div class="boot-screen" role="status" aria-live="polite">
+        <div class="boot-mark" aria-hidden="true"></div>
+        <p>正在加载 NyanDesk 界面…</p>
+      </div>
+    </div>
+    <noscript>NyanDesk Web UI 需要启用 JavaScript。</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

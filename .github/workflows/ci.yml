@@ -15,6 +15,38 @@ env:
   DOTNET_NOLOGO: '1'
 
 jobs:
+  web:
+    name: Web UI build, tests and npm license gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: web
+
+      - name: Licence gate
+        run: npm run licenses
+        working-directory: web
+
+      - name: Test
+        run: npm run test
+        working-directory: web
+
+      - name: Build
+        run: npm run build
+        working-directory: web
+
   windows:
     name: Windows build, test and license gate
     runs-on: windows-latest
@@ -71,6 +103,17 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Setup Node.js 22 for the web bundle
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build web UI
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          npm run build
 
       - name: Install libmsquic for the QUIC transport probe
         run: |
