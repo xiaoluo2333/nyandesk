@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NyanDesk.Integration.Tests"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NyanDesk.Shell.Linux", "src\NyanDesk.Shell.Linux\NyanDesk.Shell.Linux.csproj", "{EA8C44D5-8A0D-4E54-AE15-B268EC54EE31}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NyanDesk.Shell.Tests", "tests\NyanDesk.Shell.Tests\NyanDesk.Shell.Tests.csproj", "{981187F2-B205-4009-9498-5099E0FBF48E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -255,6 +257,18 @@ Global
 		{EA8C44D5-8A0D-4E54-AE15-B268EC54EE31}.Release|x64.Build.0 = Release|Any CPU
 		{EA8C44D5-8A0D-4E54-AE15-B268EC54EE31}.Release|x86.ActiveCfg = Release|Any CPU
 		{EA8C44D5-8A0D-4E54-AE15-B268EC54EE31}.Release|x86.Build.0 = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|x64.Build.0 = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Debug|x86.Build.0 = Debug|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|x64.ActiveCfg = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|x64.Build.0 = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|x86.ActiveCfg = Release|Any CPU
+		{981187F2-B205-4009-9498-5099E0FBF48E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -277,5 +291,6 @@ Global
 		{BBEF5FAE-C8E3-4D35-AAD9-1C844FD8674E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{36A0E8A2-650F-4B34-8641-46FCDA2013AD} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{EA8C44D5-8A0D-4E54-AE15-B268EC54EE31} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{981187F2-B205-4009-9498-5099E0FBF48E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

@@ -1180,6 +1180,87 @@ a:hover {
   }
 }
 
+/* ---------------------------------------------------------------- web kernel gate */
+
+.kernel-gate {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px 18px;
+}
+
+.kernel-panel {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(520px 220px at 12% 0%, rgba(139, 124, 255, 0.16), transparent 66%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.012));
+  box-shadow: var(--shadow-card);
+}
+
+.kernel-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.kernel-brand h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.kernel-brand p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.kernel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kernel-body h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.kernel-progress {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kernel-progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kernel-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--accent), var(--success));
+}
+
+.kernel-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--accent), var(--success));
+}
+
+.kernel-note {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -15,7 +15,8 @@
       "tests\\NyanDesk.Client.Tests\\NyanDesk.Client.Tests.csproj",
       "tests\\NyanDesk.Server.Tests\\NyanDesk.Server.Tests.csproj",
       "tests\\NyanDesk.Integration.Tests\\NyanDesk.Integration.Tests.csproj",
-      "tests\\NyanDesk.Service.Tests\\NyanDesk.Service.Tests.csproj"
+      "tests\\NyanDesk.Service.Tests\\NyanDesk.Service.Tests.csproj",
+      "tests\\NyanDesk.Shell.Tests\\NyanDesk.Shell.Tests.csproj"
     ]
   }
 }

@@ -30,8 +30,6 @@
     "Microsoft.Windows.SDK.BuildTools": "Platform-SDK-Exception",
     "Microsoft.Windows.SDK.NET.Ref": "Platform-SDK-Exception",
     "Microsoft.Windows.CsWinRT": "Platform-SDK-Exception",
-    "xunit.abstractions": "Apache-2.0",
-    "Avalonia.Angle.Windows.Natives": "BSD-3-Clause",
-    "Avalonia.Angle": "BSD-3-Clause"
+    "xunit.abstractions": "Apache-2.0"
   }
 }

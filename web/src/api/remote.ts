@@ -1,11 +1,15 @@
 import { ApiError } from "../types";
 import type {
   DeviceList,
-  RemoteClient,
+  LoginRequest,
+  NyanDeskTransport,
   ServerHealth,
+  TransportStatus,
   WebSession,
 } from "../types";
 import { requestJson, withNetworkError } from "./http";
+import { DIRECT_FIRST_CONNECTION_PLAN } from "./connectionPlan";
+import { uiVersion } from "../lib/version";
 
 interface SessionResponse {
   authenticated: boolean;
@@ -30,48 +34,121 @@ interface HealthResponse {
 
 const CSRF_HEADER = { "X-NyanDesk-Web": "1" };
 
-export function createRemoteClient(): RemoteClient {
+async function fetchSession(): Promise<WebSession | null> {
+  try {
+    const response = await withNetworkError(() =>
+      requestJson<SessionResponse>("/api/v1/web/session", {
+        headers: CSRF_HEADER,
+      }),
+    );
+    if (!response.authenticated) {
+      return null;
+    }
+    return {
+      authenticated: true,
+      deviceName: response.deviceName ?? "",
+      expiresAtUtc: response.expiresAtUtc ?? "",
+      serverVersion: response.serverVersion ?? "",
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function fetchHealth(): Promise<ServerHealth> {
+  return withNetworkError(async () => {
+    const response = await requestJson<HealthResponse>("/api/v1/health");
+    return {
+      url: window.location.origin,
+      reachable: true,
+      product: response.product,
+      version: response.version,
+      protocol: response.protocol,
+      serverTimeUtc: response.serverTimeUtc,
+      dataPlaneTransport: response.dataPlane?.transport,
+      quicSupported: response.dataPlane?.quicSupported,
+      quicReason: response.dataPlane?.quicReason,
+    } satisfies ServerHealth;
+  });
+}
+
+function buildStatus(session: WebSession | null, health: ServerHealth | null): TransportStatus {
   return {
-    mode: "remote",
-
-    async session() {
-      try {
-        const response = await withNetworkError(() =>
-          requestJson<SessionResponse>("/api/v1/web/session", {
-            headers: CSRF_HEADER,
-          }),
-        );
-        if (!response.authenticated) {
-          return null;
-        }
-        return {
-          authenticated: true,
-          deviceName: response.deviceName ?? "",
-          expiresAtUtc: response.expiresAtUtc ?? "",
-          serverVersion: response.serverVersion ?? "",
-        } satisfies WebSession;
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          return null;
-        }
-        throw error;
-      }
+    app: {
+      version: health?.version ?? session?.serverVersion ?? "—",
+      platform: "web",
+      uiVersion: uiVersion(),
+      dataDirectory: "—",
+      socketPath: "—",
+      webRoot: window.location.origin,
     },
+    service: {
+      connected: session !== null,
+      error: session === null ? "尚未登录远程服务器。" : undefined,
+    },
+    login: {
+      loggedIn: session !== null,
+      serverUrl: session ? `${window.location.origin}/` : undefined,
+      updatedAtUtc: session?.expiresAtUtc,
+    },
+    session,
+    health,
+  };
+}
 
-    login(deviceName, serverKey) {
-      return withNetworkError(async () => {
-        const response = await requestJson<LoginResponse>("/api/v1/auth/web-login", {
+/** Transport adapter for the browser remote console hosted by NyanDesk.Server. */
+export function createRemoteTransport(): NyanDeskTransport {
+  const getStatus = async (): Promise<TransportStatus> => {
+    const session = await fetchSession();
+    if (!session) {
+      return buildStatus(null, null);
+    }
+
+    try {
+      return buildStatus(session, await fetchHealth());
+    } catch (error) {
+      const health: ServerHealth = {
+        url: window.location.origin,
+        reachable: false,
+        error: error instanceof Error ? error.message : "服务器健康检查失败。",
+      };
+      return buildStatus(session, health);
+    }
+  };
+
+  return {
+    kind: "remote",
+    requiresWebKernel: true,
+    connectionPlan: DIRECT_FIRST_CONNECTION_PLAN,
+
+    getStatus,
+
+    checkHealth: () => fetchHealth(),
+
+    async login(request: LoginRequest) {
+      const response = await withNetworkError(() =>
+        requestJson<LoginResponse>("/api/v1/auth/web-login", {
           method: "POST",
           headers: CSRF_HEADER,
-          body: { deviceName, serverKey },
-        });
-        return {
-          authenticated: true,
-          deviceName: response.deviceName,
-          expiresAtUtc: response.expiresAtUtc,
-          serverVersion: response.serverVersion,
-        } satisfies WebSession;
-      });
+          body: { deviceName: request.deviceName, serverKey: request.serverKey },
+        }),
+      );
+      const session: WebSession = {
+        authenticated: true,
+        deviceName: response.deviceName,
+        expiresAtUtc: response.expiresAtUtc,
+        serverVersion: response.serverVersion,
+      };
+      let health: ServerHealth | null = null;
+      try {
+        health = await fetchHealth();
+      } catch {
+        // The session is valid even when the follow-up health probe fails.
+      }
+      return buildStatus(session, health);
     },
 
     async logout() {
@@ -82,25 +159,13 @@ export function createRemoteClient(): RemoteClient {
           body: {},
         }),
       );
+      return buildStatus(null, null);
     },
 
-    devices: () => withNetworkError(() => requestJson<DeviceList>("/api/v1/devices")),
+    getDevices: () => withNetworkError(() => requestJson<DeviceList>("/api/v1/devices")),
 
-    health() {
-      return withNetworkError(async () => {
-        const response = await requestJson<HealthResponse>("/api/v1/health");
-        return {
-          url: window.location.origin,
-          reachable: true,
-          product: response.product,
-          version: response.version,
-          protocol: response.protocol,
-          serverTimeUtc: response.serverTimeUtc,
-          dataPlaneTransport: response.dataPlane?.transport,
-          quicSupported: response.dataPlane?.quicSupported,
-          quicReason: response.dataPlane?.quicReason,
-        } satisfies ServerHealth;
-      });
+    async openExternal(url) {
+      window.open(url, "_blank", "noopener,noreferrer");
     },
   };
 }

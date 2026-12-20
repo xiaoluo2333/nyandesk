@@ -1,18 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>NyanDesk.Shell.Linux</RootNamespace>
     <AssemblyName>NyanDesk.Shell.Linux</AssemblyName>
-    <Description>NyanDesk Linux desktop shell (Avalonia): local service status, server connection and login.</Description>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <Description>NyanDesk Linux desktop host: serves the shared web UI over a loopback bridge and shows it in a native WebKitGTK window.</Description>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Avalonia" />
-    <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\NyanDesk.Client\NyanDesk.Client.csproj" />
@@ -21,7 +14,11 @@
     <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <AvaloniaResource Include="Assets\NyanDesk.png" />
+  <!-- The built bundle is copied next to the host so a deployed artifact is self-contained. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\web\dist\index.html')">
+    <Content Include="$(MSBuildThisFileDirectory)..\..\web\dist\**\*"
+             LinkBase="web"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

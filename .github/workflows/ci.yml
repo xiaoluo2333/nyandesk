@@ -135,7 +135,7 @@ jobs:
           ./build/server_build.sh --version "$version"
           ./build/linux_build.sh --version "$version"
           tar -C "dist_server/$version" -czf "nyandesk-server-$version.tar.gz" .
-          tar -C "dist_linux/$version" -czf "nyandesk-service-$version.tar.gz" .
+          tar -C "dist_linux/$version" -czf "nyandesk-linux-$version.tar.gz" .
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -143,5 +143,5 @@ jobs:
           name: linux-artifacts
           path: |
             nyandesk-server-*.tar.gz
-            nyandesk-service-*.tar.gz
+            nyandesk-linux-*.tar.gz
           retention-days: 14

@@ -4,14 +4,14 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥。Linux 服务宿主、IPC、桌面壳（Avalonia）与 nd/1 控制面协议（客户端/服务端）已完成。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 ## 平台
 
 | 平台 | 角色 | 技术 |
 |---|---|---|
 | Windows 10/11 | 被控端 + 主控端 | WinUI 3 / Windows App SDK、.NET 10 |
-| Linux（x64） | 被控端服务宿主（M1/M2） | .NET 10 + systemd；IPC 走 Unix 域套接字；桌面壳待定 |
+| Linux（x64） | 被控端服务宿主 + 桌面宿主 | .NET 10 + systemd；IPC 走 Unix 域套接字；桌面宿主为 GTK3/WebKit2GTK + 共享 TypeScript 前端 |
 | Android 12+ | 仅主控（M4） | .NET MAUI |
 | Web | 主控/查看（M4） | TypeScript + WebCodecs + WebTransport |
 | 服务器 | 信令 / 中转 / STUN/TURN / Web 托管（M3） | ASP.NET Core 10、QUIC |
@@ -24,7 +24,7 @@
 |---|---|---|
 | C# / .NET 10 | 是（61 个源文件） | `NyanDesk.Core`（设备身份、9 位设备码、服务器密钥策略/DPAPI 存储）、`NyanDesk.Ipc`（命名管道/HMAC/ACL）、`NyanDesk.Service`（Windows 服务）、`NyanDesk.Desktop`（WinUI 3 壳、首页/设备/设置、托盘、单实例、协议激活）、测试项目 |
 | C++20 / MSVC | 是（M2-1，3 个源文件） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、`NyanDesk.CaptureProbe` CLI；尚未接入 MSI/桌面预览 |
-| TypeScript | 否（0 个文件） | Web 主控/查看按 Spec 属 M4，尚未开始 |
+| TypeScript | 是（`web/`） | 共享 Web UI（TypeScript + Vite）：Linux 宿主内嵌与纯 Web 远程控制台共用同一份构建产物；通过统一传输接口访问后端 |
 | 纯 C / MFC / ATL / C++/CLI | 否 | 未使用；Windows API 通过 C# P/Invoke 与 C++/Win32/COM 调用，UI 为 WinUI 3 而非 MFC |
 
 `NyanDesk.Agent` 与 `NyanDesk.SecureHelper` 目前仅为占位进程（`--describe`），不包含采集/输入实现。
@@ -99,15 +99,29 @@ msiexec /x ".\dist_windows\<version>\installer\NyanDesk-<version>.msi"
 
 MSI 安装到 `%ProgramFiles%\NyanDesk\desktop` 与 `%ProgramFiles%\NyanDesk\service`，注册 `NyanDesk` 服务（LocalSystem、自动启动）、`nyandesk://` / `xlrd://` 协议与开始菜单快捷方式。卸载默认保留 `%ProgramData%\NyanDesk`（设备身份与服务器密钥），彻底清除需手动删除该目录。
 
-Linux（服务宿主与共享库；WinUI 桌面壳不在 Linux 构建范围内）：
+Linux（服务宿主、桌面宿主与共享库；WinUI 桌面壳不在 Linux 构建范围内）：
 
 ```bash
 # 只构建/测试跨平台项目（不含 WinUI 与原生采集）
 dotnet build NyanDesk.Linux.slnf -c Debug
 dotnet test NyanDesk.Linux.slnf -c Debug
 
-# 发布服务到 dist_linux/<version>/service（--dev 允许脏工作区，provenance 标记 gitDirty=true）
+# 前端产物（宿主与服务端共用同一份 web/dist）
+./build/web_build.sh --no-install
+
+# 发布服务与桌面宿主到 dist_linux/<version>/{service,host}
+# （--dev 允许脏工作区，provenance 标记 gitDirty=true）
 DOTNET=$HOME/.dotnet/dotnet ./build/linux_build.sh --dev --version 0.0.1-alpha-<6位哈希>
+```
+
+产物目录结构（按版本目录隔离，禁止直接写到 `dist_linux/` 根）：
+
+```text
+dist_linux/<version>/
+├─ service/                 NyanDesk.Service（自包含）
+├─ host/                    NyanDesk.Shell.Linux（自包含）+ web/ 前端产物
+├─ provenance.json
+└─ sha256sums.txt
 ```
 
 运行与诊断（普通用户即可，无需 root）：
@@ -138,13 +152,20 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 - 设置 `NYANDESK_POSTGRES=<连接串>` 切换到 PostgreSQL 17 存储（启动时自动迁移）；未设置时使用 `devices.json` 与 `audit.jsonl`。
 - 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
-Linux 桌面壳（Avalonia，需先启动本地服务）：
+Linux 桌面宿主（.NET + GTK3/WebKit2GTK，不使用 Electron；需先启动本地服务）：
 
 ```bash
+# 运行系统依赖：libgtk-3-0、libwebkit2gtk-4.1-0（Debian/Ubuntu）
+# 开发运行
 dotnet run --project src/NyanDesk.Shell.Linux
+# 发布版
+./dist_linux/<version>/host/NyanDesk.Shell.Linux --no-window --print-url   # 仅回环 Web UI
+./dist_linux/<version>/host/NyanDesk.Shell.Linux                          # 原生 WebKitGTK 窗口
 ```
 
-- 壳层通过 Unix 域套接字读取设备码与登录态，并用共享客户端探测云端 `health`；不读取私钥。
+- 宿主在 `127.0.0.1` 随机端口启动 Kestrel，只提供打包的 `web/` 前端并注入一次性 bootstrap 令牌；桥接 API 复用 `NyanDesk.Core` / `NyanDesk.Ipc` / `NyanDesk.Client`，不读取私钥，服务器密钥只交给本地服务。
+- 前端与纯 Web 版共用同一份 `web/dist`，通过 `web/src/api/transport.ts` 的统一传输接口选择适配器：Linux 宿主走本地桥接，纯 Web 走同源 HTTP。前端不包含远程内核逻辑；纯 Web 版进入时先按版本下载/缓存“代码包”（`web/src/kernel/webKernel.ts`，Cache API，版本变化自动失效），Linux 版跳过该步骤。
+- 会话连接路径在传输抽象中固定为「直连优先、中继兜底」：优先 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 的代码包内核在浏览器本地执行，Linux 继续由 .NET 宿主调用内核（Linux 宿主不加载 Web 内核）。云端只承担发现/信令与中继兜底，不承载业务逻辑。
 - 「需人工验收」标记：托盘常驻、Wayland 窗口置顶、Linux 采集预览；未验证功能不会在 UI 中禁用。
 
 原生采集（M2，需要 Visual Studio C++ 工具链与 CMake）：

@@ -99,24 +99,66 @@ export class ApiError extends Error {
   }
 }
 
-/** Loopback bridge exposed by the Linux host process. */
-export interface HostClient {
-  readonly mode: "host";
-  status(): Promise<HostStatus>;
-  checkHealth(url: string): Promise<ServerHealth>;
-  login(url: string, serverKey: string): Promise<ServerLoginState>;
-  logout(): Promise<ServerLoginState>;
+/** Where the shared web UI is deployed. Only the transport adapter changes. */
+export type DeploymentKind = "host" | "remote";
+
+/** Credentials for the unified server-key login operation. */
+export interface LoginRequest {
+  serverKey: string;
+  /** Server URL used by the local host bridge. */
+  serverUrl?: string;
+  /** Device name used by the browser remote console. */
+  deviceName?: string;
+}
+
+/** Data-plane path for a remote session. Direct P2P is always attempted first. */
+export type DataPlaneMode = "direct" | "relay";
+
+export interface DataPlaneCandidate {
+  mode: DataPlaneMode;
+  /** Relay only forwards ciphertext and never decrypts payloads. */
+  zeroKnowledge: boolean;
+  label: string;
+}
+
+/** Ordered connection plan shared by every deployment: direct first, relay fallback. */
+export interface ConnectionPlan {
+  candidates: readonly DataPlaneCandidate[];
+  directFirst: true;
+  relayFallback: true;
+}
+
+/** Unified backend snapshot returned by both transport adapters. */
+export interface TransportStatus {
+  app: HostAppInfo;
+  service: ServiceState;
+  login: ServerLoginState;
+  session: WebSession | null;
+  health: ServerHealth | null;
+}
+
+/**
+ * Single boundary between the shared UI and its backend. The local host adapter
+ * talks to the loopback bridge (which in turn calls the .NET service over IPC),
+ * while the browser adapter talks to the remote server over same-origin HTTP.
+ * No page or component is allowed to call fetch directly.
+ */
+export interface NyanDeskTransport {
+  readonly kind: DeploymentKind;
+  /** Browser deployments download the web-language kernel package; the local host does not. */
+  readonly requiresWebKernel: boolean;
+  /** Session data-plane path: direct P2P first, zero-knowledge relay only on fallback. */
+  readonly connectionPlan: ConnectionPlan;
+  /** Reads the current deployment status. */
+  getStatus(): Promise<TransportStatus>;
+  /** Probes server health; the host adapter uses serverUrl, the browser adapter its own origin. */
+  checkHealth(serverUrl?: string): Promise<ServerHealth>;
+  /** Logs in with the server key; host persists via local service, browser creates a session. */
+  login(request: LoginRequest): Promise<TransportStatus>;
+  /** Logs out of the server key (host) or web session (browser). */
+  logout(): Promise<TransportStatus>;
+  /** Lists registered devices for the remote console (the host reports its local device). */
+  getDevices(): Promise<DeviceList>;
+  /** Opens an external URL using the deployment-appropriate mechanism. */
   openExternal(url: string): Promise<void>;
 }
-
-/** Same-origin control-plane API exposed by NyanDesk.Server under /app/. */
-export interface RemoteClient {
-  readonly mode: "remote";
-  session(): Promise<WebSession | null>;
-  login(deviceName: string, serverKey: string): Promise<WebSession>;
-  logout(): Promise<void>;
-  devices(): Promise<DeviceList>;
-  health(): Promise<ServerHealth>;
-}
-
-export type NyanDeskClient = HostClient | RemoteClient;

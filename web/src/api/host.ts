@@ -1,10 +1,13 @@
 import type {
-  HostClient,
+  DeviceList,
   HostStatus,
+  LoginRequest,
+  NyanDeskTransport,
   ServerHealth,
-  ServerLoginState,
+  TransportStatus,
 } from "../types";
 import { requestJson, withNetworkError } from "./http";
+import { DIRECT_FIRST_CONNECTION_PLAN } from "./connectionPlan";
 
 const TIMEOUT_MS = 10_000;
 
@@ -32,17 +35,74 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   }
 }
 
-export function createHostClient(): HostClient {
+function toStatus(status: HostStatus): TransportStatus {
   return {
-    mode: "host",
-    status: () => withNetworkError(() => call<HostStatus>("/status")),
-    checkHealth: (url) =>
-      withNetworkError(() => call<ServerHealth>("/server/health", { url })),
-    login: (url, serverKey) =>
-      withNetworkError(() => call<ServerLoginState>("/login", { url, serverKey })),
-    logout: () => withNetworkError(() => call<ServerLoginState>("/logout", {})),
+    app: status.app,
+    service: status.service,
+    login: status.login,
+    session: null,
+    health: status.health,
+  };
+}
+
+/** Transport adapter for the Linux desktop host's loopback bridge. */
+export function createHostTransport(): NyanDeskTransport {
+  const getStatus = (): Promise<TransportStatus> =>
+    withNetworkError(async () => toStatus(await call<HostStatus>("/status")));
+
+  return {
+    kind: "host",
+    requiresWebKernel: false,
+    connectionPlan: DIRECT_FIRST_CONNECTION_PLAN,
+
+    getStatus,
+
+    checkHealth(serverUrl) {
+      if (!serverUrl) {
+        return Promise.reject(new Error("缺少服务器地址。"));
+      }
+      return withNetworkError(() => call<ServerHealth>("/server/health", { url: serverUrl }));
+    },
+
+    async login(request: LoginRequest) {
+      if (!request.serverUrl) {
+        throw new Error("缺少服务器地址。");
+      }
+      await withNetworkError(() => call("/login", {
+        url: request.serverUrl,
+        serverKey: request.serverKey,
+      }));
+      return getStatus();
+    },
+
+    async logout() {
+      await withNetworkError(() => call("/logout", {}));
+      return getStatus();
+    },
+
+    async getDevices(): Promise<DeviceList> {
+      const status = await getStatus();
+      const identity = status.service.identity;
+      if (!identity) {
+        return { count: 0, devices: [] };
+      }
+      return {
+        count: 1,
+        devices: [
+          {
+            deviceCode: identity.deviceCode,
+            deviceCodeDisplay: identity.deviceCodeDisplay,
+            deviceName: "本机",
+            platform: status.app.platform,
+            fingerprint: identity.fingerprint,
+            registeredAtUtc: "",
+          },
+        ],
+      };
+    },
+
     async openExternal(url) {
-      await withNetworkError(() => call<{ opened: boolean }>("/open-external", { url }));
+      await withNetworkError(() => call("/open-external", { url }));
     },
   };
 }

@@ -31,6 +31,18 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Setup Node.js 22 for the web bundle
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build web UI
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          npm run licenses
+          npm run build
+
       - name: Resolve version
         id: version
         run: |
@@ -49,7 +61,7 @@ jobs:
           ./build/server_build.sh --version "$version"
           ./build/linux_build.sh --version "$version"
           tar -C "dist_server/$version" -czf "nyandesk-server-$version.tar.gz" .
-          tar -C "dist_linux/$version" -czf "nyandesk-service-$version.tar.gz" .
+          tar -C "dist_linux/$version" -czf "nyandesk-linux-$version.tar.gz" .
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -57,7 +69,7 @@ jobs:
           name: linux-artifacts
           path: |
             nyandesk-server-*.tar.gz
-            nyandesk-service-*.tar.gz
+            nyandesk-linux-*.tar.gz
           if-no-files-found: error
 
   windows:

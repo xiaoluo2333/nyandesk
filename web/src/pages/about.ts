@@ -60,6 +60,7 @@ export function renderAbout(app: App): HTMLElement {
   stack.appendChild(
     kv([
       ["前端", "TypeScript + Vite；无运行时框架依赖，无 CDN"],
+      ["连接路径", "优先 P2P 直连；仅直连失败时回落零知识中继（只转发密文）"],
       ["Linux 宿主", ".NET 10 + Gtk3/WebKitGTK WebView（P/Invoke），不使用 Electron"],
       ["Windows", "WinUI 3 / Windows App SDK（Windows 端保持原生 UI，共用核心代码）"],
       ["共享代码", "NyanDesk.Core / Ipc / Protocol / Client（C#）"],

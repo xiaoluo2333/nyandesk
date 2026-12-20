@@ -44,7 +44,7 @@
 | `NyanDesk.Client` | net10.0 | 是 | 控制面客户端：签名请求、服务器密钥登录、信令 WebSocket |
 | `NyanDesk.Server` | net10.0 | 是 | ASP.NET Core 控制面：health、设备注册、服务器密钥登录、`/signal` |
 | `NyanDesk.Service` | net10.0;net10.0-windows | 是 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
-| `NyanDesk.Shell.Linux` | net10.0 | 是（Avalonia） | Linux 桌面壳：本地服务状态、设备码、服务器健康检查与登录 |
+| `NyanDesk.Shell.Linux` | net10.0 | 是（GTK3/WebKit2GTK + Web 前端） | Linux 桌面宿主：回环 Kestrel 桥接 + 原生 WebView，复用 Core/IPC/Client |
 | `NyanDesk.Desktop` | net10.0-windows10.0.19041.0 | 否（WinUI 3） | 壳、导航、托盘、单实例、协议激活 |
 | `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
 | `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
@@ -65,12 +65,22 @@
 | 服务宿主 | `IHost` 生命周期 | `AddWindowsService()` | 控制台宿主 + systemd unit（`Type=simple`） |
 | 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
 | 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
-| 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | Avalonia（`NyanDesk.Shell.Linux`，见 ADR-0006） |
+| 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | GTK3 + WebKit2GTK + 共享 `web/dist`（`NyanDesk.Shell.Linux`，见 ADR-0006） |
 | 屏幕采集 | `NyanDesk.Capture` | DXGI/WGC/GDI | 未实现；PipeWire/X11 方案需单独立项 |
+
+### 共享 Web 前端与传输边界（2026-12-21）
+
+- 纯 Web 版与 Linux 版使用完全相同的 `web/dist` 构建产物，不维护第二套页面。
+- 前端只通过 `web/src/api/transport.ts` 的 `NyanDeskTransport` 访问后端；页面与组件不直接调用 `fetch`。
+  - Linux 宿主适配器 `createHostTransport()`：调用回环 Kestrel 桥接 `/host/api/*`，由 .NET 宿主复用 Core/IPC/Client 调用本地服务与 Windows 内核代码。
+  - 纯 Web 适配器 `createRemoteTransport()`：同源调用 `/api/v1/*`，由浏览器直接连接远程后端。
+- 前端不包含“远程内核”逻辑；纯 Web 版进入时由 `web/src/kernel/webKernel.ts` 提示下载“代码包”（网页语言实现的内核资源），使用按版本命名的 Cache Storage 缓存，下载完成后进度归零并自动刷新；刷新后直接复用缓存，版本升级时旧缓存失效并重新下载。Linux 宿主 `requiresWebKernel=false`，跳过该步骤。
+- 连接路径在 `NyanDeskTransport.connectionPlan` 中统一表达为「直连优先、中继兜底」：先尝试 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 版正常情况下在浏览器本地运行缓存内核，不经过远程后端；Linux 版由 .NET 宿主调用 Windows 内核，同样优先直连，且不得加载 Web 内核。云端只做发现/信令与中继兜底，不承担业务逻辑。
+- 待后续切片：服务端托管 `/app/` 静态前端与纯 Web 会话/设备/代码包清单端点（当前 `NyanDesk.Server` 仅提供控制面 API，纯 Web 前端已按该契约就绪）。
 
 ## 5. 未决问题（动手前需要确认）
 
-1. **Linux 桌面壳技术选型**：已决定采用 Avalonia（MIT），见 [ADR-0006](adr/0006-linux-desktop-shell.md)；实现为 `NyanDesk.Shell.Linux`。依赖登记与 NOTICE/SBOM 更新仍需补齐。
+1. **Linux 桌面壳技术选型**：已改为 GTK3 + WebKit2GTK 原生宿主 + 共享 Web 前端，见 [ADR-0006](adr/0006-linux-desktop-shell.md)；Avalonia 依赖已移除。系统库 GTK3/WebKit2GTK 不随产物分发，NOTICE 已登记。
 2. **Linux 采集/输入**：PipeWire（屏幕捕获 portal）或 X11 XShm；Wayland 下输入注入受限。属 M2 范围，本次不做。
 3. **服务器存储**：Spec 指定 PostgreSQL 17；云端首切片可用 JSON/SQLite 开发存储，接口保持可替换。
 4. **Linux 安装形态**：Spec §28.1 要求单文件自解压安装器；本次先产出 `dist_linux/<version>/` + systemd unit + 安装脚本，单文件安装器后续补齐。

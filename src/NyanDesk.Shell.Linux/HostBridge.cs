@@ -1,0 +1,571 @@
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.FileProviders;
+using NyanDesk.Client;
+using NyanDesk.Core.Devices;
+using NyanDesk.Core.Servers;
+using NyanDesk.Ipc;
+
+namespace NyanDesk.Shell.Linux;
+
+/// <summary>Options for <see cref="HostBridge"/>.</summary>
+public sealed record HostBridgeOptions
+{
+    /// <summary>Directory that contains the built web bundle (<c>index.html</c>).</summary>
+    public required string WebRoot { get; init; }
+
+    /// <summary>Product version reported to the UI.</summary>
+    public required string Version { get; init; }
+
+    /// <summary>Web bundle version reported to the UI.</summary>
+    public string? UiVersion { get; init; }
+
+    /// <summary>Loopback port; 0 lets the OS assign one.</summary>
+    public int Port { get; init; }
+
+    /// <summary>Enables verbose logging.</summary>
+    public bool Debug { get; init; }
+
+    /// <summary>Optional IPC endpoint override; defaults to <see cref="IpcServerEndpoint.Resolve"/>.</summary>
+    public IpcServerEndpoint? IpcEndpoint { get; init; }
+}
+
+/// <summary>
+/// Loopback HTTP bridge between the bundled web UI and the local service. It serves
+/// the static bundle, injects a single-use bootstrap token, and translates a small
+/// JSON API into IPC calls. Secrets stay in the service: the bridge never sees the
+/// device private key or a plaintext server key.
+/// </summary>
+public sealed class HostBridge : IAsyncDisposable
+{
+    /// <summary>Path of the injected bootstrap script.</summary>
+    public const string BootstrapPath = "/host/api/bootstrap.js";
+
+    /// <summary>Base path of the bridge API.</summary>
+    public const string ApiBase = "/host/api";
+
+    /// <summary>Header that carries the loopback token.</summary>
+    public const string TokenHeader = "X-NyanDesk-Host-Token";
+
+    private const int MaxBodyBytes = 8 * 1024;
+    private const string ContentSecurityPolicy =
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
+        "form-action 'self'; frame-ancestors 'none'";
+
+    private readonly WebApplication _app;
+    private readonly HostBridgeOptions _options;
+    private readonly string _token;
+    private readonly byte[] _tokenBytes;
+    private readonly string _indexHtml;
+
+    private string _authority = string.Empty;
+
+    private HostBridge(WebApplication app, HostBridgeOptions options, string token)
+    {
+        _app = app;
+        _options = options;
+        _token = token;
+        _tokenBytes = Encoding.UTF8.GetBytes(token);
+        _indexHtml = InjectBootstrap(
+            File.ReadAllText(Path.Combine(options.WebRoot, "index.html")),
+            $"{ApiBase}/bootstrap.js");
+    }
+
+    /// <summary>Base URL of the started bridge, e.g. <c>http://127.0.0.1:41234/</c>.</summary>
+    public Uri Url { get; private set; } = new("http://127.0.0.1/");
+
+    /// <summary>Starts the bridge; the caller owns the returned instance.</summary>
+    public static async Task<HostBridge> StartAsync(
+        HostBridgeOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.WebRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Version);
+
+        string token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            Args = [],
+            ApplicationName = typeof(HostBridge).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+        });
+
+        builder.Logging.ClearProviders();
+        builder.Logging.SetMinimumLevel(options.Debug ? LogLevel.Debug : LogLevel.Warning);
+        builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
+
+        builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            kestrel.AddServerHeader = false;
+            kestrel.Listen(IPAddress.Loopback, options.Port);
+        });
+
+        WebApplication app = builder.Build();
+        var bridge = new HostBridge(app, options, token);
+        bridge.MapEndpoints();
+
+        await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        bridge.ResolveUrl();
+        return bridge;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await _app.StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        await _app.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private void ResolveUrl()
+    {
+        string? address = _app.Services.GetRequiredService<IServer>()?
+            .Features.Get<IServerAddressesFeature>()?
+            .Addresses
+            .FirstOrDefault();
+
+        address ??= _app.Urls.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(address) || !Uri.TryCreate(address, UriKind.Absolute, out Uri? url))
+        {
+            throw new InvalidOperationException("The loopback bridge did not report a listen address.");
+        }
+
+        Url = new Uri(url.GetLeftPart(UriPartial.Authority) + "/");
+        _authority = url.Authority;
+    }
+
+    private void MapEndpoints()
+    {
+        _app.Use(async (context, next) =>
+        {
+            IHeaderDictionary headers = context.Response.Headers;
+            headers["X-Content-Type-Options"] = "nosniff";
+            headers["Referrer-Policy"] = "no-referrer";
+            headers["X-Frame-Options"] = "DENY";
+            headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            headers["Cross-Origin-Embedder-Policy"] = "require-corp";
+            await next(context).ConfigureAwait(false);
+        });
+
+        var fileProvider = new PhysicalFileProvider(_options.WebRoot);
+        _app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = fileProvider,
+            ContentTypeProvider = new FileExtensionContentTypeProvider(),
+            OnPrepareResponse = static context =>
+            {
+                context.Context.Response.Headers["Cache-Control"] = "no-cache";
+            },
+        });
+
+        _app.MapGet("/", ServeIndex);
+        _app.MapGet("/index.html", ServeIndex);
+        _app.MapGet("/host/api/bootstrap.js", ServeBootstrap);
+        _app.MapGet($"{ApiBase}/status", (Delegate)HandleStatusAsync);
+        _app.MapPost($"{ApiBase}/server/health", (Delegate)HandleHealthAsync);
+        _app.MapPost($"{ApiBase}/login", (Delegate)HandleLoginAsync);
+        _app.MapPost($"{ApiBase}/logout", (Delegate)HandleLogoutAsync);
+        _app.MapPost($"{ApiBase}/open-external", (Delegate)HandleOpenExternalAsync);
+    }
+
+    private static string InjectBootstrap(string html, string scriptPath)
+    {
+        int head = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        string tag = $"    <script src=\"{scriptPath}\"></script>\n  ";
+        return head < 0 ? tag + html : string.Concat(html.AsSpan(0, head), tag, html.AsSpan(head));
+    }
+
+    private IResult ServeIndex(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: false) is { } rejection)
+        {
+            return rejection;
+        }
+
+        context.Response.Headers["Cache-Control"] = "no-store";
+        context.Response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
+        context.Response.ContentType = "text/html; charset=utf-8";
+        return Results.Text(_indexHtml, "text/html; charset=utf-8");
+    }
+
+    private IResult ServeBootstrap(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: false) is { } rejection)
+        {
+            return rejection;
+        }
+
+        string payload = JsonSerializer.Serialize(
+            new HostBootstrapView(
+                "host",
+                _token,
+                _options.Version,
+                _options.UiVersion ?? _options.Version,
+                ApiBase),
+            HostBridgeJsonContext.Default.HostBootstrapView);
+
+        context.Response.Headers["Cache-Control"] = "no-store";
+        return Results.Text(
+            $"window.__NYANDESK_HOST__ = Object.freeze({payload});\n",
+            "text/javascript; charset=utf-8");
+    }
+
+    private async Task<IResult> HandleStatusAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        return Json(await BuildStatusAsync(context.RequestAborted).ConfigureAwait(false),
+            HostBridgeJsonContext.Default.HostStatusView);
+    }
+
+    private async Task<HostStatusView> BuildStatusAsync(CancellationToken cancellationToken)
+    {
+        var app = new HostAppView(
+            _options.Version,
+            OperatingSystem.IsWindows() ? "windows" : "linux",
+            _options.UiVersion ?? _options.Version,
+            ShellPaths.ResolveDataDirectory(),
+            ShellPaths.ResolveIpcAddress(),
+            _options.WebRoot);
+
+        HostServiceView service;
+        var login = new HostLoginView(false, null, null, null, null);
+
+        try
+        {
+            await using IpcClientConnection connection = await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            IdentityResultPayload identity = await connection.GetIdentityAsync(cancellationToken).ConfigureAwait(false);
+
+            HostDeviceView device = MapIdentity(identity);
+            service = new HostServiceView(true, null, device);
+
+            ServerLoginStatePayload state = await connection
+                .GetServerLoginStateAsync(cancellationToken)
+                .ConfigureAwait(false);
+            login = MapLogin(state);
+        }
+        catch (Exception ex) when (IsServiceFailure(ex))
+        {
+            service = new HostServiceView(false, DescribeServiceFailure(ex), null);
+        }
+
+        return new HostStatusView(app, service, login, null);
+    }
+
+    private async Task<IResult> HandleHealthAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostHealthRequest? body = await ReadBodyAsync(context, HostBridgeJsonContext.Default.HostHealthRequest)
+            .ConfigureAwait(false);
+        if (body?.Url is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "缺少服务器地址。");
+        }
+
+        ServerEndpointError endpointError = ServerEndpoint.Validate(body.Url, out Uri? endpoint);
+        if (endpointError != ServerEndpointError.None || endpoint is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_url", DescribeEndpointError(endpointError));
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        try
+        {
+            using var identity = new DeviceIdentityService(new EphemeralIdentityStore());
+            await using var client = new NyanDeskServerClient(endpoint, identity);
+            ServerHealth health = await client.GetHealthAsync(timeout.Token).ConfigureAwait(false);
+            return Json(new HostHealthView(
+                endpoint.ToString(),
+                true,
+                health.Product,
+                health.Version,
+                health.Protocol,
+                health.ServerTimeUtc,
+                health.DataPlaneTransport,
+                health.QuicSupported,
+                health.DataPlane?.QuicReason,
+                null),
+                HostBridgeJsonContext.Default.HostHealthView);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException
+            or ServerRequestException or JsonException)
+        {
+            return Json(new HostHealthView(
+                endpoint.ToString(),
+                false,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                DescribeProbeFailure(ex)),
+                HostBridgeJsonContext.Default.HostHealthView);
+        }
+    }
+
+    private async Task<IResult> HandleLoginAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostLoginRequest? body = await ReadBodyAsync(context, HostBridgeJsonContext.Default.HostLoginRequest)
+            .ConfigureAwait(false);
+        if (body?.Url is null || string.IsNullOrWhiteSpace(body.ServerKey))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "服务器地址与服务器密钥均为必填。");
+        }
+
+        ServerEndpointError endpointError = ServerEndpoint.Validate(body.Url, out Uri? endpoint);
+        if (endpointError != ServerEndpointError.None || endpoint is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_url", DescribeEndpointError(endpointError));
+        }
+
+        if (ServerKeyPolicy.Validate(body.ServerKey) != ServerKeyValidationError.None)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_server_key", "服务器密钥格式不符合要求。");
+        }
+
+        try
+        {
+            await using IpcClientConnection connection = await ConnectAsync(context.RequestAborted)
+                .ConfigureAwait(false);
+            ServerLoginStatePayload state = await connection
+                .ServerKeyLoginAsync(endpoint.ToString(), body.ServerKey, context.RequestAborted)
+                .ConfigureAwait(false);
+            return Json(MapLogin(state), HostBridgeJsonContext.Default.HostLoginView);
+        }
+        catch (Exception ex) when (IsServiceFailure(ex))
+        {
+            return Error(StatusCodes.Status503ServiceUnavailable, "service_unavailable", DescribeServiceFailure(ex));
+        }
+        catch (IpcRemoteException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "login_rejected", ex.Message);
+        }
+    }
+
+    private async Task<IResult> HandleLogoutAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        try
+        {
+            await using IpcClientConnection connection = await ConnectAsync(context.RequestAborted)
+                .ConfigureAwait(false);
+            ServerLoginStatePayload state = await connection
+                .ServerLogoutAsync(context.RequestAborted)
+                .ConfigureAwait(false);
+            return Json(MapLogin(state), HostBridgeJsonContext.Default.HostLoginView);
+        }
+        catch (Exception ex) when (IsServiceFailure(ex))
+        {
+            return Error(StatusCodes.Status503ServiceUnavailable, "service_unavailable", DescribeServiceFailure(ex));
+        }
+    }
+
+    private async Task<IResult> HandleOpenExternalAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostOpenExternalRequest? body = await ReadBodyAsync(context, HostBridgeJsonContext.Default.HostOpenExternalRequest)
+            .ConfigureAwait(false);
+        if (body?.Url is null ||
+            !Uri.TryCreate(body.Url, UriKind.Absolute, out Uri? target) ||
+            (target.Scheme != Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttp))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_url", "只允许打开 http 或 https 链接。");
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            using Process process = Process.Start(new ProcessStartInfo("xdg-open")
+            {
+                UseShellExecute = false,
+                ArgumentList = { target.ToString() },
+            }) ?? throw new InvalidOperationException("xdg-open could not be started.");
+        }
+        else
+        {
+            using Process process = Process.Start(new ProcessStartInfo(target.ToString())
+            {
+                UseShellExecute = true,
+            }) ?? throw new InvalidOperationException("The system browser could not be started.");
+        }
+
+        await Task.CompletedTask.ConfigureAwait(false);
+        return Json(new HostOpenExternalView(true), HostBridgeJsonContext.Default.HostOpenExternalView);
+    }
+
+    private async Task<byte[]> ReadRawBodyAsync(HttpContext context)
+    {
+        if (context.Request.ContentLength is > MaxBodyBytes)
+        {
+            return [];
+        }
+
+        using var buffer = new MemoryStream();
+        await context.Request.Body.CopyToAsync(buffer, context.RequestAborted).ConfigureAwait(false);
+        return buffer.Length > MaxBodyBytes ? [] : buffer.ToArray();
+    }
+
+    private async Task<T?> ReadBodyAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
+    {
+        byte[] raw = await ReadRawBodyAsync(context).ConfigureAwait(false);
+        if (raw.Length == 0)
+        {
+            return default;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(raw, typeInfo);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
+    private IResult? RejectUntrusted(HttpContext context, bool requireToken)
+    {
+        if (!IsTrustedOrigin(context))
+        {
+            return Error(StatusCodes.Status403Forbidden, "forbidden", "请求来源不受信任。");
+        }
+
+        if (requireToken && !HasValidToken(context))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "unauthorized", "宿主令牌无效。");
+        }
+
+        return null;
+    }
+
+    private bool IsTrustedOrigin(HttpContext context)
+    {
+        string host = context.Request.Host.Value ?? string.Empty;
+        if (!string.Equals(host, _authority, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string? origin = context.Request.Headers["Origin"];
+        if (!string.IsNullOrEmpty(origin) &&
+            !string.Equals(origin, $"{Url.Scheme}://{_authority}", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string? fetchSite = context.Request.Headers["Sec-Fetch-Site"];
+        if (!string.IsNullOrEmpty(fetchSite) &&
+            !string.Equals(fetchSite, "same-origin", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(fetchSite, "none", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool HasValidToken(HttpContext context)
+    {
+        string? token = context.Request.Headers[TokenHeader];
+        return !string.IsNullOrEmpty(token) &&
+            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), _tokenBytes);
+    }
+
+    private Task<IpcClientConnection> ConnectAsync(CancellationToken cancellationToken) =>
+        IpcClientConnection.ConnectAsync(
+            _options.IpcEndpoint ?? IpcServerEndpoint.Resolve(),
+            TimeSpan.FromSeconds(3),
+            cancellationToken);
+
+    private static HostDeviceView MapIdentity(IdentityResultPayload identity)
+    {
+        string display = identity.DeviceCode;
+        if (DeviceCode.TryParse(identity.DeviceCode, out DeviceCode code))
+        {
+            display = code.ToDisplayString();
+        }
+
+        return new HostDeviceView(
+            identity.DeviceCode,
+            display,
+            identity.Fingerprint,
+            identity.CollisionCounter);
+    }
+
+    private static HostLoginView MapLogin(ServerLoginStatePayload state) =>
+        new(state.IsLoggedIn, state.ServerUrl, state.KeyMasked, state.KeyFingerprint, state.LoggedInAtUtc);
+
+    private static bool IsServiceFailure(Exception ex) =>
+        ex is TimeoutException or IOException or System.Net.Sockets.SocketException
+            or UnauthorizedAccessException or IpcProtocolException or PlatformNotSupportedException
+            or OperationCanceledException;
+
+    private static string DescribeServiceFailure(Exception ex) => ex switch
+    {
+        TimeoutException => "连接本地服务超时。请确认 NyanDesk.Service 正在运行。",
+        OperationCanceledException => "本地服务请求已取消。",
+        IOException or System.Net.Sockets.SocketException => "本地服务未运行或套接字不可用。",
+        PlatformNotSupportedException => "当前平台不支持本地 IPC。",
+        _ => $"本地服务不可用：{ex.GetType().Name}",
+    };
+
+    private static string DescribeProbeFailure(Exception ex) => ex switch
+    {
+        TaskCanceledException or OperationCanceledException => "健康检查超时。",
+        HttpRequestException => "无法连接到服务器。",
+        JsonException => "服务器返回了无法解析的响应。",
+        _ => ex.Message,
+    };
+
+    private static string DescribeEndpointError(ServerEndpointError error) => error switch
+    {
+        ServerEndpointError.Empty => "服务器地址为空。",
+        ServerEndpointError.Invalid => "服务器地址格式无效。",
+        ServerEndpointError.UnsupportedScheme => "只支持 https，或本机回环地址的 http。",
+        ServerEndpointError.UserInfoNotAllowed => "服务器地址不能包含用户名或密码。",
+        ServerEndpointError.QueryOrFragmentNotAllowed => "服务器地址不能包含查询参数或片段。",
+        _ => "服务器地址无效。",
+    };
+
+    private static IResult Json<T>(T value, JsonTypeInfo<T> typeInfo) =>
+        Results.Json(value, typeInfo, statusCode: StatusCodes.Status200OK);
+
+    private static IResult Error(int statusCode, string code, string message) =>
+        Results.Json(
+            new HostErrorEnvelope(new HostErrorView(code, message)),
+            HostBridgeJsonContext.Default.HostErrorEnvelope,
+            statusCode: statusCode);
+}

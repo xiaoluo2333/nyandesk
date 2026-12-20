@@ -20,11 +20,24 @@
 | Microsoft.Windows.SDK.NET.Ref | 传递依赖 | 平台 SDK 例外（Microsoft 许可） | Windows SDK .NET 引用 |
 | Microsoft.Windows.AI.MachineLearning | 2.5.96 | 平台 SDK 例外（Microsoft 许可） | Windows App SDK 2.7 传递的 AI 组件；M1 未启用任何 AI 功能 |
 | H.NotifyIcon.WinUI | 2.4.1 | MIT | 系统托盘图标 |
-| Avalonia / Avalonia.Desktop / Avalonia.Themes.Fluent | 12.2.1 | MIT | Linux 桌面壳（ADR-0006，仅 `NyanDesk.Shell.Linux`） |
-| Avalonia.Angle / Avalonia.Angle.Windows.Natives | 传递依赖 | BSD-3-Clause（nuspec 以文件形式携带许可证，人工核对为 ANGLE 的 BSD-3-Clause） | Avalonia 的 ANGLE 渲染后端（仅 Windows 目标，Linux 壳运行时不加载） |
 | Npgsql | 10.0.4 | PostgreSQL | 服务器 PostgreSQL 17 存储后端（`NyanDesk.Server`，未配置时回退 JSON） |
 | System.Drawing.Common | 传递依赖 | MIT | H.NotifyIcon 的图标转换依赖（仅 Windows） |
 | Microsoft.Win32.SystemEvents | 传递依赖 | MIT | System.Drawing.Common 依赖 | 否 |
+
+## Linux 桌面宿主系统依赖（不随产物分发）
+
+`NyanDesk.Shell.Linux` 通过 P/Invoke 使用目标桌面已安装的系统动态库，不在 NuGet/npm 依赖树内，也不随 `dist_linux` 产物分发：
+
+| 系统库 | 许可证 | 用途 |
+|---|---|---|
+| GTK 3（`libgtk-3.so.0`、`libgobject-2.0.so.0`） | LGPL-2.1-or-later | 原生窗口与事件循环（系统包 `libgtk-3-0`） |
+| WebKit2GTK 4.1（`libwebkit2gtk-4.1.so.0`，兼容 4.0） | LGPL-2.1-or-later / BSD-2-Clause / BSD-3-Clause | 内嵌 WebView（系统包 `libwebkit2gtk-4.1-0`） |
+
+两者均为动态链接的系统组件，不修改、不静态链接、不随仓库或产物再分发；不包含 GPL/AGPL 组件。
+
+## 构建期前端工具链（不随产品分发）
+
+`web/` 构建由 Node.js 22 执行，npm 许可证门禁 `web/scripts/check-licenses.mjs` 在本地与 CI 强制扫描，仅允许 ADR-0001 allowlist 中的许可证（当前扫描 MIT × 80、Apache-2.0 × 2、ISC × 1、BSD-3-Clause × 1）。构建产物 `web/dist` 为项目自有 Apache-2.0 代码与样式，不包含第三方运行时脚本或 CDN 资源。
 
 ## 测试依赖（不随产品分发）
 

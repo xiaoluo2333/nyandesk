@@ -2,12 +2,12 @@ import type {
   ActivityEntry,
   DeviceList,
   HostStatus,
-  NyanDeskClient,
+  NyanDeskTransport,
   ServerHealth,
+  TransportStatus,
 } from "./types";
-import { ApiError, type ServerLoginState, type WebSession } from "./types";
-import { createHostClient } from "./api/host";
-import { createRemoteClient } from "./api/remote";
+import { ApiError, type WebSession } from "./types";
+import { uiVersion } from "./lib/version";
 import { badge, button, iconButton, statusPill, toast } from "./ui/components";
 import { append, clear, copyText, el } from "./ui/dom";
 import { icon } from "./ui/components";
@@ -74,8 +74,10 @@ export interface AppState {
   activity: ActivityEntry[];
 }
 
+export { uiVersion };
+
 export class App {
-  readonly client: NyanDeskClient;
+  readonly transport: NyanDeskTransport;
   readonly state: AppState;
 
   private view: HTMLElement | null = null;
@@ -85,8 +87,8 @@ export class App {
   private navItems = new Map<RouteId, HTMLButtonElement>();
   private countdownTimer: number | null = null;
 
-  constructor(client: NyanDeskClient) {
-    this.client = client;
+  constructor(transport: NyanDeskTransport) {
+    this.transport = transport;
     this.state = {
       route: readRoute(),
       hostStatus: null,
@@ -104,21 +106,25 @@ export class App {
   }
 
   get isHost(): boolean {
-    return this.client.mode === "host";
+    return this.transport.kind === "host";
   }
 
   async bootstrap(): Promise<void> {
-    if (this.client.mode === "host") {
+    if (this.isHost) {
       this.record("info", "已连接本地宿主桥接。");
       await this.refreshHost(true);
+      const login = this.state.hostStatus?.login;
+      if (login?.loggedIn && login.serverUrl) {
+        await this.checkHealth(login.serverUrl);
+      }
     } else {
       try {
-        const session = await this.client.session();
-        this.state.session = session;
+        const status = await this.transport.getStatus();
+        this.applyTransportStatus(status);
         this.state.sessionChecked = true;
-        if (session) {
-          this.record("ok", `Web 远程会话已恢复（${session.deviceName}）。`);
-          await Promise.all([this.refreshDevices(true), this.refreshHealth(true)]);
+        if (status.session) {
+          this.record("ok", `Web 远程会话已恢复（${status.session.deviceName}）。`);
+          await this.refreshDevices(true);
         }
       } catch (error) {
         this.state.sessionChecked = true;
@@ -130,13 +136,13 @@ export class App {
   }
 
   async refreshHost(silent = false): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "host") {
+    if (!this.isHost) {
       return;
     }
     this.state.hostLoading = true;
     try {
-      this.state.hostStatus = await client.status();
+      const status = await this.transport.getStatus();
+      this.applyTransportStatus(status);
       this.state.hostError = null;
       if (!silent) {
         this.record("ok", "已刷新本地服务状态。");
@@ -151,87 +157,73 @@ export class App {
   }
 
   async checkHealth(url: string): Promise<ServerHealth | null> {
-    const client = this.client;
-    if (client.mode === "host") {
-      this.state.healthLoading = true;
-      this.render();
-      try {
-        const health = await client.checkHealth(url);
-        this.state.health = health;
-        this.record(
-          health.reachable ? "ok" : "warn",
-          health.reachable
-            ? `服务器可达：${health.product ?? "NyanDesk"} ${health.version ?? ""}`.trim()
-            : `服务器不可达：${health.error ?? "未知原因"}`,
-        );
-        return health;
-      } catch (error) {
-        const message = describeError(error);
-        this.state.health = { url, reachable: false, error: message };
-        this.record("err", message);
-        return this.state.health;
-      } finally {
-        this.state.healthLoading = false;
-        this.render();
-      }
-    }
-
+    this.state.healthLoading = true;
+    this.render();
     try {
-      const health = await client.health();
+      const health = await this.transport.checkHealth(url);
       this.state.health = health;
-      this.record("ok", `服务器健康检查通过（${health.version ?? "?"}）。`);
+      this.record(
+        health.reachable ? "ok" : "warn",
+        health.reachable
+          ? `服务器可达：${health.product ?? "NyanDesk"} ${health.version ?? ""}`.trim()
+          : `服务器不可达：${health.error ?? "未知原因"}`,
+      );
       return health;
     } catch (error) {
       const message = describeError(error);
+      this.state.health = { url, reachable: false, error: message };
       this.record("err", message);
-      return null;
+      return this.state.health;
     } finally {
+      this.state.healthLoading = false;
       this.render();
     }
   }
 
   async hostLogin(url: string, serverKey: string): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "host") {
+    if (!this.isHost) {
       return;
     }
-    const state: ServerLoginState = await client.login(url, serverKey);
-    this.applyLoginState(state);
-    this.record("ok", `服务器密钥登录已保存（${state.keyMasked ?? "掩码不可用"}）。`);
+    const status = await this.transport.login({ serverUrl: url, serverKey });
+    this.applyTransportStatus(status);
+    this.record("ok", `服务器密钥登录已保存（${status.login.keyMasked ?? "掩码不可用"}）。`);
     await this.checkHealth(url);
   }
 
   async hostLogout(): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "host") {
+    if (!this.isHost) {
       return;
     }
-    const state = await client.logout();
-    this.applyLoginState(state);
+    const status = await this.transport.logout();
+    this.applyTransportStatus(status);
     this.record("info", "已退出服务器登录。");
     this.render();
   }
 
   async webLogin(deviceName: string, serverKey: string): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "remote") {
+    if (this.isHost) {
       return;
     }
-    const session = await client.login(deviceName, serverKey);
-    this.state.session = session;
+    const status = await this.transport.login({ deviceName, serverKey });
+    this.applyTransportStatus(status);
     this.state.sessionChecked = true;
-    this.record("ok", `Web 远程会话已建立（${session.deviceName}）。`);
-    await Promise.all([this.refreshDevices(true), this.refreshHealth(true)]);
+    if (status.session) {
+      this.record("ok", `Web 远程会话已建立（${status.session.deviceName}）。`);
+    }
+    await this.refreshDevices(true);
+    if (!status.health) {
+      await this.refreshHealth(true);
+    }
     this.navigate("home", true);
   }
 
   async webLogout(): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "remote") {
+    if (this.isHost) {
       return;
     }
     try {
-      await client.logout();
+      const status = await this.transport.logout();
+      this.applyTransportStatus(status);
     } finally {
       this.state.session = null;
       this.state.devices = null;
@@ -242,12 +234,11 @@ export class App {
   }
 
   async refreshDevices(silent = false): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "remote" || !this.state.session) {
+    if (this.isHost || !this.state.session) {
       return;
     }
     try {
-      const devices = await client.devices();
+      const devices = await this.transport.getDevices();
       this.state.devices = devices;
       this.state.devicesError = null;
       if (!silent) {
@@ -262,12 +253,11 @@ export class App {
   }
 
   async refreshHealth(silent = false): Promise<void> {
-    const client = this.client;
-    if (client.mode !== "remote" || !this.state.session) {
+    if (this.isHost || !this.state.session) {
       return;
     }
     try {
-      this.state.health = await client.health();
+      this.state.health = await this.transport.checkHealth();
       if (!silent) {
         this.record("ok", "服务器健康检查通过。");
       }
@@ -280,12 +270,7 @@ export class App {
   }
 
   async openUrl(url: string): Promise<void> {
-    const client = this.client;
-    if (client.mode === "remote") {
-      window.open(url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    await client.openExternal(url);
+    await this.transport.openExternal(url);
   }
 
   async openWebRemote(url: string): Promise<void> {
@@ -318,11 +303,19 @@ export class App {
     this.render();
   }
 
-  private applyLoginState(state: ServerLoginState): void {
-    if (this.state.hostStatus) {
-      this.state.hostStatus.login = state;
+  private applyTransportStatus(status: TransportStatus): void {
+    if (this.isHost) {
+      this.state.hostStatus = {
+        app: status.app,
+        service: status.service,
+        login: status.login,
+        health: status.health,
+      };
     }
-    this.render();
+    this.state.session = status.session;
+    if (status.health !== null) {
+      this.state.health = status.health;
+    }
   }
 
   render(): void {
@@ -568,11 +561,6 @@ function readRoute(): RouteId {
   const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   const found = ROUTES.find((route) => route.id === raw);
   return found?.id ?? "home";
-}
-
-export function uiVersion(): string {
-  const boot = window.__NYANDESK_HOST__;
-  return boot?.uiVersion ?? "0.4.0-alpha";
 }
 
 export function describeError(error: unknown): string {
