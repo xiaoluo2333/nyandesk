@@ -88,6 +88,7 @@ describe("web kernel gate", () => {
     const progress: number[] = [];
     let prompts = 0;
     let reloads = 0;
+    let loads = 0;
 
     const result = await ensureWebKernel({
       fetchImpl,
@@ -101,11 +102,16 @@ describe("web kernel gate", () => {
       reload: () => {
         reloads++;
       },
+      registerServiceWorker: async () => {},
+      loadKernel: async () => {
+        loads++;
+      },
     });
 
     expect(result).toBe("reloaded");
     expect(prompts).toBe(1);
     expect(reloads).toBe(1);
+    expect(loads).toBe(0);
     expect(Math.max(...progress)).toBe(100);
     expect(progress.at(-1)).toBe(0);
     expect(calls).toContain("/web-kernel/0.4.1/kernel.js");
@@ -126,11 +132,16 @@ describe("web kernel gate", () => {
       reload: () => {
         reloads++;
       },
+      registerServiceWorker: async () => {},
+      loadKernel: async () => {
+        loads++;
+      },
     });
 
     expect(second).toBe("ready");
     expect(prompts).toBe(1);
     expect(reloads).toBe(1);
+    expect(loads).toBe(1);
   });
 
   it("invalidates an older cache version and downloads the new package", async () => {
@@ -146,6 +157,8 @@ describe("web kernel gate", () => {
       onProgress: () => {},
       delay: async () => {},
       reload: () => {},
+      registerServiceWorker: async () => {},
+      loadKernel: async () => {},
     });
 
     expect(result).toBe("reloaded");

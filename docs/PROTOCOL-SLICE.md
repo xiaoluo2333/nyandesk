@@ -136,6 +136,22 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 - PostgreSQL 17 持久化与 `.xlkey` 加密服务器密钥已实现；未配置 `NYANDESK_POSTGRES` 时回退 JSON 文件。
 - Web 后台、一次性链接、审计导出不在本切片。
 
+### Web 控制台与浏览器内核包
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /app/` | 托管与 Linux 宿主相同的 `web/dist`（含 `sw.js` 与静态资源） |
+| `GET /api/v1/web/session` | 读取 HttpOnly Cookie 会话；无效返回 401 `unauthorized` |
+| `POST /api/v1/auth/web-login` | 设备名 + 服务器密钥登录；需 `X-NyanDesk-Web: 1`；4 小时绝对过期；5 次/5 分钟/IP |
+| `POST /api/v1/auth/web-logout` | 撤销会话并删除 Cookie；需 `X-NyanDesk-Web: 1` |
+| `GET /api/v1/devices` | 已登录 Web 会话可读取的设备列表 |
+| `GET /api/v1/web/kernel/manifest.json` | 返回 `{version, files:[{path,url,size,sha256}]}` |
+| `GET /app/kernel/{version}/{**path}` | 版本化浏览器内核资源；版本不匹配返回 404 |
+
+- Web 登录失败统一返回 401 `login_failed`，不区分设备名或密钥错误；无任何已注册设备时仅接受兜底设备名 `xiaoluo114514QAQ`，首台设备注册后失效。
+- Web 端点错误体为 `{"error":{"code":"...","message":"..."}}`（字符串码，与桌面桥接一致）；其余控制面端点仍使用数字 `ProtocolErrorCode`。
+- 浏览器内核资源只供纯 Web 使用；Linux 桌面宿主不包含、不加载 `web-kernel/`。
+
 ## 8. 实现约定（与上文细节差异）
 
 - `diagnosticId` 为空时错误 JSON 省略该字段（不影响解析）。

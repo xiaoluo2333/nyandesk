@@ -49,6 +49,23 @@ public sealed class DeviceRegistry : IDeviceStore, IDisposable
         }
     }
 
+    /// <summary>Returns every registered device ordered by compact device code.</summary>
+    public async Task<IReadOnlyList<DeviceRecord>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            Dictionary<string, DeviceRecord> devices = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return [.. devices.Values.OrderBy(static device => device.DeviceCode, StringComparer.Ordinal)];
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>
     /// Registers a public key. Repeated registration of the same key is idempotent
     /// and keeps the original registration time.

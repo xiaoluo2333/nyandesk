@@ -9,6 +9,7 @@ using NyanDesk.Server.Relay;
 using NyanDesk.Server.Sessions;
 using NyanDesk.Server.Signal;
 using NyanDesk.Server.Storage;
+using NyanDesk.Server.Web;
 
 namespace NyanDesk.Server;
 
@@ -76,10 +77,13 @@ public static class NyanDeskServer
         builder.Services.AddSingleton<RelayHub>();
         builder.Services.AddSingleton<DataChannelHub>();
         builder.Services.AddSingleton<SignalHub>();
+        builder.Services.AddSingleton<WebSessionStore>();
+        builder.Services.AddSingleton<WebKernelCatalog>();
         builder.Services.AddHostedService<ServerKeyBootstrapService>();
 
         WebApplication app = builder.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+        WebEndpoints.Configure(app, options);
 
         QuicSupportInfo quic = QuicSupport.Current;
         app.Logger.LogInformation(
@@ -107,6 +111,7 @@ public static class NyanDeskServer
         app.MapPost(SessionEndpoints.RelayTokenPath, SessionEndpoints.IssueRelayToken);
         app.Map(RelayEndpoint.Path, RelayEndpoint.HandleAsync);
         app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);
+        WebEndpoints.Map(app, options);
 
         return app;
     }

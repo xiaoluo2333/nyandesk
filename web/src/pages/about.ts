@@ -1,5 +1,6 @@
 import type { App } from "../app";
 import { uiVersion } from "../app";
+import { webKernelVersion } from "../kernel/webKernel";
 import { badge, button, card, kv, notice } from "../ui/components";
 import { bullets } from "../ui/common";
 import { el } from "../ui/dom";
@@ -13,6 +14,11 @@ export function renderAbout(app: App): HTMLElement {
   const version = app.isHost
     ? app.state.hostStatus?.app.version ?? "—"
     : app.state.health?.version ?? app.state.session?.serverVersion ?? "—";
+  const kernelLabel = app.isHost
+    ? ".NET 内核（本地桥接）"
+    : webKernelVersion()
+      ? `Web 内核 ${webKernelVersion()}`
+      : "Web 内核未加载";
 
   const hero = card({
     className: "card-hero",
@@ -48,6 +54,7 @@ export function renderAbout(app: App): HTMLElement {
       ["宿主版本", version],
       ["界面版本", uiVersion()],
       ["运行模式", app.isHost ? "WebView · 本地宿主" : "浏览器 · 远程控制台"],
+      ["内核", kernelLabel],
       ["许可", "Apache-2.0（代码）/ CC BY 4.0（文档与规格）"],
     ]),
   );

@@ -17,6 +17,15 @@ public static class AuditKinds
 
     /// <summary>A peer detached from the relay.</summary>
     public const string RelayLeft = "relay.left";
+
+    /// <summary>A browser console session was created with the server key.</summary>
+    public const string WebLoginSucceeded = "web.login.succeeded";
+
+    /// <summary>A browser console login attempt was rejected.</summary>
+    public const string WebLoginFailed = "web.login.failed";
+
+    /// <summary>A browser console session ended.</summary>
+    public const string WebLogout = "web.logout";
 }
 
 /// <summary>

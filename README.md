@@ -139,11 +139,13 @@ export NYANDESK_DATA_DIR=$HOME/.local/share/nyandesk
 - 密钥保护：Windows 用 DPAPI；Linux 用 AES-256-GCM 加密文件 + `secrets/master.key`（0600）。
 - systemd unit 模板：[build/systemd/nyandesk.service](build/systemd/nyandesk.service)，安装到 `/opt/nyandesk` 后 `systemctl enable --now nyandesk`。
 
-服务端控制面（Linux 原生）：
+服务端控制面与纯 Web 托管（Linux 原生）：
 
 ```bash
+# 前端产物与 Linux 宿主共用同一份 web/dist
+./build/web_build.sh --no-install
 dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
-# 或发布到 dist_server/<version>/server
+# 或发布到 dist_server/<version>/server（含 web/ 与 web-kernel/）
 ./build/server_build.sh --dev --version 0.0.1-alpha-<6位哈希>
 ```
 
@@ -151,6 +153,8 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 - 换机或丢失主密钥时执行 `NyanDesk.Server secret reset [--data-dir <路径>]`：删除 `.xlkey` 与旧版 `admin-key.json`，生成新密钥并仅打印一次。
 - 设置 `NYANDESK_POSTGRES=<连接串>` 切换到 PostgreSQL 17 存储（启动时自动迁移）；未设置时使用 `devices.json` 与 `audit.jsonl`。
 - 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 纯 Web 控制台：`GET /app/` 托管与 Linux 宿主相同的 `web/dist`；`GET /api/v1/web/session`、`POST /api/v1/auth/web-login`、`POST /api/v1/auth/web-logout`、`GET /api/v1/devices` 使用 HttpOnly、SameSite=Strict、4 小时绝对过期 Cookie（5 次/分钟/IP，失败不区分设备名/密钥；无设备时接受兜底设备名 `xiaoluo114514QAQ`）。
+- 浏览器代码包：`GET /api/v1/web/kernel/manifest.json` 返回按版本号命名的资源清单，资源位于 `/app/kernel/<version>/...`；纯 Web 进入时下载到 Cache API 并在刷新后由 Service Worker 从缓存加载内核，版本升级自动失效重下。Linux 宿主不加载该代码包。
 
 Linux 桌面宿主（.NET + GTK3/WebKit2GTK，不使用 Electron；需先启动本地服务）：
 

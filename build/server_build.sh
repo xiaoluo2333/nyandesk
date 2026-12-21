@@ -2,7 +2,7 @@
 # Build the NyanDesk control-plane server artifact into a versioned output directory.
 #
 # Layout (never write directly into dist_server/):
-#   dist_server/<version>/server/            self-contained server host
+#   dist_server/<version>/server/            self-contained server host + web/ + web-kernel/
 #   dist_server/<version>/provenance.json    build provenance (Spec §27.3)
 #   dist_server/<version>/sha256sums.txt
 #
@@ -12,6 +12,7 @@
 # The version must match the commit title ({version}-{6-char sha}), e.g.
 # 0.0.1-alpha-1a2b3c. --dev allows a dirty worktree for local verification and
 # records gitDirty=true so the artifact can never be mistaken for a release.
+# The shared web bundle must already exist in web/dist (run build/web_build.sh first).
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,7 +30,7 @@ while [[ $# -gt 0 ]]; do
     --no-restore) no_restore="true"; shift ;;
     --runtime) runtime="${2:?--runtime requires a value}"; shift 2 ;;
     -h|--help)
-      sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -59,6 +60,15 @@ else
   git_dirty="true"
 fi
 
+if [[ ! -f "$root_dir/web/dist/index.html" ]]; then
+  echo "web/dist/index.html is missing; run build/web_build.sh first." >&2
+  exit 5
+fi
+if [[ ! -d "$root_dir/web-kernel" ]]; then
+  echo "web-kernel/ is missing; the browser kernel package is required." >&2
+  exit 5
+fi
+
 out_dir="$root_dir/dist_server/$version"
 server_dir="$out_dir/server"
 rm -rf "$out_dir"
@@ -83,6 +93,15 @@ if [[ "$no_restore" == "true" ]]; then
 fi
 "$dotnet_bin" "${publish_args[@]}"
 
+if [[ ! -f "$server_dir/web/index.html" ]]; then
+  echo "The published server is missing its web bundle ($server_dir/web/index.html)." >&2
+  exit 6
+fi
+if [[ ! -d "$server_dir/web-kernel" ]]; then
+  echo "The published server is missing its browser kernel package ($server_dir/web-kernel)." >&2
+  exit 6
+fi
+
 echo "==> Writing provenance"
 dotnet_version="$("$dotnet_bin" --version)"
 built_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -92,6 +111,7 @@ cat >"$out_dir/provenance.json" <<JSON
   "schemaVersion": 1,
   "product": "NyanDesk",
   "component": "NyanDesk.Server",
+  "components": ["NyanDesk.Server", "web", "web-kernel"],
   "version": "$version",
   "buildNumber": "$(date -u +%Y%m%d%H%M%S)",
   "gitCommit": "$short_sha",

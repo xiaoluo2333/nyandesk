@@ -38,6 +38,8 @@ export interface WebKernelGateOptions {
   prompt?: (manifest: WebKernelManifest) => Promise<void>;
   onProgress?: (percent: number) => void;
   delay?: (ms: number) => Promise<void>;
+  registerServiceWorker?: () => Promise<void>;
+  loadKernel?: (manifest: WebKernelManifest) => Promise<void>;
 }
 
 export type WebKernelGateResult = "ready" | "reloaded";
@@ -63,6 +65,62 @@ function defaultStorage(): KernelCacheStorageLike | null {
     return null;
   }
   return caches as unknown as KernelCacheStorageLike;
+}
+
+/** Current browser kernel version once the cached package has been loaded. */
+export function webKernelVersion(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.__NYANDESK_WEB_KERNEL__?.version ?? null;
+}
+
+async function defaultRegisterServiceWorker(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return;
+  }
+  try {
+    await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    await navigator.serviceWorker.ready;
+  } catch {
+    // Cache Storage still prevents re-download; without a worker the import may hit the network.
+  }
+}
+
+async function defaultLoadKernel(manifest: WebKernelManifest): Promise<void> {
+  const entry = manifest.files.find(
+    (file) => file.path === "kernel.js" || file.path.endsWith("/kernel.js"),
+  );
+  if (!entry) {
+    throw new Error("代码包缺少 kernel.js。");
+  }
+
+  const module = (await import(/* @vite-ignore */ resolveUrl(entry.url))) as Record<string, unknown>;
+  if (typeof module.describeKernel !== "function") {
+    throw new Error("Web 内核入口无效。");
+  }
+
+  const metaEntry = manifest.files.find(
+    (file) => file.path === "kernel.json" || file.path.endsWith("/kernel.json"),
+  );
+  let metadata: Record<string, unknown> | null = null;
+  if (metaEntry) {
+    try {
+      const response = await fetch(resolveUrl(metaEntry.url), { cache: "no-store" });
+      if (response.ok) {
+        metadata = (await response.json()) as Record<string, unknown>;
+      }
+    } catch {
+      metadata = null;
+    }
+  }
+
+  window.__NYANDESK_WEB_KERNEL__ = Object.freeze({
+    version: manifest.version,
+    metadata,
+    module,
+  });
+  document.documentElement.dataset.kernelVersion = manifest.version;
 }
 
 async function fetchManifest(fetchImpl: typeof fetch, manifestUrl: string): Promise<WebKernelManifest> {
@@ -360,9 +418,14 @@ export async function ensureWebKernel(options: WebKernelGateOptions = {}): Promi
       throw new Error("当前浏览器不支持 Cache API，无法缓存代码包。请使用 HTTPS 或现代浏览器。");
     }
 
+    const registerServiceWorker = options.registerServiceWorker ?? defaultRegisterServiceWorker;
+    await registerServiceWorker();
+
     const manifestUrl = options.manifestUrl ?? KERNEL_MANIFEST_URL;
     const manifest = await fetchManifest(fetchImpl, manifestUrl);
     if (await isKernelCached(manifest, storage)) {
+      const loadKernel = options.loadKernel ?? defaultLoadKernel;
+      await loadKernel(manifest);
       return "ready";
     }
 

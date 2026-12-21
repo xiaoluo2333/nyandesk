@@ -12,6 +12,9 @@ public interface IDeviceStore
     /// <summary>Finds a device by its compact nine-digit code.</summary>
     Task<DeviceRecord?> FindAsync(string deviceCode, CancellationToken cancellationToken = default);
 
+    /// <summary>Returns every registered device ordered by compact device code.</summary>
+    Task<IReadOnlyList<DeviceRecord>> ListAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Registers a public key. Repeated registration of the same key is idempotent
     /// and keeps the original registration time.

@@ -31,6 +31,18 @@ public sealed record ServerOptions
     /// <summary>Listen URLs; tests use <c>http://127.0.0.1:0</c> to bind an ephemeral port.</summary>
     public IReadOnlyList<string> Urls { get; init; } = [DefaultUrl];
 
+    /// <summary>Directory containing the shared web UI bundle (<c>index.html</c>); resolved from the output tree when omitted.</summary>
+    public string? WebRoot { get; init; }
+
+    /// <summary>Directory containing the versioned browser kernel package; resolved from the output tree when omitted.</summary>
+    public string? WebKernelRoot { get; init; }
+
+    /// <summary>Absolute lifetime of a web console session; never sliding.</summary>
+    public TimeSpan WebSessionTtl { get; init; } = TimeSpan.FromHours(4);
+
+    /// <summary>Device name accepted for web login while the server has no registered devices.</summary>
+    public string WebBootstrapDeviceName { get; init; } = "xiaoluo114514QAQ";
+
     /// <summary>Lifetime of an opaque signaling token.</summary>
     public TimeSpan TokenTtl { get; init; } = TimeSpan.FromMinutes(10);
 

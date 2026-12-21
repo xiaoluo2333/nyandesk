@@ -20,4 +20,20 @@
       <LogicalName>migrations/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+
+  <!-- The same web/dist bundle embedded by the Linux host; served under /app/ by this server. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\web\dist\index.html')">
+    <Content Include="$(MSBuildThisFileDirectory)..\..\web\dist\**\*"
+             LinkBase="web"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Browser-only kernel package; the Linux desktop host never ships or loads it. -->
+  <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\web-kernel\**\*"
+             LinkBase="web-kernel"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

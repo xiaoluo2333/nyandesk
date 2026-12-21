@@ -148,6 +148,11 @@ public sealed class StorageContractTests
         Assert.Equal(created.Record.CollisionCounter, found.CollisionCounter);
         Assert.Equal(created.Record.RegisteredAtUtc, found.RegisteredAtUtc);
 
+        IReadOnlyList<DeviceRecord> listed = await store.ListAsync();
+        Assert.Single(listed);
+        Assert.Equal(code, listed[0].DeviceCode);
+        Assert.Equal("contract-pc", listed[0].DeviceName);
+
         DeviceRegistrationResult repeated = await store.RegisterAsync(
             identity.PublicKey.ToArray(),
             identity.CollisionCounter,

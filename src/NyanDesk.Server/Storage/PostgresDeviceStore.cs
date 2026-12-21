@@ -30,6 +30,13 @@ public sealed class PostgresDeviceStore : IDeviceStore
         where device_code = @device_code;
         """;
 
+    private const string ListSql = """
+        select device_code, public_key, fingerprint, collision_counter,
+               device_name, platform, registered_at
+        from nd_devices
+        order by device_code;
+        """;
+
     private readonly NpgsqlDataSource _dataSource;
     private readonly ILogger<PostgresDeviceStore> _logger;
 
@@ -57,6 +64,23 @@ public sealed class PostgresDeviceStore : IDeviceStore
             .ConfigureAwait(false);
 
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadRecord(reader) : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DeviceRecord>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(ListSql);
+        await using NpgsqlDataReader reader = await command
+            .ExecuteReaderAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var records = new List<DeviceRecord>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            records.Add(ReadRecord(reader));
+        }
+
+        return records;
     }
 
     /// <inheritdoc />

@@ -35,6 +35,7 @@ Windows 壳使用 WinUI 3 / Windows App SDK，该技术栈仅支持 Windows，�
 - 纯 Web 版与 Linux 版共用同一份 `web/dist`；前端后端访问统一收敛到 `NyanDeskTransport`（`web/src/api/transport.ts`），宿主/浏览器只替换传输适配器。纯 Web 版入口按版本下载并缓存“代码包”（Cache API，版本变化自动失效），下载完成后进度归零并刷新；Linux 宿主跳过该步骤。
 - 传输抽象同时固定连接路径为「直连优先、中继兜底」（`connectionPlan`）：优先 P2P 直连，只有打洞/直连失败才回落中继；中继零知识、只转发密文不解密。纯 Web 版正常情况下在浏览器本地运行缓存内核，不经过远程后端；Linux 版由 .NET 宿主调用 Windows 内核。
 - 云端只承担发现/信令与直连失败时的零知识中转，不承载业务逻辑；Web 版与 Windows/C 版一样以本地实现为主。Linux 宿主不得加载或执行 Web 内核代码包（`requiresWebKernel=false`），必须经本地桥接调用 .NET 内核。
+- `NyanDesk.Server` 托管共享 `web/dist` 到 `/app/`，提供 Web 会话/登录/登出/设备列表与版本化内核清单；纯 Web 的代码包由 Service Worker 在刷新后从 Cache Storage 提供，Linux 宿主产物不包含 `web-kernel/`。
 - 系统动态库不随发布产物分发，不属于 NuGet/npm 依赖树；GTK3（LGPL-2.1+）与 WebKit2GTK（LGPL-2.1+ / BSD 系）均非 GPL/AGPL。新增托管依赖仍受 ADR-0001 allowlist 约束。
 
 ## 后果
