@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --config vite.admin.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "licenses": "node scripts/check-licenses.mjs"

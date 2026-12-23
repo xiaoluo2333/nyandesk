@@ -26,6 +26,18 @@ public static class AuditKinds
 
     /// <summary>A browser console session ended.</summary>
     public const string WebLogout = "web.logout";
+
+    /// <summary>An admin console session was created with the server key.</summary>
+    public const string AdminLoginSucceeded = "admin.login.succeeded";
+
+    /// <summary>An admin console login attempt was rejected.</summary>
+    public const string AdminLoginFailed = "admin.login.failed";
+
+    /// <summary>An admin console session ended.</summary>
+    public const string AdminLogout = "admin.logout";
+
+    /// <summary>The server key was rotated from the admin console.</summary>
+    public const string AdminKeyReset = "admin.key_reset";
 }
 
 /// <summary>

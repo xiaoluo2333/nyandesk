@@ -89,12 +89,12 @@ function renderHostSettings(app: App): HTMLElement {
 
   const appearance = card({
     title: "外观",
-    subtitle: "与 Windows 端保持同一套暗色基调",
-    badges: [badge("深色 · 固定", "accent")],
+    subtitle: "参考桌面工作台参考稿的浅色版式与层次",
+    badges: [badge("浅色 · 固定", "accent")],
   });
   appearance.appendChild(
     kv([
-      ["主题", "深色（#08080D 背景 / #8B7CFF 强调色）"],
+      ["主题", "浅色（#F2F3F5 背景 / #2563EB 强调色）"],
       ["字体", "系统字体栈 + 等宽数字"],
       ["动效", "遵循 prefers-reduced-motion"],
     ]),
@@ -102,7 +102,7 @@ function renderHostSettings(app: App): HTMLElement {
   const appearanceNote = el("div", { class: "row" });
   appearanceNote.appendChild(humanBadge());
   appearanceNote.appendChild(
-    el("span", { class: "small muted", text: "跟随系统主题与浅色模式尚未实现，不会禁用现有功能。" }),
+    el("span", { class: "small muted", text: "跟随系统主题与深色模式尚未实现，不会禁用现有功能。" }),
   );
   appearance.appendChild(appearanceNote);
   wrap.appendChild(appearance);
@@ -205,7 +205,7 @@ function buildWebRemoteCard(app: App): HTMLElement {
 
   const preview = el("span", { class: "mono tiny", text: buildWebRemoteUrl(initial) || "—" });
   const previewWrap = el("div", { class: "notice accent" });
-  previewWrap.appendChild(el("div", { class: "stack", attrs: { style: "gap:2px" } }));
+  previewWrap.appendChild(el("div", { class: "preview-box" }));
   const previewInner = previewWrap.firstElementChild as HTMLElement;
   previewInner.appendChild(el("span", { class: "small muted", text: "将打开的地址" }));
   previewInner.appendChild(preview);

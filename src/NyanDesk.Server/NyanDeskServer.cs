@@ -1,5 +1,6 @@
 using NyanDesk.Protocol;
 using NyanDesk.Protocol.Transport;
+using NyanDesk.Server.Admin;
 using NyanDesk.Server.Auth;
 using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Data;
@@ -68,6 +69,9 @@ public static class NyanDeskServer
                 ServerDataLayout.GetAuditFilePath(provider.GetRequiredService<ServerOptions>().DataDirectory)));
         }
 
+        builder.Services.AddSingleton<AdminEntry>();
+        builder.Services.AddSingleton<AdminSessionStore>();
+        builder.Services.AddSingleton<AdminLogHub>();
         builder.Services.AddSingleton<AuditLog>();
         builder.Services.AddSingleton<TokenStore>();
         builder.Services.AddSingleton<FailureRateLimiter>();
@@ -80,9 +84,12 @@ public static class NyanDeskServer
         builder.Services.AddSingleton<WebSessionStore>();
         builder.Services.AddSingleton<WebKernelCatalog>();
         builder.Services.AddHostedService<ServerKeyBootstrapService>();
+        builder.Services.AddHostedService<AdminEntryAnnouncementService>();
 
         WebApplication app = builder.Build();
+        AdminEntry adminEntry = app.Services.GetRequiredService<AdminEntry>();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+        AdminEndpoints.Configure(app, options, adminEntry);
         WebEndpoints.Configure(app, options);
 
         QuicSupportInfo quic = QuicSupport.Current;
@@ -111,6 +118,7 @@ public static class NyanDeskServer
         app.MapPost(SessionEndpoints.RelayTokenPath, SessionEndpoints.IssueRelayToken);
         app.Map(RelayEndpoint.Path, RelayEndpoint.HandleAsync);
         app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);
+        AdminEndpoints.Map(app, options, adminEntry);
         WebEndpoints.Map(app, options);
 
         return app;

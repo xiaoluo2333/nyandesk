@@ -25,7 +25,7 @@ export function renderAbout(app: App): HTMLElement {
     badges: [badge("Apache-2.0", "success"), badge("E2EE", "success")],
   });
 
-  const brand = el("div", { class: "row", attrs: { style: "gap:14px" } });
+  const brand = el("div", { class: "about-brand" });
   const mark = el("div", { class: "brand-mark" });
   const markHolder = el("span");
   markHolder.innerHTML =
@@ -36,15 +36,14 @@ export function renderAbout(app: App): HTMLElement {
   }
   brand.appendChild(mark);
   const titles = el("div", {});
-  titles.appendChild(el("div", { class: "card-title", attrs: { style: "font-size:19px" }, text: "NyanDesk 喵桌" }));
+  titles.appendChild(el("div", { class: "about-title", text: "NyanDesk 喵桌" }));
   titles.appendChild(el("div", { class: "small muted", text: "自托管、端到端加密、低延迟、零内核驱动的远程桌面" }));
   brand.appendChild(titles);
   hero.appendChild(brand);
 
   hero.appendChild(
     el("p", {
-      class: "small muted",
-      attrs: { style: "margin:0" },
+      class: "about-desc",
       text: "Linux 桌面端改用 Web 技术栈：同一套 TypeScript 前端既内嵌在 .NET 原生窗口的 WebView 中，也由服务器托管为浏览器远程界面；Windows 端继续使用 WinUI 3，双方共用 Core / IPC / Protocol / Client。",
     }),
   );

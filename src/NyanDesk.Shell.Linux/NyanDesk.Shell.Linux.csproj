@@ -14,9 +14,11 @@
     <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
   </ItemGroup>
 
-  <!-- The built bundle is copied next to the host so a deployed artifact is self-contained. -->
+  <!-- The built bundle is copied next to the host so a deployed artifact is self-contained.
+       The hidden admin UI is deliberately excluded from the Linux desktop artifact. -->
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\web\dist\index.html')">
     <Content Include="$(MSBuildThisFileDirectory)..\..\web\dist\**\*"
+             Exclude="$(MSBuildThisFileDirectory)..\..\web\dist\admin\**\*"
              LinkBase="web"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />

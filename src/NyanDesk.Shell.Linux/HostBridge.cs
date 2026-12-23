@@ -154,6 +154,19 @@ public sealed class HostBridge : IAsyncDisposable
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
             headers["Cross-Origin-Embedder-Policy"] = "require-corp";
+
+            // The hidden admin console is browser-only. The Linux shell must never
+            // expose it, even if someone crafts a loopback URL by hand.
+            if (context.Request.Path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase))
+            {
+                headers["Cache-Control"] = "no-store";
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(
+                    new { error = new { code = "forbidden", message = "Linux 桌面壳禁止访问管理后台。" } },
+                    context.RequestAborted).ConfigureAwait(false);
+                return;
+            }
+
             await next(context).ConfigureAwait(false);
         });
 
@@ -404,6 +417,11 @@ public sealed class HostBridge : IAsyncDisposable
             (target.Scheme != Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttp))
         {
             return Error(StatusCodes.Status400BadRequest, "invalid_url", "只允许打开 http 或 https 链接。");
+        }
+
+        if (target.AbsolutePath.StartsWith("/admin", StringComparison.OrdinalIgnoreCase))
+        {
+            return Error(StatusCodes.Status403Forbidden, "forbidden", "Linux 桌面壳禁止打开管理后台。");
         }
 
         if (!OperatingSystem.IsWindows())

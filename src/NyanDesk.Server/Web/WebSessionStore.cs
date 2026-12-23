@@ -76,6 +76,12 @@ public sealed class WebSessionStore
         }
     }
 
+    /// <summary>Revokes every web console session (used after server-key rotation).</summary>
+    public void RevokeAll()
+    {
+        _sessions.Clear();
+    }
+
     /// <summary>Removes expired sessions.</summary>
     public void Prune(DateTimeOffset now)
     {

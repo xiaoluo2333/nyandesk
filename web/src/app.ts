@@ -81,9 +81,13 @@ export class App {
   readonly state: AppState;
 
   private view: HTMLElement | null = null;
+  private topbarBadge: HTMLElement | null = null;
   private topbarTitle: HTMLElement | null = null;
   private topbarSubtitle: HTMLElement | null = null;
   private topbarActions: HTMLElement | null = null;
+  private sidebarDeviceDot: HTMLElement | null = null;
+  private sidebarDeviceName: HTMLElement | null = null;
+  private sidebarDeviceMeta: HTMLElement | null = null;
   private navItems = new Map<RouteId, HTMLButtonElement>();
   private countdownTimer: number | null = null;
 
@@ -376,13 +380,30 @@ export class App {
     mark.appendChild(icon("logo", 22));
     brand.appendChild(mark);
     const brandText = el("div", {});
-    brandText.appendChild(el("div", { class: "brand-title", text: "NyanDesk 喵桌" }));
-    brandText.appendChild(
-      el("div", { class: "brand-sub", text: this.isHost ? "Linux Host" : "Web Console" }),
-    );
+    brandText.appendChild(el("div", { class: "brand-title", text: "NyanDesk" }));
+    brandText.appendChild(el("div", { class: "brand-sub", text: "喵桌控制台" }));
     brand.appendChild(brandText);
     sidebar.appendChild(brand);
 
+    const deviceSection = el("div", { class: "sidebar-section" });
+    deviceSection.appendChild(el("div", { class: "sidebar-label", text: "当前设备" }));
+    const devicePill = el("div", { class: "sidebar-device" });
+    this.sidebarDeviceDot = el("span", { class: "sidebar-device-dot" });
+    devicePill.appendChild(this.sidebarDeviceDot);
+    const deviceText = el("div", { class: "sidebar-device-text" });
+    this.sidebarDeviceName = el("span", { class: "sidebar-device-name", text: "读取中…" });
+    this.sidebarDeviceMeta = el("span", {
+      class: "sidebar-device-meta",
+      text: this.isHost ? "Linux · 本地宿主" : "浏览器 · 远程控制台",
+    });
+    deviceText.appendChild(this.sidebarDeviceName);
+    deviceText.appendChild(this.sidebarDeviceMeta);
+    devicePill.appendChild(deviceText);
+    deviceSection.appendChild(devicePill);
+    sidebar.appendChild(deviceSection);
+
+    const navSection = el("div", { class: "sidebar-section" });
+    navSection.appendChild(el("div", { class: "sidebar-label", text: "控制台" }));
     const nav = el("nav", { class: "nav", attrs: { "aria-label": "主导航" } });
     for (const route of ROUTES) {
       const item = el("button", {
@@ -390,12 +411,13 @@ export class App {
         attrs: { type: "button" },
         on: { click: () => this.navigate(route.id) },
       });
-      item.appendChild(icon(route.icon, 17));
+      item.appendChild(icon(route.icon, 16));
       append(item, route.label);
       this.navItems.set(route.id, item);
       nav.appendChild(item);
     }
-    sidebar.appendChild(nav);
+    navSection.appendChild(nav);
+    sidebar.appendChild(navSection);
 
     const foot = el("div", { class: "sidebar-foot" });
     foot.appendChild(
@@ -421,9 +443,13 @@ export class App {
     const main = el("div", { class: "main" });
     const topbar = el("header", { class: "topbar" });
     const titles = el("div", { class: "topbar-titles" });
+    const titleRow = el("div", { class: "topbar-title-row" });
+    this.topbarBadge = el("div", { class: "topbar-badge" });
     this.topbarTitle = el("h1", { text: "" });
+    titleRow.appendChild(this.topbarBadge);
+    titleRow.appendChild(this.topbarTitle);
     this.topbarSubtitle = el("p", { text: "" });
-    titles.appendChild(this.topbarTitle);
+    titles.appendChild(titleRow);
     titles.appendChild(this.topbarSubtitle);
     topbar.appendChild(titles);
     this.topbarActions = el("div", { class: "topbar-actions" });
@@ -453,12 +479,15 @@ export class App {
       return;
     }
     clear(this.topbarActions);
+    if (this.topbarBadge) {
+      clear(this.topbarBadge);
+    }
 
     const host = this.state.hostStatus;
     if (this.isHost) {
       const connected = host?.service.connected === true;
-      this.topbarActions.appendChild(
-        statusPill(connected ? "ok" : host ? "bad" : "idle", connected ? "服务已连接" : host ? "服务不可用" : "状态未知"),
+      this.topbarBadge?.appendChild(
+        statusPill(connected ? "ok" : host ? "bad" : "idle", connected ? "在线" : host ? "离线" : "读取中"),
       );
       this.topbarActions.appendChild(
         button("刷新", {
@@ -468,7 +497,15 @@ export class App {
           onClick: () => void this.refreshHost(),
         }),
       );
+      this.updateSidebarDevice(
+        host?.service.identity?.deviceCodeDisplay ?? (connected ? "本机设备" : "本地服务未连接"),
+        connected,
+        this.isHost ? "Linux · 本地宿主" : "浏览器 · 远程控制台",
+      );
     } else {
+      this.topbarBadge?.appendChild(
+        statusPill(this.state.session ? "ok" : "idle", this.state.session ? "在线" : "离线"),
+      );
       if (this.state.session) {
         const countdown = el("span", {
           class: "badge badge-accent mono",
@@ -491,6 +528,23 @@ export class App {
           },
         }),
       );
+      this.updateSidebarDevice(
+        this.state.session?.deviceName ?? "Web 控制台",
+        Boolean(this.state.session),
+        "浏览器 · 远程控制台",
+      );
+    }
+  }
+
+  private updateSidebarDevice(name: string, online: boolean, meta: string): void {
+    if (this.sidebarDeviceName) {
+      this.sidebarDeviceName.textContent = name;
+    }
+    if (this.sidebarDeviceMeta) {
+      this.sidebarDeviceMeta.textContent = meta;
+    }
+    if (this.sidebarDeviceDot) {
+      this.sidebarDeviceDot.classList.toggle("offline", !online);
     }
   }
 

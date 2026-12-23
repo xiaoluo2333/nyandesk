@@ -176,6 +176,21 @@ public sealed class HostBridgeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AdminRoutes_AreForbiddenInDesktopHost()
+    {
+        using HttpResponseMessage page = await _client.GetAsync("/admin/safe-anything/");
+        Assert.Equal(HttpStatusCode.Forbidden, page.StatusCode);
+        Assert.Contains("forbidden", await page.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/admin/safe-anything/api/login")
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+        };
+        using HttpResponseMessage api = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, api.StatusCode);
+    }
+
+    [Fact]
     public async Task CrossOriginRequests_AreRejected()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/host/api/status");

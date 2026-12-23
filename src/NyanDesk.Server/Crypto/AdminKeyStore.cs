@@ -88,6 +88,33 @@ public sealed class AdminKeyStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Rotates the server key: deletes the old encrypted container, installs a newly
+    /// generated key and updates the in-memory copy. The plaintext is returned once
+    /// for the caller to display; it is never logged.
+    /// </summary>
+    public async Task<XlKeyContent> ResetAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            XlKeyContent content = await XlKeyStore
+                .ResetAsync(_options.DataDirectory, cancellationToken)
+                .ConfigureAwait(false);
+            Volatile.Write(ref _serverKey, content.ServerKey);
+            _logger.LogWarning(
+                "The server key was reset and persisted to {Path}.",
+                XlKeyStore.GetPath(_options.DataDirectory));
+            return content;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Compares a candidate key with the decrypted key in constant time.</summary>
     public async Task<bool> VerifyAsync(string? candidate, CancellationToken cancellationToken = default)
     {

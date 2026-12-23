@@ -79,6 +79,14 @@ internal static class WebViewWindow
         Gtk.WindowSetDefaultSize(window, 1120, 800);
 
         IntPtr view = WebKit.WebViewNew();
+        // Mark requests from the desktop WebView so the server-side admin console can
+        // reject them in code (the host also blocks /admin locally).
+        IntPtr settings = WebKit.WebViewGetSettings(view);
+        if (settings != IntPtr.Zero)
+        {
+            WebKit.SettingsSetUserAgent(settings, "NyanDeskHost/1.0 (Linux WebKitGTK)");
+        }
+
         Gtk.ContainerAdd(window, view);
         GObject.SignalConnectData(
             window,
@@ -176,5 +184,13 @@ internal static class WebViewWindow
 
         [DllImport(WebKitLibrary, EntryPoint = "webkit_web_view_load_uri", ExactSpelling = true)]
         internal static extern void WebViewLoadUri(IntPtr webView, [MarshalAs(UnmanagedType.LPUTF8Str)] string uri);
+
+        [DllImport(WebKitLibrary, EntryPoint = "webkit_web_view_get_settings", ExactSpelling = true)]
+        internal static extern IntPtr WebViewGetSettings(IntPtr webView);
+
+        [DllImport(WebKitLibrary, EntryPoint = "webkit_settings_set_user_agent", ExactSpelling = true)]
+        internal static extern void SettingsSetUserAgent(
+            IntPtr settings,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string userAgent);
     }
 }

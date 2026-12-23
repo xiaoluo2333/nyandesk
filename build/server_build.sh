@@ -97,6 +97,10 @@ if [[ ! -f "$server_dir/web/index.html" ]]; then
   echo "The published server is missing its web bundle ($server_dir/web/index.html)." >&2
   exit 6
 fi
+if [[ ! -f "$server_dir/web/admin/index.html" ]]; then
+  echo "The published server is missing the hidden admin UI ($server_dir/web/admin/index.html)." >&2
+  exit 6
+fi
 if [[ ! -d "$server_dir/web-kernel" ]]; then
   echo "The published server is missing its browser kernel package ($server_dir/web-kernel)." >&2
   exit 6
@@ -111,7 +115,7 @@ cat >"$out_dir/provenance.json" <<JSON
   "schemaVersion": 1,
   "product": "NyanDesk",
   "component": "NyanDesk.Server",
-  "components": ["NyanDesk.Server", "web", "web-kernel"],
+  "components": ["NyanDesk.Server", "web", "admin-ui", "web-kernel"],
   "version": "$version",
   "buildNumber": "$(date -u +%Y%m%d%H%M%S)",
   "gitCommit": "$short_sha",

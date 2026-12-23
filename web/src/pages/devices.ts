@@ -202,7 +202,7 @@ function renderRemoteDevices(app: App): HTMLElement {
 function deviceRow(device: DeviceSummary, app: App): HTMLElement {
   const row = el("div", { class: "device-row" });
 
-  const left = el("div", { class: "stack", attrs: { style: "gap:2px;min-width:0" } });
+  const left = el("div", { class: "stack-tight" });
   const name = el("div", { class: "device-name" });
   append(name, device.deviceName || "未命名设备");
   left.appendChild(name);

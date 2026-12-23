@@ -320,10 +320,7 @@ function renderRemoteHome(app: App): HTMLElement {
   });
 
   hero.appendChild(
-    el(
-      "p",
-      { class: "device-code", text: session?.deviceName ? session.deviceName : "Web 远程界面" },
-    ),
+    el("p", { class: "device-code device-name-code", text: session?.deviceName ? session.deviceName : "Web 远程界面" }),
   );
   hero.appendChild(
     el("p", {
@@ -472,7 +469,7 @@ function buildServerCard(app: App): HTMLElement {
 
 function deviceRow(name: string, code: string, platform: string, fingerprint: string): HTMLElement {
   const row = el("div", { class: "device-row" });
-  const left = el("div", { class: "stack", attrs: { style: "gap:2px" } });
+  const left = el("div", { class: "stack-tight" });
   left.appendChild(el("div", { class: "device-name", text: name || "未命名设备" }));
   left.appendChild(el("div", { class: "device-meta", text: `${code} · ${platform || "未知平台"}` }));
   row.appendChild(left);

@@ -59,7 +59,7 @@ internal sealed class ServerTestHost : IAsyncDisposable
         await app.StartAsync();
 
         string baseAddress = app.Urls.First();
-        var client = new HttpClient
+        var client = new HttpClient(new HttpClientHandler { UseCookies = false })
         {
             BaseAddress = new Uri(baseAddress),
             Timeout = TimeSpan.FromSeconds(60),

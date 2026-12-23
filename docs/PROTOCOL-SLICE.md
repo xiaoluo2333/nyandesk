@@ -152,6 +152,24 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 - Web 端点错误体为 `{"error":{"code":"...","message":"..."}}`（字符串码，与桌面桥接一致）；其余控制面端点仍使用数字 `ProtocolErrorCode`。
 - 浏览器内核资源只供纯 Web 使用；Linux 桌面宿主不包含、不加载 `web-kernel/`。
 
+### 隐藏管理后台（仅浏览器）
+
+入口形如 `/admin/safe-{code}`，`code` 每次服务端启动随机生成且只写入服务端日志，主界面不提供任何链接。
+
+| 方法与路径（相对入口） | 说明 |
+|---|---|
+| `GET /` | 管理后台页面（管理后台静态资源位于 `/assets/`） |
+| `GET /api/session` | 管理会话状态（HttpOnly Cookie，默认 1 小时绝对过期） |
+| `POST /api/login` | 使用服务器密钥登录；需 `X-NyanDesk-Web: 1`；按 IP 限流 |
+| `POST /api/logout` | 撤销管理会话 |
+| `GET /api/devices` | 已认证设备列表 |
+| `POST /api/keys/reset` | 重置服务器密钥（新密钥仅返回一次；旧密钥、Web 会话与管理会话失效并续签当前管理会话） |
+| `GET /api/audit?limit=&kind=&device=&session=` | 查询审计日志（`kind` 支持包含匹配） |
+| `GET /api/logs/ws` | 审计日志 WebSocket：连接后推送 `{"type":"ready"}` 与 `{"type":"audit","event":...}`；页面离开/暂停关闭连接，无连接时服务端无后台推送任务 |
+
+- 入口校验失败一律 404；携带 `NyanDeskHost` User-Agent 或 `X-NyanDesk-Host-Client` 头的请求一律 403；跨源 Origin 一律 403。
+- Linux 桌面宿主本地不映射 `/admin*`（返回 403），且禁止通过宿主外链打开管理后台。
+
 ## 8. 实现约定（与上文细节差异）
 
 - `diagnosticId` 为空时错误 JSON 省略该字段（不影响解析）。

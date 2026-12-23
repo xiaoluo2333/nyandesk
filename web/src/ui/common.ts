@@ -36,7 +36,7 @@ export function metaRow(label: string, value: string, mono = false): HTMLElement
 }
 
 export function bullets(items: string[]): HTMLElement {
-  const list = el("ul", { class: "stack", attrs: { style: "margin:0;padding-left:18px;color:var(--text-soft);font-size:12.5px" } });
+  const list = el("ul", { class: "bullets" });
   for (const item of items) {
     append(list, el("li", { text: item }));
   }

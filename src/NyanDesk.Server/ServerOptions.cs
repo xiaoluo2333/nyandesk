@@ -43,6 +43,12 @@ public sealed record ServerOptions
     /// <summary>Device name accepted for web login while the server has no registered devices.</summary>
     public string WebBootstrapDeviceName { get; init; } = "xiaoluo114514QAQ";
 
+    /// <summary>Optional fixed hidden admin entry code; production leaves this null so every start generates one.</summary>
+    public string? AdminEntryCode { get; init; }
+
+    /// <summary>Absolute lifetime of a hidden admin console session.</summary>
+    public TimeSpan AdminSessionTtl { get; init; } = TimeSpan.FromHours(1);
+
     /// <summary>Lifetime of an opaque signaling token.</summary>
     public TimeSpan TokenTtl { get; init; } = TimeSpan.FromMinutes(10);
 

@@ -299,7 +299,7 @@ function createDefaultUi(): GateUi {
     });
     percentNode = el("span", { class: "mono", text: "0%" });
     statusNode = el("span", { class: "small muted", text: "等待下载" });
-    const meter = el("div", { class: "stack", attrs: { style: "gap:6px" } });
+    const meter = el("div", { class: "kernel-meter" });
     meter.appendChild(progressNode);
     const meterLabels = el("div", { class: "row-between small" });
     meterLabels.appendChild(statusNode);
