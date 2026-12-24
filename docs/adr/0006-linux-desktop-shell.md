@@ -36,7 +36,7 @@ Windows 壳使用 WinUI 3 / Windows App SDK，该技术栈仅支持 Windows，�
 - 传输抽象同时固定连接路径为「直连优先、中继兜底」（`connectionPlan`）：优先 P2P 直连，只有打洞/直连失败才回落中继；中继零知识、只转发密文不解密。纯 Web 版正常情况下在浏览器本地运行缓存内核，不经过远程后端；Linux 版由 .NET 宿主调用 Windows 内核。
 - 云端只承担发现/信令与直连失败时的零知识中转，不承载业务逻辑；Web 版与 Windows/C 版一样以本地实现为主。Linux 宿主不得加载或执行 Web 内核代码包（`requiresWebKernel=false`），必须经本地桥接调用 .NET 内核。
 - `NyanDesk.Server` 托管共享 `web/dist` 到 `/app/`，提供 Web 会话/登录/登出/设备列表与版本化内核清单；纯 Web 的代码包由 Service Worker 在刷新后从 Cache Storage 提供，Linux 宿主产物不包含 `web-kernel/`。
-- 管理后台使用独立随机入口 `/admin/safe-{code}`（只写服务端日志）与独立静态资源，登录复用服务器密钥；Linux 宿主产物不包含管理后台，HostBridge 拒绝 `/admin*`/后台外链，WebView 标记 `NyanDeskHost`，服务端对宿主请求直接 403。共享前端与管理后台均采用浅色工作台视觉。
+- 管理后台使用独立随机入口 `/admin/safe-{code}`（只写服务端日志）与独立静态资源，登录复用服务器密钥；审计日志页为纯查询，服务器日志页读取 `<data>/server.log` 并提供 WebSocket 实时推送/暂停恢复/落后自动刷新。Linux 宿主产物不包含管理后台，HostBridge 拒绝 `/admin*`/后台外链，WebView 标记 `NyanDeskHost`，服务端对宿主请求直接 403。共享前端与管理后台均采用浅色工作台视觉。
 - 系统动态库不随发布产物分发，不属于 NuGet/npm 依赖树；GTK3（LGPL-2.1+）与 WebKit2GTK（LGPL-2.1+ / BSD 系）均非 GPL/AGPL。新增托管依赖仍受 ADR-0001 allowlist 约束。
 
 ## 后果

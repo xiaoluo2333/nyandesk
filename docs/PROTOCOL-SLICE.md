@@ -164,8 +164,9 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 | `POST /api/logout` | 撤销管理会话 |
 | `GET /api/devices` | 已认证设备列表 |
 | `POST /api/keys/reset` | 重置服务器密钥（新密钥仅返回一次；旧密钥、Web 会话与管理会话失效并续签当前管理会话） |
-| `GET /api/audit?limit=&kind=&device=&session=` | 查询审计日志（`kind` 支持包含匹配） |
-| `GET /api/logs/ws` | 审计日志 WebSocket：连接后推送 `{"type":"ready"}` 与 `{"type":"audit","event":...}`；页面离开/暂停关闭连接，无连接时服务端无后台推送任务 |
+| `GET /api/audit?limit=&kind=&device=&session=` | 纯查询审计记录（`kind` 支持包含匹配）；不提供 WebSocket 或实时推送 |
+| `GET /api/server-logs?limit=` | 读取服务端日志文件（`<data>/server.log`，不是审计记录）最近若干行 |
+| `GET /api/server-logs/ws` | 服务器日志 WebSocket：连接后推送 `{"type":"ready"}` 与 `{"type":"log","line":"..."}`；页面离开/暂停关闭连接，无连接时服务端无后台推送任务 |
 
 - 入口校验失败一律 404；携带 `NyanDeskHost` User-Agent 或 `X-NyanDesk-Host-Client` 头的请求一律 403；跨源 Origin 一律 403。
 - Linux 桌面宿主本地不映射 `/admin*`（返回 403），且禁止通过宿主外链打开管理后台。

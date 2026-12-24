@@ -155,7 +155,7 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 - 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
 - 纯 Web 控制台：`GET /app/` 托管与 Linux 宿主相同的 `web/dist`；`GET /api/v1/web/session`、`POST /api/v1/auth/web-login`、`POST /api/v1/auth/web-logout`、`GET /api/v1/devices` 使用 HttpOnly、SameSite=Strict、4 小时绝对过期 Cookie（5 次/分钟/IP，失败不区分设备名/密钥；无设备时接受兜底设备名 `xiaoluo114514QAQ`）。
 - 浏览器代码包：`GET /api/v1/web/kernel/manifest.json` 返回按版本号命名的资源清单，资源位于 `/app/kernel/<version>/...`；纯 Web 进入时下载到 Cache API 并在刷新后由 Service Worker 从缓存加载内核，版本升级自动失效重下。Linux 宿主不加载该代码包。
-- 隐藏管理后台：服务端每次启动生成随机入口 `/admin/safe-{code}`，安全码只写入服务端日志（`Admin console entry: ...`），主界面任何页面都不提供入口；登录密码复用服务器密钥。提供已认证设备列表、服务器密钥重置（旧密钥与 Web 会话立即失效）、审计日志查询与 WebSocket 实时推送（页面离开/暂停即关闭连接，恢复后补拉，落后过多自动刷新）。Linux 桌面壳在代码层禁止访问：宿主不提供 `/admin` 路由并返回 403、禁止打开后台链接，WebView 带 `NyanDeskHost` 标识，服务端对带该标识的请求直接 403；Linux 产物不包含管理后台静态文件。
+- 隐藏管理后台：服务端每次启动生成随机入口 `/admin/safe-{code}`，安全码只写入服务端日志（`Admin console entry: ...`），主界面任何页面都不提供入口；登录密码复用服务器密钥。提供已认证设备列表、服务器密钥重置（旧密钥与 Web 会话立即失效）、纯查询式审计日志（按 kind/device/session 过滤），以及独立的「服务器日志」页面：读取 `<data>/server.log` 日志文件并由 WebSocket 实时推送（页面离开/暂停即关闭连接，恢复后补拉，落后过多自动刷新）。Linux 桌面壳在代码层禁止访问：宿主不提供 `/admin` 路由并返回 403、禁止打开后台链接，WebView 带 `NyanDeskHost` 标识，服务端对带该标识的请求直接 403；Linux 产物不包含管理后台静态文件。
 - Web UI 采用参考稿的浅色工作台风格（`#F2F3F5` 背景、白色圆角主面板、蓝色强调色、左侧导航 + 顶部状态/标题 + 卡片式内容）；Linux 宿主与纯 Web 共用同一份 `web/dist`，样式改动两边同时生效。
 
 Linux 桌面宿主（.NET + GTK3/WebKit2GTK，不使用 Electron；需先启动本地服务）：

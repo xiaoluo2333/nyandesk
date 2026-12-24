@@ -6,6 +6,7 @@ using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
 using NyanDesk.Server.Http;
+using NyanDesk.Server.Logging;
 using NyanDesk.Server.Storage;
 using NyanDesk.Server.Web;
 
@@ -23,11 +24,14 @@ public sealed record AdminKeyResetResponse(string ServerKey, string Fingerprint,
 /// <summary>Response of audit log query.</summary>
 public sealed record AdminAuditResponse(int Count, IReadOnlyList<AuditEvent> Events);
 
-/// <summary>WebSocket message: log stream ready.</summary>
-public sealed record AdminLogReadyMessage(string Type);
+/// <summary>Response of server log file query.</summary>
+public sealed record AdminServerLogResponse(int Count, IReadOnlyList<string> Lines);
 
-/// <summary>WebSocket message: one new audit event.</summary>
-public sealed record AdminLogPushMessage(string Type, AuditEvent Event);
+/// <summary>WebSocket message: server log stream ready.</summary>
+public sealed record AdminServerLogReadyMessage(string Type);
+
+/// <summary>WebSocket message: one new server log file line.</summary>
+public sealed record AdminServerLogPushMessage(string Type, string Line);
 
 /// <summary>
 /// Hidden admin console endpoints. The entry path is generated at startup and
@@ -143,7 +147,8 @@ public static class AdminEndpoints
         app.MapGet(entry.Path + "/api/devices", ListDevicesAsync);
         app.MapPost(entry.Path + "/api/keys/reset", ResetKeyAsync);
         app.MapGet(entry.Path + "/api/audit", QueryAuditAsync);
-        app.MapGet(entry.Path + "/api/logs/ws", StreamLogsAsync);
+        app.MapGet(entry.Path + "/api/server-logs", QueryServerLogsAsync);
+        app.MapGet(entry.Path + "/api/server-logs/ws", StreamServerLogsAsync);
     }
 
     private static IResult ServeIndex(HttpContext context, string? adminRoot)
@@ -386,10 +391,30 @@ public static class AdminEndpoints
         return Json(new AdminAuditResponse(events.Length, events));
     }
 
-    private static async Task<IResult> StreamLogsAsync(
+    private static IResult QueryServerLogsAsync(
         HttpContext context,
         AdminSessionStore sessions,
-        AdminLogHub hub,
+        ServerLogFile serverLog)
+    {
+        if (!sessions.TryResolve(ReadSessionToken(context), ServerTime.UtcNow, out _))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "unauthorized", "未登录或管理会话已过期。");
+        }
+
+        int limit = DefaultAuditLimit;
+        if (int.TryParse(context.Request.Query["limit"], out int parsedLimit))
+        {
+            limit = Math.Clamp(parsedLimit, 1, MaxAuditLimit);
+        }
+
+        IReadOnlyList<string> lines = serverLog.ReadRecent(limit);
+        return Json(new AdminServerLogResponse(lines.Count, lines));
+    }
+
+    private static async Task<IResult> StreamServerLogsAsync(
+        HttpContext context,
+        AdminSessionStore sessions,
+        AdminServerLogHub hub,
         CancellationToken cancellationToken)
     {
         if (!sessions.TryResolve(ReadSessionToken(context), ServerTime.UtcNow, out _))
@@ -403,18 +428,18 @@ public static class AdminEndpoints
         }
 
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
-        using AdminLogSubscription subscription = hub.Subscribe();
+        using AdminServerLogSubscription subscription = hub.Subscribe();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task receiveTask = ReceiveLoopAsync(socket, linked);
 
         try
         {
-            await SendJsonAsync(socket, new AdminLogReadyMessage("ready"), linked.Token).ConfigureAwait(false);
-            await foreach (AuditEvent auditEvent in subscription.Reader.ReadAllAsync(linked.Token).ConfigureAwait(false))
+            await SendJsonAsync(socket, new AdminServerLogReadyMessage("ready"), linked.Token).ConfigureAwait(false);
+            await foreach (string line in subscription.Reader.ReadAllAsync(linked.Token).ConfigureAwait(false))
             {
                 await SendJsonAsync(
                     socket,
-                    new AdminLogPushMessage("audit", auditEvent),
+                    new AdminServerLogPushMessage("log", line),
                     linked.Token).ConfigureAwait(false);
             }
         }

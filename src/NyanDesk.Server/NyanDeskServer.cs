@@ -6,6 +6,7 @@ using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Data;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
+using NyanDesk.Server.Logging;
 using NyanDesk.Server.Relay;
 using NyanDesk.Server.Sessions;
 using NyanDesk.Server.Signal;
@@ -32,6 +33,11 @@ public static class NyanDeskServer
 
         ServerDataLayout.EnsureDirectory(options.DataDirectory);
 
+        var serverLogHub = new AdminServerLogHub();
+        var serverLogFile = new ServerLogFile(
+            ServerDataLayout.GetServerLogFilePath(options.DataDirectory),
+            serverLogHub);
+
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             Args = [],
@@ -41,6 +47,7 @@ public static class NyanDeskServer
 
         builder.WebHost.UseUrls([.. options.Urls]);
         builder.Logging.SetMinimumLevel(LogLevel.Information);
+        builder.Logging.AddProvider(new ServerLogLoggerProvider(serverLogFile));
 
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<AdminKeyStore>();
@@ -71,7 +78,8 @@ public static class NyanDeskServer
 
         builder.Services.AddSingleton<AdminEntry>();
         builder.Services.AddSingleton<AdminSessionStore>();
-        builder.Services.AddSingleton<AdminLogHub>();
+        builder.Services.AddSingleton(serverLogHub);
+        builder.Services.AddSingleton(serverLogFile);
         builder.Services.AddSingleton<AuditLog>();
         builder.Services.AddSingleton<TokenStore>();
         builder.Services.AddSingleton<FailureRateLimiter>();

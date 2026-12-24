@@ -24,6 +24,9 @@ public static class ServerDataLayout
     /// <summary>File name of the append-only audit log used without PostgreSQL.</summary>
     public const string AuditFileName = "audit.jsonl";
 
+    /// <summary>File name of the plain-text server log streamed to the hidden admin console.</summary>
+    public const string ServerLogFileName = "server.log";
+
     private const UnixFileMode PrivateDirectoryMode =
         UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
@@ -73,6 +76,13 @@ public static class ServerDataLayout
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         return Path.Combine(dataDirectory, AuditFileName);
+    }
+
+    /// <summary>Full path of the plain-text server log.</summary>
+    public static string GetServerLogFilePath(string dataDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
+        return Path.Combine(dataDirectory, ServerLogFileName);
     }
 
     /// <summary>Creates <paramref name="dataDirectory"/> and restricts it to the current account.</summary>

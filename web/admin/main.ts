@@ -33,13 +33,18 @@ interface AuditResponse {
   events: AuditEvent[];
 }
 
+interface ServerLogResponse {
+  count: number;
+  lines: string[];
+}
+
 interface KeyResetResponse {
   serverKey: string;
   fingerprint: string;
   resetAtUtc: string;
 }
 
-type AdminRoute = "devices" | "key" | "audit";
+type AdminRoute = "devices" | "key" | "audit" | "logs";
 type LiveState = "connecting" | "live" | "paused" | "error";
 
 class AdminApiError extends Error {
@@ -64,23 +69,28 @@ interface AdminState {
   filterKind: string;
   filterDevice: string;
   filterSession: string;
-  live: LiveState;
-  paused: boolean;
-  ws: WebSocket | null;
-  reconnectTimer: number | null;
-  pending: number;
-  flushing: boolean;
-  eventTimestamps: number[];
+  keyResult: KeyResetResponse | null;
+  keyError: string | null;
+  keyConfirm: boolean;
   content: HTMLElement | null;
   topbarTitle: HTMLElement | null;
   topbarSubtitle: HTMLElement | null;
   auditRowsHost: HTMLElement | null;
   auditCountHost: HTMLElement | null;
-  liveHost: HTMLElement | null;
-  pauseButton: HTMLButtonElement | null;
-  keyResult: KeyResetResponse | null;
-  keyError: string | null;
-  keyConfirm: boolean;
+  logs: string[];
+  logsError: string | null;
+  logsErrorHost: HTMLElement | null;
+  logsHost: HTMLElement | null;
+  logsCountHost: HTMLElement | null;
+  logsLiveHost: HTMLElement | null;
+  logsPauseButton: HTMLButtonElement | null;
+  logsLive: LiveState;
+  logsPaused: boolean;
+  logsWs: WebSocket | null;
+  logsReconnectTimer: number | null;
+  logsPendingLines: string[];
+  logsFlushing: boolean;
+  logsEventTimestamps: number[];
 }
 
 const state: AdminState = {
@@ -93,29 +103,35 @@ const state: AdminState = {
   filterKind: "",
   filterDevice: "",
   filterSession: "",
-  live: "connecting",
-  paused: false,
-  ws: null,
-  reconnectTimer: null,
-  pending: 0,
-  flushing: false,
-  eventTimestamps: [],
+  keyResult: null,
+  keyError: null,
+  keyConfirm: false,
   content: null,
   topbarTitle: null,
   topbarSubtitle: null,
   auditRowsHost: null,
   auditCountHost: null,
-  liveHost: null,
-  pauseButton: null,
-  keyResult: null,
-  keyError: null,
-  keyConfirm: false,
+  logs: [],
+  logsError: null,
+  logsErrorHost: null,
+  logsHost: null,
+  logsCountHost: null,
+  logsLiveHost: null,
+  logsPauseButton: null,
+  logsLive: "connecting",
+  logsPaused: false,
+  logsWs: null,
+  logsReconnectTimer: null,
+  logsPendingLines: [],
+  logsFlushing: false,
+  logsEventTimestamps: [],
 };
 
 const ROUTES: Record<AdminRoute, { label: string; title: string; subtitle: string }> = {
   devices: { label: "设备", title: "已认证设备", subtitle: "服务器设备表中已注册的受控端" },
   key: { label: "服务器密钥", title: "服务器密钥", subtitle: "重置后旧密钥立即失效，Web 会话全部注销" },
-  audit: { label: "审计日志", title: "审计日志", subtitle: "读取日志文件并通过 WebSocket 实时推送" },
+  audit: { label: "审计日志", title: "审计日志", subtitle: "按事件类型、设备码或会话 ID 查询审计记录" },
+  logs: { label: "服务器日志", title: "服务器日志", subtitle: "读取服务端日志文件并实时推送" },
 };
 
 async function api<T>(path: string, options: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
@@ -157,10 +173,12 @@ async function api<T>(path: string, options: { method?: "GET" | "POST"; body?: u
 
 function readRoute(): AdminRoute {
   const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
-  return raw === "key" || raw === "audit" ? raw : "devices";
+  return raw === "key" || raw === "audit" || raw === "logs" ? raw : "devices";
 }
 
-function iconMarkup(name: "devices" | "key" | "audit" | "logout" | "refresh" | "copy" | "shield" | "alert"): string {
+function iconMarkup(
+  name: "devices" | "key" | "audit" | "logs" | "logout" | "refresh" | "copy" | "shield" | "alert",
+): string {
   const open =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   switch (name) {
@@ -170,6 +188,8 @@ function iconMarkup(name: "devices" | "key" | "audit" | "logout" | "refresh" | "
       return `${open}<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21"/><path d="M17 12v3"/><path d="M14 12v2"/></svg>`;
     case "audit":
       return `${open}<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`;
+    case "logs":
+      return `${open}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 10 2.5 2L7 14"/><path d="M12.5 14.5H17"/></svg>`;
     case "logout":
       return `${open}<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="m9 15 3-3-3-3"/><path d="M12 12H3"/></svg>`;
     case "refresh":
@@ -221,7 +241,7 @@ function formatTime(value: string | undefined): string {
 }
 
 function renderLogin(message = ""): void {
-  closeSocket();
+  closeLogSocket();
   const root = document.getElementById("app");
   if (!root) {
     return;
@@ -334,7 +354,7 @@ function renderShell(): void {
   navSection.appendChild(el("div", { class: "admin-section-label", text: "管理" }));
   const nav = el("nav", { class: "admin-nav", attrs: { "aria-label": "管理导航" } });
   const navButtons = new Map<AdminRoute, HTMLButtonElement>();
-  for (const route of ["devices", "key", "audit"] as AdminRoute[]) {
+  for (const route of ["devices", "key", "audit", "logs"] as AdminRoute[]) {
     const button = el("button", {
       class: "admin-nav-item",
       attrs: { type: "button" },
@@ -344,7 +364,7 @@ function renderShell(): void {
         },
       },
     });
-    const iconName = route === "devices" ? "devices" : route === "key" ? "key" : "audit";
+    const iconName = route === "devices" ? "devices" : route === "key" ? "key" : route === "audit" ? "audit" : "logs";
     button.appendChild(icon(iconName, 16));
     append(button, ROUTES[route].label);
     navButtons.set(route, button);
@@ -424,15 +444,18 @@ function renderRoute(): void {
   }
   (window as unknown as { __adminSyncNav?: () => void }).__adminSyncNav?.();
 
-  if (state.route !== "audit") {
-    closeSocket();
-    state.paused = false;
-    state.live = "connecting";
+  if (state.route !== "logs") {
+    closeLogSocket();
+    state.logsPaused = false;
+    state.logsLive = "connecting";
   }
   state.auditRowsHost = null;
   state.auditCountHost = null;
-  state.liveHost = null;
-  state.pauseButton = null;
+  state.logsErrorHost = null;
+  state.logsHost = null;
+  state.logsCountHost = null;
+  state.logsLiveHost = null;
+  state.logsPauseButton = null;
   if (!state.content) {
     return;
   }
@@ -441,12 +464,16 @@ function renderRoute(): void {
     renderDevicesPage();
   } else if (state.route === "key") {
     renderKeyPage();
-  } else {
+  } else if (state.route === "audit") {
     renderAuditPage();
+  } else {
+    renderLogsPage();
   }
 }
 
 /* ------------------------------------------------------------------ devices */
+
+let devicePaintHook: (() => void) | null = null;
 
 function renderDevicesPage(): void {
   if (!state.content) {
@@ -516,8 +543,6 @@ function renderDevicesPage(): void {
   paint();
   void loadDevices();
 }
-
-let devicePaintHook: (() => void) | null = null;
 
 async function loadDevices(repaint = true): Promise<void> {
   try {
@@ -647,20 +672,7 @@ function renderKeyPage(): void {
   state.content.appendChild(card);
 }
 
-/* ------------------------------------------------------------------ audit logs */
-
-function matchesFilter(event: AuditEvent): boolean {
-  if (state.filterKind && !event.kind.toLowerCase().includes(state.filterKind.toLowerCase())) {
-    return false;
-  }
-  if (state.filterDevice && !(event.deviceCode ?? "").toLowerCase().includes(state.filterDevice.toLowerCase())) {
-    return false;
-  }
-  if (state.filterSession && !(event.sessionId ?? "").toLowerCase().includes(state.filterSession.toLowerCase())) {
-    return false;
-  }
-  return true;
-}
+/* ------------------------------------------------------------------ audit query (pure) */
 
 function renderAuditPage(): void {
   if (!state.content) {
@@ -670,19 +682,11 @@ function renderAuditPage(): void {
   const head = el("div", { class: "card-head" });
   const titles = el("div", {});
   titles.appendChild(el("h2", { class: "card-title", text: "审计日志" }));
-  const count = el("p", { class: "card-sub", text: "正在读取日志文件…" });
+  const count = el("p", { class: "card-sub", text: "正在查询审计记录…" });
   state.auditCountHost = count;
   titles.appendChild(count);
   head.appendChild(titles);
   const actions = el("div", { class: "card-actions" });
-  state.liveHost = el("span", { class: "badge" });
-  actions.appendChild(state.liveHost);
-  state.pauseButton = el("button", {
-    class: "btn btn-sm",
-    attrs: { type: "button" },
-    on: { click: () => void togglePause() },
-  });
-  actions.appendChild(state.pauseButton);
   const refresh = el("button", {
     class: "btn btn-sm",
     attrs: { type: "button" },
@@ -732,7 +736,7 @@ function renderAuditPage(): void {
   card.appendChild(
     el("div", {
       class: "notice",
-      text: "日志来自服务端审计日志文件；新事件写入后通过 WebSocket 实时推送。暂停会关闭连接，恢复后自动补拉；落后过多时页面会自动刷新。",
+      text: "审计记录来自服务端审计存储；支持按事件类型、设备码与会话 ID 过滤查询。",
     }),
   );
 
@@ -745,35 +749,8 @@ function renderAuditPage(): void {
   card.appendChild(rowsHost);
   state.content.appendChild(card);
 
-  paintLive();
   paintAuditRows();
-  void loadAudit().then(() => {
-    if (state.route === "audit" && !state.paused) {
-      connectLogs();
-    }
-  });
-}
-
-function paintLive(): void {
-  if (!state.liveHost) {
-    return;
-  }
-  clear(state.liveHost);
-  const dot = el("span", { class: `live-dot ${state.live === "live" ? "live" : state.live}` });
-  state.liveHost.appendChild(dot);
-  const label =
-    state.live === "live"
-      ? "实时推送中"
-      : state.live === "paused"
-        ? "推送已暂停"
-        : state.live === "error"
-          ? "推送异常"
-          : "连接中…";
-  append(state.liveHost, label);
-  state.liveHost.className = `badge ${state.live === "live" ? "badge-success" : state.live === "error" ? "badge-danger" : ""}`.trim();
-  if (state.pauseButton) {
-    state.pauseButton.textContent = state.paused ? "恢复推送" : "暂停推送";
-  }
+  void loadAudit();
 }
 
 function paintAuditRows(): void {
@@ -783,7 +760,7 @@ function paintAuditRows(): void {
   const host = state.auditRowsHost;
   clear(host);
   if (state.auditCountHost) {
-    state.auditCountHost.textContent = `当前显示 ${state.audit.length} 条 · 共查询 ${state.audit.length} 条`;
+    state.auditCountHost.textContent = `当前显示 ${state.audit.length} 条审计记录`;
   }
   if (state.audit.length === 0) {
     host.appendChild(el("div", { class: "empty", text: "没有匹配的审计事件。" }));
@@ -815,26 +792,6 @@ function auditRow(event: AuditEvent): HTMLTableRowElement {
   return row;
 }
 
-function prependAuditRow(event: AuditEvent): void {
-  if (!state.auditRowsHost) {
-    return;
-  }
-  const empty = state.auditRowsHost.querySelector(".empty");
-  if (empty) {
-    paintAuditRows();
-    return;
-  }
-  const tbody = state.auditRowsHost.querySelector("tbody");
-  if (!tbody) {
-    paintAuditRows();
-    return;
-  }
-  tbody.insertBefore(auditRow(event), tbody.firstChild);
-  if (state.auditCountHost) {
-    state.auditCountHost.textContent = `当前显示 ${state.audit.length} 条 · 实时追加`;
-  }
-}
-
 async function loadAudit(): Promise<void> {
   try {
     const params = new URLSearchParams({ limit: "200" });
@@ -853,16 +810,176 @@ async function loadAudit(): Promise<void> {
   } catch (error) {
     state.auditError = errorMessage(error);
   }
+  if (state.auditError && state.auditRowsHost) {
+    clear(state.auditRowsHost);
+    state.auditRowsHost.appendChild(el("div", { class: "form-error", text: state.auditError }));
+    return;
+  }
   paintAuditRows();
 }
 
-function closeSocket(): void {
-  if (state.reconnectTimer !== null) {
-    window.clearTimeout(state.reconnectTimer);
-    state.reconnectTimer = null;
+/* ------------------------------------------------------------------ server logs (live) */
+
+function renderLogsPage(): void {
+  if (!state.content) {
+    return;
   }
-  const ws = state.ws;
-  state.ws = null;
+  const card = el("section", { class: "card" });
+  const head = el("div", { class: "card-head" });
+  const titles = el("div", {});
+  titles.appendChild(el("h2", { class: "card-title", text: "服务器日志" }));
+  const count = el("p", { class: "card-sub", text: "正在读取服务端日志文件…" });
+  state.logsCountHost = count;
+  titles.appendChild(count);
+  head.appendChild(titles);
+
+  const actions = el("div", { class: "card-actions" });
+  state.logsLiveHost = el("span", { class: "badge" });
+  actions.appendChild(state.logsLiveHost);
+  state.logsPauseButton = el("button", {
+    class: "btn btn-sm",
+    attrs: { type: "button" },
+    on: { click: () => void toggleLogPause() },
+  });
+  actions.appendChild(state.logsPauseButton);
+  const refresh = el("button", {
+    class: "btn btn-sm",
+    attrs: { type: "button" },
+    on: { click: () => void loadServerLogs() },
+  });
+  refresh.appendChild(icon("refresh", 14));
+  append(refresh, "刷新");
+  actions.appendChild(refresh);
+  head.appendChild(actions);
+  card.appendChild(head);
+
+  card.appendChild(
+    el("div", {
+      class: "notice",
+      text: "读取服务端日志文件（data/server.log，不是审计记录）。新日志写入后通过 WebSocket 实时推送；暂停会关闭连接，恢复后自动补拉最新日志；落后过多时页面会自动刷新。",
+    }),
+  );
+
+  state.logsErrorHost = el("div", {});
+  card.appendChild(state.logsErrorHost);
+
+  const viewer = el("div", { class: "log-view", attrs: { role: "log", "aria-live": "polite" } });
+  state.logsHost = viewer;
+  card.appendChild(viewer);
+  state.content.appendChild(card);
+
+  paintLogsLive();
+  paintLogsRows();
+  void (async () => {
+    await loadServerLogs();
+    if (state.route === "logs" && !state.logsPaused) {
+      connectLogs();
+    }
+  })();
+}
+
+function paintLogsLive(): void {
+  if (state.logsLiveHost) {
+    clear(state.logsLiveHost);
+    const dot = el("span", {
+      class: `live-dot ${state.logsLive === "live" ? "live" : state.logsLive}`,
+    });
+    state.logsLiveHost.appendChild(dot);
+    const label =
+      state.logsLive === "live"
+        ? "实时推送中"
+        : state.logsLive === "paused"
+          ? "推送已暂停"
+          : state.logsLive === "error"
+            ? "推送异常"
+            : "连接中…";
+    append(state.logsLiveHost, label);
+    state.logsLiveHost.className =
+      `badge ${state.logsLive === "live" ? "badge-success" : state.logsLive === "error" ? "badge-danger" : ""}`.trim();
+  }
+  if (state.logsPauseButton) {
+    state.logsPauseButton.textContent = state.logsPaused ? "恢复推送" : "暂停推送";
+  }
+}
+
+function paintLogsError(): void {
+  if (!state.logsErrorHost) {
+    return;
+  }
+  clear(state.logsErrorHost);
+  if (state.logsError) {
+    state.logsErrorHost.appendChild(el("div", { class: "form-error", text: state.logsError }));
+  }
+}
+
+function logLineNode(line: string): HTMLElement {
+  return el("div", { class: "log-line", text: line });
+}
+
+function paintLogsRows(): void {
+  if (!state.logsHost) {
+    return;
+  }
+  const host = state.logsHost;
+  clear(host);
+  if (state.logsCountHost) {
+    state.logsCountHost.textContent = state.logs.length > 0
+      ? `当前显示 ${state.logs.length} 行 · 日志文件`
+      : "日志文件为空";
+  }
+  if (state.logs.length === 0) {
+    host.appendChild(el("div", { class: "empty log-empty", text: "日志文件为空。" }));
+    return;
+  }
+  for (const line of state.logs) {
+    host.appendChild(logLineNode(line));
+  }
+  host.scrollTop = host.scrollHeight;
+}
+
+function appendLogLines(lines: string[]): void {
+  if (!state.logsHost || lines.length === 0) {
+    return;
+  }
+  const host = state.logsHost;
+  const empty = host.querySelector(".log-empty");
+  if (empty) {
+    paintLogsRows();
+    return;
+  }
+  for (const line of lines) {
+    state.logs.push(line);
+    host.appendChild(logLineNode(line));
+  }
+  while (state.logs.length > 600 && host.firstElementChild) {
+    state.logs.shift();
+    host.removeChild(host.firstElementChild);
+  }
+  if (state.logsCountHost) {
+    state.logsCountHost.textContent = `当前显示 ${state.logs.length} 行 · 实时追加`;
+  }
+  host.scrollTop = host.scrollHeight;
+}
+
+async function loadServerLogs(): Promise<void> {
+  try {
+    const result = await api<ServerLogResponse>("./api/server-logs?limit=200");
+    state.logs = result.lines;
+    state.logsError = null;
+  } catch (error) {
+    state.logsError = errorMessage(error);
+  }
+  paintLogsError();
+  paintLogsRows();
+}
+
+function closeLogSocket(): void {
+  if (state.logsReconnectTimer !== null) {
+    window.clearTimeout(state.logsReconnectTimer);
+    state.logsReconnectTimer = null;
+  }
+  const ws = state.logsWs;
+  state.logsWs = null;
   if (ws) {
     ws.onopen = null;
     ws.onmessage = null;
@@ -877,129 +994,126 @@ function closeSocket(): void {
 }
 
 function connectLogs(): void {
-  if (state.route !== "audit" || state.paused) {
+  if (state.route !== "logs" || state.logsPaused) {
     return;
   }
-  closeSocket();
-  const url = new URL("./api/logs/ws", window.location.href);
+  closeLogSocket();
+  const url = new URL("./api/server-logs/ws", window.location.href);
   url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   let ws: WebSocket;
   try {
     ws = new WebSocket(url);
   } catch {
-    state.live = "error";
-    paintLive();
+    state.logsLive = "error";
+    paintLogsLive();
     return;
   }
-  state.ws = ws;
-  state.live = "connecting";
-  paintLive();
+  state.logsWs = ws;
+  state.logsLive = "connecting";
+  paintLogsLive();
 
   ws.onopen = () => {
-    if (state.ws !== ws) {
+    if (state.logsWs !== ws) {
       return;
     }
-    state.live = "live";
-    paintLive();
+    state.logsLive = "live";
+    paintLogsLive();
   };
 
   ws.onmessage = (event) => {
-    if (state.ws !== ws) {
+    if (state.logsWs !== ws) {
       return;
     }
-    let message: { type?: string; event?: AuditEvent };
+    let message: { type?: string; line?: string };
     try {
-      message = JSON.parse(String(event.data)) as { type?: string; event?: AuditEvent };
+      message = JSON.parse(String(event.data)) as { type?: string; line?: string };
     } catch {
       return;
     }
     if (message.type === "ready") {
-      state.live = "live";
-      paintLive();
+      state.logsLive = "live";
+      paintLogsLive();
       return;
     }
-    if (message.type === "audit" && message.event) {
-      handleLiveEvent(message.event);
+    if (message.type === "log" && typeof message.line === "string") {
+      handleLiveLog(message.line);
     }
   };
 
   ws.onerror = () => {
-    if (state.ws === ws) {
-      state.live = "error";
-      paintLive();
+    if (state.logsWs === ws) {
+      state.logsLive = "error";
+      paintLogsLive();
     }
   };
 
   ws.onclose = () => {
-    if (state.ws !== ws) {
+    if (state.logsWs !== ws) {
       return;
     }
-    state.ws = null;
-    if (state.route !== "audit" || state.paused) {
+    state.logsWs = null;
+    if (state.route !== "logs" || state.logsPaused) {
       return;
     }
-    state.live = "connecting";
-    paintLive();
-    state.reconnectTimer = window.setTimeout(() => {
-      if (state.route === "audit" && !state.paused && !state.ws) {
-        connectLogs();
+    state.logsLive = "connecting";
+    paintLogsLive();
+    state.logsReconnectTimer = window.setTimeout(() => {
+      if (state.route === "logs" && !state.logsPaused && !state.logsWs) {
+        void (async () => {
+          await loadServerLogs();
+          connectLogs();
+        })();
       }
     }, 1500);
   };
 }
 
-function handleLiveEvent(event: AuditEvent): void {
-  if (!matchesFilter(event)) {
-    return;
-  }
-  state.audit.unshift(event);
-  if (state.audit.length > 600) {
-    state.audit.length = 600;
-  }
-  state.pending++;
+function handleLiveLog(line: string): void {
+  state.logsPendingLines.push(line);
   const now = Date.now();
-  state.eventTimestamps.push(now);
-  while (state.eventTimestamps.length > 0 && now - (state.eventTimestamps[0] ?? now) > 1000) {
-    state.eventTimestamps.shift();
+  state.logsEventTimestamps.push(now);
+  while (state.logsEventTimestamps.length > 0 && now - (state.logsEventTimestamps[0] ?? now) > 1000) {
+    state.logsEventTimestamps.shift();
   }
-  if (
-    state.pending > 120 ||
-    state.eventTimestamps.length > 80 ||
-    (document.hidden && state.pending > 40) ||
-    (state.ws && state.ws.bufferedAmount > 512 * 1024)
-  ) {
-    if (state.liveHost) {
-      state.liveHost.textContent = "落后过多，正在刷新…";
+  const tooFarBehind =
+    state.logsPendingLines.length > 120 ||
+    state.logsEventTimestamps.length > 80 ||
+    (document.hidden && state.logsPendingLines.length > 40) ||
+    Boolean(state.logsWs && state.logsWs.bufferedAmount > 512 * 1024);
+  if (tooFarBehind) {
+    if (state.logsLiveHost) {
+      state.logsLiveHost.textContent = "落后过多，正在刷新…";
     }
     window.location.reload();
     return;
   }
-  if (!state.flushing) {
-    state.flushing = true;
+  if (!state.logsFlushing) {
+    state.logsFlushing = true;
     window.setTimeout(() => {
-      state.flushing = false;
-      if (state.pending > 0) {
-        state.pending = 0;
-        if (state.route === "audit" && state.auditRowsHost) {
-          paintAuditRows();
+      state.logsFlushing = false;
+      if (state.logsPendingLines.length > 0) {
+        const lines = state.logsPendingLines;
+        state.logsPendingLines = [];
+        if (state.route === "logs" && state.logsHost) {
+          appendLogLines(lines);
         }
       }
     }, 40);
   }
 }
 
-async function togglePause(): Promise<void> {
-  if (state.paused) {
-    state.paused = false;
-    state.live = "connecting";
-    paintLive();
-    await loadAudit();
+async function toggleLogPause(): Promise<void> {
+  if (state.logsPaused) {
+    state.logsPaused = false;
+    state.logsLive = "connecting";
+    paintLogsLive();
+    await loadServerLogs();
     connectLogs();
   } else {
-    state.paused = true;
-    closeSocket();
-    state.live = "paused";
-    paintLive();
+    state.logsPaused = true;
+    closeLogSocket();
+    state.logsLive = "paused";
+    paintLogsLive();
   }
 }
 
@@ -1010,7 +1124,7 @@ async function boot(): Promise<void> {
     renderRoute();
   });
   window.addEventListener("beforeunload", () => {
-    closeSocket();
+    closeLogSocket();
   });
   try {
     const session = await api<AdminSession>("./api/session");

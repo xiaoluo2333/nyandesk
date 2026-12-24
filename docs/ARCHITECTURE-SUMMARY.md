@@ -78,7 +78,7 @@
 - 连接路径在 `NyanDeskTransport.connectionPlan` 中统一表达为「直连优先、中继兜底」：先尝试 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 版正常情况下在浏览器本地运行缓存内核，不经过远程后端；Linux 版由 .NET 宿主调用 Windows 内核，同样优先直连，且不得加载 Web 内核。云端只做发现/信令与中继兜底，不承担业务逻辑。
 - `NyanDesk.Server` 托管同一份 `web/dist` 到 `/app/`，并提供 `/api/v1/web/session`、`/api/v1/auth/web-login|web-logout`、`/api/v1/devices`、`/api/v1/web/kernel/manifest.json` 与 `/app/kernel/<version>/...` 版本化内核资源；Web 会话 Cookie 为 HttpOnly/SameSite=Strict、4 小时绝对过期，登录按 IP 5 次/5 分钟限流，无设备时接受兜底设备名 `xiaoluo114514QAQ`。
 - 纯 Web 下载的代码包包含 `web-kernel/kernel.js` 与 `kernel.json`；刷新后 Service Worker 从 Cache Storage 提供内核模块，不重复访问服务器；`NyanDesk.Server` 发布产物包含 `web/`、`web/admin/` 与 `web-kernel/`，Linux 宿主产物仅包含 `web/`（并排除 `admin/`）。
-- 隐藏管理后台入口 `/admin/safe-{code}` 每次启动随机生成且只写服务端日志，登录复用服务器密钥；设备列表/密钥重置/审计查询与实时 WebSocket 推送位于该入口下。Linux 宿主在代码层禁止访问：HostBridge 拒绝 `/admin*` 与后台外链、WebView UA 带 `NyanDeskHost`，服务端对宿主请求直接 403。
+- 隐藏管理后台入口 `/admin/safe-{code}` 每次启动随机生成且只写服务端日志，登录复用服务器密钥；提供设备列表、密钥重置、纯查询审计日志，以及独立的服务器日志页（读取 `<data>/server.log` 并通过 WebSocket 实时推送、支持暂停/恢复与落后自动刷新）。Linux 宿主在代码层禁止访问：HostBridge 拒绝 `/admin*` 与后台外链、WebView UA 带 `NyanDeskHost`，服务端对宿主请求直接 403。
 - 共享前端采用参考稿的浅色工作台视觉（浅灰背景 + 白色圆角主面板 + 蓝色强调），桌面宿主与浏览器远程界面完全一致；管理后台使用同一套设计变量。
 
 ## 5. 未决问题（动手前需要确认）

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NyanDesk.Core.Devices;
 using NyanDesk.Server.Admin;
 using NyanDesk.Server.Web;
@@ -217,11 +218,11 @@ public sealed class AdminConsoleTests
     }
 
     [Fact]
-    public async Task AdminAudit_QueryAndWebSocketPush()
+    public async Task AdminAudit_IsQueryOnly_AndServerLogsStreamSeparately()
     {
         ServerOptions options = CreateAdminOptions(out _);
         await using ServerTestHost host = await ServerTestHost.StartAsync(options);
-        AdminLogHub hub = host.App.Services.GetRequiredService<AdminLogHub>();
+        AdminServerLogHub hub = host.App.Services.GetRequiredService<AdminServerLogHub>();
 
         using HttpResponseMessage login = await PostAdminLoginAsync(host.Client, ServerTestHost.TestServerKey);
         string cookie = ReadCookiePair(login);
@@ -239,8 +240,30 @@ public sealed class AdminConsoleTests
         Assert.Single(auditBody!.Events);
         Assert.Equal("admin.login.succeeded", auditBody.Events[0].Kind);
 
+        // The old audit WebSocket endpoint is gone; audit stays a pure query page.
+        using HttpResponseMessage oldAuditSocket = await SendWithCookieAsync(
+            host.Client,
+            HttpMethod.Get,
+            AdminPath + "/api/logs/ws",
+            cookie);
+        Assert.Equal(HttpStatusCode.NotFound, oldAuditSocket.StatusCode);
+
+        string logFilePath = ServerDataLayout.GetServerLogFilePath(host.DataDirectory);
+        Assert.True(File.Exists(logFilePath));
+        using HttpResponseMessage serverLogs = await SendWithCookieAsync(
+            host.Client,
+            HttpMethod.Get,
+            AdminPath + "/api/server-logs?limit=50",
+            cookie);
+        Assert.Equal(HttpStatusCode.OK, serverLogs.StatusCode);
+        AdminServerLogResponse? logBody = await serverLogs.Content
+            .ReadFromJsonAsync<AdminServerLogResponse>(TestProtocol.Json);
+        Assert.NotNull(logBody);
+        Assert.True(logBody!.Count > 0);
+        Assert.Contains(logBody.Lines, line => line.Contains("Admin session created.", StringComparison.Ordinal));
+
         string wsUri = host.BaseAddress.Replace("http://", "ws://", StringComparison.Ordinal) +
-            AdminPath + "/api/logs/ws";
+            AdminPath + "/api/server-logs/ws";
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Cookie", cookie);
         await socket.ConnectAsync(new Uri(wsUri), CancellationToken.None);
@@ -249,19 +272,15 @@ public sealed class AdminConsoleTests
         Assert.Contains("\"ready\"", ready, StringComparison.Ordinal);
         Assert.Equal(1, hub.SubscriberCount);
 
-        // Trigger a server-side audit write through a real endpoint.
-        using var webLoginRequest = new HttpRequestMessage(HttpMethod.Post, WebEndpoints.WebLoginPath)
-        {
-            Content = JsonContent.Create(new { deviceName = "nope", serverKey = "wrong-key" }),
-        };
-        webLoginRequest.Headers.Add(CsrfHeader, "1");
-        using HttpResponseMessage webLogin = await host.Client.SendAsync(webLoginRequest);
-        Assert.Equal(HttpStatusCode.Unauthorized, webLogin.StatusCode);
+        string probe = "server-log-push-probe-" + Guid.NewGuid().ToString("N");
+        ILogger logger = host.App.Services.GetRequiredService<ILoggerFactory>().CreateLogger("NyanDesk.Test");
+        logger.LogInformation("{Probe}", probe);
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         string pushed = await ReceiveTextAsync(socket, timeout.Token);
-        Assert.Contains("\"audit\"", pushed, StringComparison.Ordinal);
-        Assert.Contains("web.login.failed", pushed, StringComparison.Ordinal);
+        Assert.Contains("\"log\"", pushed, StringComparison.Ordinal);
+        Assert.Contains(probe, pushed, StringComparison.Ordinal);
+        Assert.Contains(probe, await File.ReadAllTextAsync(logFilePath), StringComparison.Ordinal);
 
         await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
         await WaitUntilAsync(() => hub.IsIdle, TimeSpan.FromSeconds(5));
