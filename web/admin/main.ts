@@ -128,10 +128,10 @@ const state: AdminState = {
 };
 
 const ROUTES: Record<AdminRoute, { label: string; title: string; subtitle: string }> = {
-  devices: { label: "设备", title: "已认证设备", subtitle: "服务器设备表中已注册的受控端" },
-  key: { label: "服务器密钥", title: "服务器密钥", subtitle: "重置后旧密钥立即失效，Web 会话全部注销" },
-  audit: { label: "审计日志", title: "审计日志", subtitle: "按事件类型、设备码或会话 ID 查询审计记录" },
-  logs: { label: "服务器日志", title: "服务器日志", subtitle: "读取服务端日志文件并实时推送" },
+  devices: { label: "设备", title: "已认证设备", subtitle: "" },
+  key: { label: "服务器密钥", title: "服务器密钥", subtitle: "" },
+  audit: { label: "审计日志", title: "审计日志", subtitle: "" },
+  logs: { label: "服务器日志", title: "服务器日志", subtitle: "" },
 };
 
 async function api<T>(path: string, options: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
@@ -254,16 +254,11 @@ function renderLogin(message = ""): void {
   brand.appendChild(brandMark());
   const brandText = el("div", {});
   brandText.appendChild(el("div", { class: "admin-brand-title", text: "NyanDesk" }));
-  brandText.appendChild(el("div", { class: "admin-brand-sub", text: "隐藏管理后台" }));
+  brandText.appendChild(el("div", { class: "admin-brand-sub", text: "管理后台" }));
   brand.appendChild(brandText);
   panel.appendChild(brand);
 
   panel.appendChild(el("h1", { text: "管理后台登录" }));
-  panel.appendChild(
-    el("p", {
-      text: "此入口仅通过服务端日志公布，前端任何页面都不提供链接。登录密码就是连接服务器使用的服务器密钥。",
-    }),
-  );
 
   const form = el("form", { class: "stack" });
   const field = el("div", { class: "field" });
@@ -321,12 +316,6 @@ function renderLogin(message = ""): void {
   });
 
   panel.appendChild(form);
-  panel.appendChild(
-    el("p", {
-      class: "tiny muted",
-      text: "Linux 桌面壳已在代码层禁止进入管理后台；此页面仅供浏览器访问。",
-    }),
-  );
   wrap.appendChild(panel);
   root.appendChild(wrap);
   input.focus();
@@ -406,7 +395,7 @@ function renderShell(): void {
   titles.appendChild(state.topbarSubtitle);
   topbar.appendChild(titles);
   const actions = el("div", { class: "admin-topbar-actions" });
-  actions.appendChild(el("span", { class: "badge badge-success", text: "隐藏入口已启用" }));
+  actions.appendChild(el("span", { class: "badge badge-success", text: "已登录" }));
   topbar.appendChild(actions);
   main.appendChild(topbar);
 
@@ -441,6 +430,7 @@ function renderRoute(): void {
   }
   if (state.topbarSubtitle) {
     state.topbarSubtitle.textContent = route.subtitle;
+    state.topbarSubtitle.hidden = route.subtitle.length === 0;
   }
   (window as unknown as { __adminSyncNav?: () => void }).__adminSyncNav?.();
 
@@ -483,7 +473,7 @@ function renderDevicesPage(): void {
   const head = el("div", { class: "card-head" });
   const titles = el("div", {});
   titles.appendChild(el("h2", { class: "card-title", text: "已认证设备" }));
-  const sub = el("p", { class: "card-sub", text: "正在读取设备列表…" });
+  const sub = el("p", { class: "card-sub", text: "加载中…" });
   titles.appendChild(sub);
   head.appendChild(titles);
   const actions = el("div", { class: "card-actions" });
@@ -509,12 +499,12 @@ function renderDevicesPage(): void {
       return;
     }
     if (!state.devices) {
-      body.appendChild(el("div", { class: "empty", text: "正在加载设备列表…" }));
+      body.appendChild(el("div", { class: "empty", text: "加载中…" }));
       return;
     }
     sub.textContent = `共 ${state.devices.length} 台设备`;
     if (state.devices.length === 0) {
-      body.appendChild(el("div", { class: "empty", text: "还没有已注册设备。" }));
+      body.appendChild(el("div", { class: "empty", text: "暂无设备" }));
       return;
     }
     const table = el("table", { class: "table" });
@@ -567,14 +557,13 @@ function renderKeyPage(): void {
   const head = el("div", { class: "card-head" });
   const titles = el("div", {});
   titles.appendChild(el("h2", { class: "card-title", text: "服务器密钥" }));
-  titles.appendChild(el("p", { class: "card-sub", text: "重置会生成新的 114 位密钥，旧密钥与全部 Web 会话立即失效" }));
   head.appendChild(titles);
   card.appendChild(head);
 
   card.appendChild(
     el("div", {
       class: "notice danger",
-      text: "请确认当前没有正在依赖旧密钥的设备。新密钥只显示一次，请立即妥善保存；管理后台会话会自动续签，浏览器 Web 会话需重新登录。",
+      text: "重置后旧密钥立即失效，新密钥仅显示一次。",
     }),
   );
 
@@ -629,7 +618,7 @@ function renderKeyPage(): void {
     actions.appendChild(start);
   } else {
     actions.appendChild(
-      el("span", { class: "small", text: "确认立即重置？旧密钥将无法再登录。" }),
+      el("span", { class: "small", text: "确认重置？" }),
     );
     const confirm = el("button", {
       class: "btn btn-danger",
@@ -682,7 +671,7 @@ function renderAuditPage(): void {
   const head = el("div", { class: "card-head" });
   const titles = el("div", {});
   titles.appendChild(el("h2", { class: "card-title", text: "审计日志" }));
-  const count = el("p", { class: "card-sub", text: "正在查询审计记录…" });
+  const count = el("p", { class: "card-sub", text: "查询中…" });
   state.auditCountHost = count;
   titles.appendChild(count);
   head.appendChild(titles);
@@ -711,17 +700,17 @@ function renderAuditPage(): void {
     return wrap;
   };
   toolbar.appendChild(
-    makeInput("事件类型", "如 web.login 或 relay", state.filterKind, (value) => {
+    makeInput("事件类型", "web.login / relay", state.filterKind, (value) => {
       state.filterKind = value;
     }),
   );
   toolbar.appendChild(
-    makeInput("设备码", "按设备码过滤", state.filterDevice, (value) => {
+    makeInput("设备码", "设备码", state.filterDevice, (value) => {
       state.filterDevice = value;
     }),
   );
   toolbar.appendChild(
-    makeInput("会话 ID", "按会话 ID 过滤", state.filterSession, (value) => {
+    makeInput("会话 ID", "会话 ID", state.filterSession, (value) => {
       state.filterSession = value;
     }),
   );
@@ -732,13 +721,6 @@ function renderAuditPage(): void {
     void loadAudit();
   });
   card.appendChild(toolbar);
-
-  card.appendChild(
-    el("div", {
-      class: "notice",
-      text: "审计记录来自服务端审计存储；支持按事件类型、设备码与会话 ID 过滤查询。",
-    }),
-  );
 
   if (state.auditError) {
     card.appendChild(el("div", { class: "form-error", text: state.auditError }));
@@ -760,10 +742,10 @@ function paintAuditRows(): void {
   const host = state.auditRowsHost;
   clear(host);
   if (state.auditCountHost) {
-    state.auditCountHost.textContent = `当前显示 ${state.audit.length} 条审计记录`;
+    state.auditCountHost.textContent = `共 ${state.audit.length} 条`;
   }
   if (state.audit.length === 0) {
-    host.appendChild(el("div", { class: "empty", text: "没有匹配的审计事件。" }));
+    host.appendChild(el("div", { class: "empty", text: "暂无匹配记录" }));
     return;
   }
   const table = el("table", { class: "table" });
@@ -828,7 +810,7 @@ function renderLogsPage(): void {
   const head = el("div", { class: "card-head" });
   const titles = el("div", {});
   titles.appendChild(el("h2", { class: "card-title", text: "服务器日志" }));
-  const count = el("p", { class: "card-sub", text: "正在读取服务端日志文件…" });
+  const count = el("p", { class: "card-sub", text: "加载中…" });
   state.logsCountHost = count;
   titles.appendChild(count);
   head.appendChild(titles);
@@ -852,13 +834,6 @@ function renderLogsPage(): void {
   actions.appendChild(refresh);
   head.appendChild(actions);
   card.appendChild(head);
-
-  card.appendChild(
-    el("div", {
-      class: "notice",
-      text: "读取服务端日志文件（data/server.log，不是审计记录）。新日志写入后通过 WebSocket 实时推送；暂停会关闭连接，恢复后自动补拉最新日志；落后过多时页面会自动刷新。",
-    }),
-  );
 
   state.logsErrorHost = el("div", {});
   card.appendChild(state.logsErrorHost);
@@ -924,11 +899,11 @@ function paintLogsRows(): void {
   clear(host);
   if (state.logsCountHost) {
     state.logsCountHost.textContent = state.logs.length > 0
-      ? `当前显示 ${state.logs.length} 行 · 日志文件`
-      : "日志文件为空";
+      ? `${state.logs.length} 行`
+      : "暂无日志";
   }
   if (state.logs.length === 0) {
-    host.appendChild(el("div", { class: "empty log-empty", text: "日志文件为空。" }));
+    host.appendChild(el("div", { class: "empty log-empty", text: "暂无日志" }));
     return;
   }
   for (const line of state.logs) {
@@ -956,7 +931,7 @@ function appendLogLines(lines: string[]): void {
     host.removeChild(host.firstElementChild);
   }
   if (state.logsCountHost) {
-    state.logsCountHost.textContent = `当前显示 ${state.logs.length} 行 · 实时追加`;
+    state.logsCountHost.textContent = `${state.logs.length} 行`;
   }
   host.scrollTop = host.scrollHeight;
 }
