@@ -66,10 +66,6 @@ export function badge(text: string, tone: Tone = "neutral"): HTMLSpanElement {
   return node;
 }
 
-export function humanBadge(): HTMLSpanElement {
-  return badge("需人工验收", "warning");
-}
-
 export function statusPill(tone: "ok" | "warn" | "bad" | "idle", text: string): HTMLSpanElement {
   const node = el("span", { class: `status-pill ${tone === "idle" ? "" : tone}`.trim() });
   node.appendChild(el("span", { class: "pulse" }));
@@ -180,22 +176,6 @@ export function formOk(message: string): HTMLElement {
   node.appendChild(icon("check", 15));
   node.appendChild(el("span", { text: message }));
   return node;
-}
-
-export function checklist(
-  items: Array<{ title: string; description: string; badge?: HTMLElement }>,
-): HTMLUListElement {
-  const list = el("ul", { class: "checklist" });
-  for (const item of items) {
-    const row = el("li", {});
-    const desc = el("div", { class: "desc" });
-    desc.appendChild(el("strong", { text: item.title }));
-    desc.appendChild(el("span", { text: item.description }));
-    row.appendChild(desc);
-    row.appendChild(item.badge ?? badge("待验收", "neutral"));
-    list.appendChild(row);
-  }
-  return list;
 }
 
 let toastHost: HTMLElement | null = null;

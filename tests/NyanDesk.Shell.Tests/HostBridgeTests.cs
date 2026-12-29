@@ -33,6 +33,7 @@ public sealed class HostBridgeTests : IAsyncLifetime
             WebRoot = _root,
             Version = "0.4.1-alpha-test",
             Port = 0,
+            DataDirectory = _root,
             IpcEndpoint = NewEndpoint("missing"),
         });
 
@@ -255,6 +256,57 @@ public sealed class HostBridgeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Logs_ReadHostLogFileAndRequireToken()
+    {
+        (HttpStatusCode unauthorized, _) = await SendAsync(HttpMethod.Get, "/host/api/logs", withToken: false);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized);
+
+        (HttpStatusCode status, JsonElement body) = await SendAsync(HttpMethod.Get, "/host/api/logs?limit=50");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(body.GetProperty("available").GetBoolean());
+        Assert.True(body.GetProperty("count").GetInt32() > 0);
+        Assert.Contains(
+            body.GetProperty("lines").EnumerateArray().Select(item => item.GetString()),
+            line => line != null && line.Contains("Host bridge listening", StringComparison.Ordinal));
+        string path = body.GetProperty("path").GetString() ?? string.Empty;
+        Assert.StartsWith(_root, Path.GetFullPath(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DebugFlag_ReportsDebugAndWritesDebugLogLines()
+    {
+        await using var bridge = await HostBridge.StartAsync(new HostBridgeOptions
+        {
+            WebRoot = _root,
+            Version = "0.4.1-alpha-test",
+            Port = 0,
+            DataDirectory = _root,
+            Debug = true,
+            IpcEndpoint = NewEndpoint("d"),
+        });
+        using var client = new HttpClient { BaseAddress = bridge.Url };
+        string bootstrap = await client.GetStringAsync(HostBridge.BootstrapPath);
+        string token = Regex.Match(bootstrap, "\"token\":\"([0-9a-f]{64})\"").Groups[1].Value;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/host/api/status");
+        request.Headers.Add(HostBridge.TokenHeader, token);
+        using HttpResponseMessage status = await client.SendAsync(request);
+        string statusText = await status.Content.ReadAsStringAsync();
+        Assert.True(status.IsSuccessStatusCode, $"{status.StatusCode}: {statusText}");
+        JsonElement statusBody = JsonDocument.Parse(statusText).RootElement;
+        Assert.True(statusBody.GetProperty("app").GetProperty("debug").GetBoolean());
+
+        using var logsRequest = new HttpRequestMessage(HttpMethod.Get, "/host/api/logs?limit=200");
+        logsRequest.Headers.Add(HostBridge.TokenHeader, token);
+        using HttpResponseMessage logs = await client.SendAsync(logsRequest);
+        JsonElement logsBody = JsonDocument.Parse(await logs.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(logsBody.GetProperty("debug").GetBoolean());
+        Assert.Contains(
+            logsBody.GetProperty("lines").EnumerateArray().Select(item => item.GetString()),
+            line => line != null && line.Contains("[DBG]", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Login_WithoutService_ReturnsServiceUnavailable()
     {
         (HttpStatusCode status, JsonElement body) = await SendAsync(
@@ -278,6 +330,7 @@ public sealed class HostBridgeTests : IAsyncLifetime
             WebRoot = _root,
             Version = "0.4.1-alpha-test",
             Port = 0,
+            DataDirectory = _root,
             IpcEndpoint = endpoint,
         });
 

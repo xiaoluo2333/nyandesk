@@ -17,7 +17,17 @@ public sealed record HostAppView(
     string UiVersion,
     string DataDirectory,
     string SocketPath,
-    string WebRoot);
+    string WebRoot,
+    string HostName,
+    bool Debug);
+
+/// <summary>Recent lines of the host log file read by the settings log tab.</summary>
+public sealed record HostLogsView(
+    bool Available,
+    string Path,
+    int Count,
+    IReadOnlyList<string> Lines,
+    bool Debug);
 
 /// <summary>Public device identity, mirrored from the IPC identity payload.</summary>
 public sealed record HostDeviceView(
@@ -81,6 +91,7 @@ public sealed record HostOpenExternalView(bool Opened);
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(HostStatusView))]
 [JsonSerializable(typeof(HostBootstrapView))]
+[JsonSerializable(typeof(HostLogsView))]
 [JsonSerializable(typeof(HostHealthView))]
 [JsonSerializable(typeof(HostLoginView))]
 [JsonSerializable(typeof(HostErrorEnvelope))]

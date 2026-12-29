@@ -8,59 +8,36 @@ import type {
 } from "./types";
 import { ApiError, type WebSession } from "./types";
 import { uiVersion } from "./lib/version";
-import { badge, button, iconButton, statusPill, toast } from "./ui/components";
+import { badge, icon, statusPill, toast } from "./ui/components";
 import { append, clear, copyText, el } from "./ui/dom";
-import { icon } from "./ui/components";
 import { formatClock } from "./lib/format";
 import { renderHome } from "./pages/home";
 import { renderDevices } from "./pages/devices";
+import { renderAssist } from "./pages/assist";
 import { renderSettings } from "./pages/settings";
 import { renderAbout } from "./pages/about";
 import { renderLogin } from "./pages/login";
 
-export type RouteId = "home" | "devices" | "settings" | "about";
+export type RouteId = "home" | "devices" | "assist" | "settings" | "about";
+export type SettingsTab = "connection" | "logs" | "diagnostics";
 
 export interface RouteDef {
   id: RouteId;
   label: string;
   icon: string;
-  title: string;
-  subtitle: string;
 }
 
 export const ROUTES: RouteDef[] = [
-  {
-    id: "home",
-    label: "首页",
-    icon: "home",
-    title: "首页",
-    subtitle: "设备身份、服务器登录与会话入口",
-  },
-  {
-    id: "devices",
-    label: "设备",
-    icon: "devices",
-    title: "设备",
-    subtitle: "本机身份与已注册设备",
-  },
-  {
-    id: "settings",
-    label: "设置",
-    icon: "settings",
-    title: "设置",
-    subtitle: "服务器、外观、安全与 Web 远程界面",
-  },
-  {
-    id: "about",
-    label: "关于",
-    icon: "info",
-    title: "关于",
-    subtitle: "版本、许可与技术栈",
-  },
+  { id: "home", label: "设备", icon: "monitor" },
+  { id: "assist", label: "开始协助", icon: "assist" },
+  { id: "devices", label: "设备列表", icon: "devices" },
+  { id: "settings", label: "设置", icon: "settings" },
+  { id: "about", label: "关于", icon: "info" },
 ];
 
 export interface AppState {
   route: RouteId;
+  settingsTab: SettingsTab;
   hostStatus: HostStatus | null;
   hostError: string | null;
   hostLoading: boolean;
@@ -81,20 +58,21 @@ export class App {
   readonly state: AppState;
 
   private view: HTMLElement | null = null;
-  private topbarBadge: HTMLElement | null = null;
   private topbarTitle: HTMLElement | null = null;
-  private topbarSubtitle: HTMLElement | null = null;
-  private topbarActions: HTMLElement | null = null;
+  private topbarBadges: HTMLElement | null = null;
+  private sidebarDevice: HTMLElement | null = null;
   private sidebarDeviceDot: HTMLElement | null = null;
   private sidebarDeviceName: HTMLElement | null = null;
   private sidebarDeviceMeta: HTMLElement | null = null;
   private navItems = new Map<RouteId, HTMLButtonElement>();
   private countdownTimer: number | null = null;
+  private pageCleanup: (() => void) | null = null;
 
   constructor(transport: NyanDeskTransport) {
     this.transport = transport;
     this.state = {
       route: readRoute(),
+      settingsTab: "connection",
       hostStatus: null,
       hostError: null,
       hostLoading: false,
@@ -111,6 +89,10 @@ export class App {
 
   get isHost(): boolean {
     return this.transport.kind === "host";
+  }
+
+  registerPageCleanup(cleanup: () => void): void {
+    this.pageCleanup = cleanup;
   }
 
   async bootstrap(): Promise<void> {
@@ -293,6 +275,11 @@ export class App {
     this.state.activity = this.state.activity.slice(0, 40);
   }
 
+  setSettingsTab(tab: SettingsTab): void {
+    this.state.settingsTab = tab;
+    this.render();
+  }
+
   navigate(route: RouteId, updateHash = true): void {
     if (updateHash && readRoute() !== route) {
       window.location.hash = `#/${route}`;
@@ -331,6 +318,7 @@ export class App {
       this.renderBoot();
       return;
     } else if (!this.state.session) {
+      this.runCleanup();
       this.renderLoginScreen();
       return;
     }
@@ -344,6 +332,13 @@ export class App {
     this.startCountdown();
   }
 
+  private runCleanup(): void {
+    if (this.pageCleanup) {
+      this.pageCleanup();
+      this.pageCleanup = null;
+    }
+  }
+
   private renderBoot(): void {
     const root = document.getElementById("app");
     if (!root) {
@@ -352,7 +347,7 @@ export class App {
     clear(root);
     const screen = el("div", { class: "boot-screen" });
     screen.appendChild(el("div", { class: "boot-mark" }));
-    screen.appendChild(el("p", { text: "正在读取服务器会话…" }));
+    screen.appendChild(el("p", { text: "正在加载…" }));
     root.appendChild(screen);
   }
 
@@ -377,7 +372,7 @@ export class App {
 
     const brand = el("div", { class: "brand" });
     const mark = el("div", { class: "brand-mark" });
-    mark.appendChild(icon("logo", 22));
+    mark.appendChild(icon("logo", 21));
     brand.appendChild(mark);
     const brandText = el("div", {});
     brandText.appendChild(el("div", { class: "brand-title", text: "NyanDesk" }));
@@ -386,74 +381,58 @@ export class App {
     sidebar.appendChild(brand);
 
     const deviceSection = el("div", { class: "sidebar-section" });
-    deviceSection.appendChild(el("div", { class: "sidebar-label", text: "当前设备" }));
-    const devicePill = el("div", { class: "sidebar-device" });
-    this.sidebarDeviceDot = el("span", { class: "sidebar-device-dot" });
-    devicePill.appendChild(this.sidebarDeviceDot);
-    const deviceText = el("div", { class: "sidebar-device-text" });
-    this.sidebarDeviceName = el("span", { class: "sidebar-device-name", text: "读取中…" });
-    this.sidebarDeviceMeta = el("span", {
-      class: "sidebar-device-meta",
-      text: this.isHost ? "Linux · 本地宿主" : "浏览器 · 远程控制台",
+    deviceSection.appendChild(el("div", { class: "sidebar-label", text: "本机设备" }));
+    this.sidebarDevice = el("button", {
+      class: "device-tile",
+      attrs: { type: "button" },
+      on: { click: () => this.navigate("home") },
     });
-    deviceText.appendChild(this.sidebarDeviceName);
-    deviceText.appendChild(this.sidebarDeviceMeta);
-    devicePill.appendChild(deviceText);
-    deviceSection.appendChild(devicePill);
+    const deviceIcon = el("span", { class: "device-tile-icon" });
+    deviceIcon.appendChild(icon("monitor", 17));
+    this.sidebarDevice.appendChild(deviceIcon);
+    const deviceText = el("span", { class: "device-tile-text" });
+    const deviceNameRow = el("span", { class: "device-tile-name-row" });
+    this.sidebarDeviceDot = el("span", { class: "device-tile-dot" });
+    this.sidebarDeviceName = el("span", { class: "device-tile-name", text: "读取中…" });
+    append(deviceNameRow, this.sidebarDeviceDot, this.sidebarDeviceName);
+    this.sidebarDeviceMeta = el("span", { class: "device-tile-meta", text: "—" });
+    append(deviceText, deviceNameRow, this.sidebarDeviceMeta);
+    this.sidebarDevice.appendChild(deviceText);
+    deviceSection.appendChild(this.sidebarDevice);
     sidebar.appendChild(deviceSection);
 
     const navSection = el("div", { class: "sidebar-section" });
-    navSection.appendChild(el("div", { class: "sidebar-label", text: "控制台" }));
+    navSection.appendChild(el("div", { class: "sidebar-label", text: "远程协助" }));
     const nav = el("nav", { class: "nav", attrs: { "aria-label": "主导航" } });
-    for (const route of ROUTES) {
-      const item = el("button", {
-        class: "nav-item",
-        attrs: { type: "button" },
-        on: { click: () => this.navigate(route.id) },
-      });
-      item.appendChild(icon(route.icon, 16));
-      append(item, route.label);
-      this.navItems.set(route.id, item);
-      nav.appendChild(item);
+    for (const route of ROUTES.filter((item) => item.id === "assist" || item.id === "devices")) {
+      nav.appendChild(this.buildNavItem(route));
     }
     navSection.appendChild(nav);
     sidebar.appendChild(navSection);
 
+    const bottomNav = el("div", { class: "sidebar-bottom" });
+    for (const route of ROUTES.filter((item) => item.id === "about" || item.id === "settings")) {
+      bottomNav.appendChild(this.buildNavItem(route));
+    }
+
     const foot = el("div", { class: "sidebar-foot" });
+    const versionLine = el("div", { class: "meta-line" });
+    versionLine.appendChild(el("span", { text: "界面版本" }));
+    versionLine.appendChild(el("strong", { class: "mono", text: uiVersion() }));
+    foot.appendChild(versionLine);
     foot.appendChild(
-      el(
-        "div",
-        { class: "meta-line" },
-        el("span", { text: "运行模式" }),
-        el("strong", { text: this.isHost ? "本机宿主" : "远端浏览器" }),
-      ),
+      badge(this.isHost ? "WebView · 本地" : "Web · 远程", this.isHost ? "accent" : "success"),
     );
-    foot.appendChild(
-      el(
-        "div",
-        { class: "meta-line" },
-        el("span", { text: "界面版本" }),
-        el("strong", { class: "mono", text: uiVersion() }),
-      ),
-    );
-    const modeBadge = badge(this.isHost ? "WebView · 本地" : "Web · 远程", this.isHost ? "accent" : "success");
-    foot.appendChild(modeBadge);
-    sidebar.appendChild(foot);
+    append(bottomNav, foot);
+    sidebar.appendChild(bottomNav);
 
     const main = el("div", { class: "main" });
     const topbar = el("header", { class: "topbar" });
-    const titles = el("div", { class: "topbar-titles" });
     const titleRow = el("div", { class: "topbar-title-row" });
-    this.topbarBadge = el("div", { class: "topbar-badge" });
+    this.topbarBadges = el("div", { class: "topbar-badge" });
     this.topbarTitle = el("h1", { text: "" });
-    titleRow.appendChild(this.topbarBadge);
-    titleRow.appendChild(this.topbarTitle);
-    this.topbarSubtitle = el("p", { text: "" });
-    titles.appendChild(titleRow);
-    titles.appendChild(this.topbarSubtitle);
-    topbar.appendChild(titles);
-    this.topbarActions = el("div", { class: "topbar-actions" });
-    topbar.appendChild(this.topbarActions);
+    append(titleRow, this.topbarBadges, this.topbarTitle);
+    topbar.appendChild(titleRow);
     main.appendChild(topbar);
 
     const content = el("div", { class: "content" });
@@ -461,82 +440,95 @@ export class App {
     content.appendChild(this.view);
     main.appendChild(content);
 
-    shell.appendChild(sidebar);
-    shell.appendChild(main);
+    append(shell, sidebar, main);
     root.appendChild(shell);
+  }
+
+  private buildNavItem(route: RouteDef): HTMLButtonElement {
+    const item = el("button", {
+      class: "nav-item",
+      attrs: { type: "button" },
+      on: { click: () => this.navigate(route.id) },
+    });
+    item.appendChild(icon(route.icon, 16));
+    append(item, route.label);
+    this.navItems.set(route.id, item);
+    return item;
   }
 
   private renderTopbar(): void {
     const route = ROUTES.find((item) => item.id === this.state.route) ?? ROUTES[0]!;
-    document.title = `${route.title} · NyanDesk 喵桌`;
+    const deviceTitle = this.deviceDisplayName();
+    const title = this.state.route === "home" ? deviceTitle : route.label;
+    document.title = `${title} · NyanDesk 喵桌`;
     if (this.topbarTitle) {
-      this.topbarTitle.textContent = route.title;
-    }
-    if (this.topbarSubtitle) {
-      this.topbarSubtitle.textContent = route.subtitle;
-    }
-    if (!this.topbarActions) {
-      return;
-    }
-    clear(this.topbarActions);
-    if (this.topbarBadge) {
-      clear(this.topbarBadge);
+      this.topbarTitle.textContent = title;
     }
 
-    const host = this.state.hostStatus;
+    const badges = this.topbarBadges;
+    if (!badges) {
+      return;
+    }
+    clear(badges);
     if (this.isHost) {
+      const host = this.state.hostStatus;
       const connected = host?.service.connected === true;
-      this.topbarBadge?.appendChild(
+      badges.appendChild(
         statusPill(connected ? "ok" : host ? "bad" : "idle", connected ? "在线" : host ? "离线" : "读取中"),
       );
-      this.topbarActions.appendChild(
-        button("刷新", {
-          variant: "secondary",
-          icon: "refresh",
-          small: true,
-          onClick: () => void this.refreshHost(),
-        }),
-      );
+      if (host?.app.debug) {
+        badges.appendChild(badge("DEBUG", "warning"));
+      }
       this.updateSidebarDevice(
-        host?.service.identity?.deviceCodeDisplay ?? (connected ? "本机设备" : "本地服务未连接"),
+        host?.app.hostName || host?.service.identity?.deviceCodeDisplay || "本机设备",
+        host?.service.identity?.deviceCodeDisplay ?? (connected ? "本地宿主" : "未连接"),
         connected,
-        this.isHost ? "Linux · 本地宿主" : "浏览器 · 远程控制台",
       );
     } else {
-      this.topbarBadge?.appendChild(
-        statusPill(this.state.session ? "ok" : "idle", this.state.session ? "在线" : "离线"),
-      );
+      const online = Boolean(this.state.session);
+      badges.appendChild(statusPill(online ? "ok" : "idle", online ? "在线" : "离线"));
       if (this.state.session) {
-        const countdown = el("span", {
-          class: "badge badge-accent mono",
-          attrs: { "data-countdown": this.state.session.expiresAtUtc },
-          text: "会话 --:--:--",
-        });
-        this.topbarActions.appendChild(countdown);
-        this.topbarActions.appendChild(
-          iconButton("logout", "退出 Web 会话", () => void this.webLogout()),
+        badges.appendChild(
+          el("span", {
+            class: "badge badge-accent mono",
+            attrs: { "data-countdown": this.state.session.expiresAtUtc },
+            text: "会话 --:--:--",
+          }),
         );
       }
-      this.topbarActions.appendChild(
-        button("刷新", {
-          variant: "secondary",
-          icon: "refresh",
-          small: true,
-          onClick: () => {
-            void this.refreshDevices();
-            void this.refreshHealth();
-          },
-        }),
-      );
+      const device = this.currentRemoteDevice();
       this.updateSidebarDevice(
         this.state.session?.deviceName ?? "Web 控制台",
-        Boolean(this.state.session),
-        "浏览器 · 远程控制台",
+        device?.deviceCodeDisplay ?? "远程会话",
+        online,
       );
+    }
+
+    if (this.sidebarDevice) {
+      this.sidebarDevice.classList.toggle("active", this.state.route === "home");
     }
   }
 
-  private updateSidebarDevice(name: string, online: boolean, meta: string): void {
+  private deviceDisplayName(): string {
+    if (this.isHost) {
+      return (
+        this.state.hostStatus?.app.hostName ||
+        this.state.hostStatus?.service.identity?.deviceCodeDisplay ||
+        "本机设备"
+      );
+    }
+    return this.state.session?.deviceName || "Web 控制台";
+  }
+
+  private currentRemoteDevice() {
+    const name = this.state.session?.deviceName;
+    if (!name || !this.state.devices) {
+      return null;
+    }
+    return this.state.devices.devices.find((device) => device.deviceName === name) ?? null;
+  }
+
+  private updateSidebarDevice(name: string, meta: string, online: boolean): void {
     if (this.sidebarDeviceName) {
       this.sidebarDeviceName.textContent = name;
     }
@@ -562,15 +554,18 @@ export class App {
     if (!this.view) {
       return;
     }
+    this.runCleanup();
     clear(this.view);
     const page =
       this.state.route === "devices"
         ? renderDevices(this)
-        : this.state.route === "settings"
-          ? renderSettings(this)
-          : this.state.route === "about"
-            ? renderAbout(this)
-            : renderHome(this);
+        : this.state.route === "assist"
+          ? renderAssist(this)
+          : this.state.route === "settings"
+            ? renderSettings(this)
+            : this.state.route === "about"
+              ? renderAbout(this)
+              : renderHome(this);
     page.classList.add("view-enter");
     this.view.appendChild(page);
   }
@@ -598,7 +593,7 @@ export class App {
         Math.floor((total % 3600) / 60),
       ).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
       for (const node of document.querySelectorAll<HTMLElement>("[data-countdown]")) {
-        node.textContent = `会话 ${text}`;
+        node.textContent = node.classList.contains("badge") ? `会话 ${text}` : text;
       }
       if (remaining <= 0) {
         this.state.session = null;

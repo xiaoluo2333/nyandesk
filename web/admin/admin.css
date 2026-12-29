@@ -301,7 +301,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 1180px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 /* controls */
@@ -587,26 +589,78 @@ body {
 .log-view {
   max-height: 540px;
   overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #f8fafc;
+  padding: 14px 16px;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  background: #0f172a;
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: #334155;
+  font-size: 12px;
+  line-height: 1.62;
+  color: #e2e8f0;
 }
 
 .log-line {
+  display: flex;
+  gap: 10px;
   white-space: pre-wrap;
   word-break: break-word;
   padding: 1px 0;
 }
 
+.log-time {
+  flex: none;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.log-level {
+  flex: none;
+  min-width: 34px;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.log-message {
+  min-width: 0;
+}
+
+.log-line.lvl-trace,
+.log-line.lvl-debug {
+  color: #94a3b8;
+}
+
+.log-level.lvl-trace,
+.log-level.lvl-debug {
+  color: #7dd3fc;
+}
+
+.log-level.lvl-info {
+  color: #93c5fd;
+}
+
+.log-line.lvl-warn {
+  color: #fcd34d;
+}
+
+.log-level.lvl-warn {
+  color: #fbbf24;
+}
+
+.log-line.lvl-error,
+.log-line.lvl-critical {
+  color: #fca5a5;
+}
+
+.log-level.lvl-error,
+.log-level.lvl-critical {
+  color: #f87171;
+}
+
 .log-empty {
   border: 0;
   background: transparent;
-  padding: 18px;
+  padding: 34px 12px;
+  color: #94a3b8;
   font-family: var(--font-ui);
   font-size: 12.5px;
 }

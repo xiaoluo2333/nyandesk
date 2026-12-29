@@ -33,6 +33,9 @@ public sealed record HostBridgeOptions
     /// <summary>Enables verbose logging.</summary>
     public bool Debug { get; init; }
 
+    /// <summary>Data directory for host logs; defaults to <see cref="ShellPaths.ResolveDataDirectory"/>.</summary>
+    public string? DataDirectory { get; init; }
+
     /// <summary>Optional IPC endpoint override; defaults to <see cref="IpcServerEndpoint.Resolve"/>.</summary>
     public IpcServerEndpoint? IpcEndpoint { get; init; }
 }
@@ -62,16 +65,20 @@ public sealed class HostBridge : IAsyncDisposable
 
     private readonly WebApplication _app;
     private readonly HostBridgeOptions _options;
+    private readonly HostLogFile _logFile;
+    private readonly ILogger _logger;
     private readonly string _token;
     private readonly byte[] _tokenBytes;
     private readonly string _indexHtml;
 
     private string _authority = string.Empty;
 
-    private HostBridge(WebApplication app, HostBridgeOptions options, string token)
+    private HostBridge(WebApplication app, HostBridgeOptions options, HostLogFile logFile, string token)
     {
         _app = app;
         _options = options;
+        _logFile = logFile;
+        _logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("NyanDesk.Host");
         _token = token;
         _tokenBytes = Encoding.UTF8.GetBytes(token);
         _indexHtml = InjectBootstrap(
@@ -100,8 +107,15 @@ public sealed class HostBridge : IAsyncDisposable
             ContentRootPath = AppContext.BaseDirectory,
         });
 
+        string dataDirectory = options.DataDirectory ?? ShellPaths.ResolveDataDirectory();
+        var logFile = new HostLogFile(ShellPaths.GetHostLogFilePath(dataDirectory));
+        // --debug raises the host to ALL levels (Trace/Debug included) for both the
+        // console and the file read by the settings log tab.
+        LogLevel minimumLevel = options.Debug ? LogLevel.Trace : LogLevel.Information;
+
         builder.Logging.ClearProviders();
-        builder.Logging.SetMinimumLevel(options.Debug ? LogLevel.Debug : LogLevel.Warning);
+        builder.Logging.SetMinimumLevel(minimumLevel);
+        builder.Logging.AddProvider(new HostLogLoggerProvider(logFile, minimumLevel));
         builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
 
         builder.WebHost.ConfigureKestrel(kestrel =>
@@ -111,11 +125,17 @@ public sealed class HostBridge : IAsyncDisposable
         });
 
         WebApplication app = builder.Build();
-        var bridge = new HostBridge(app, options, token);
+        var bridge = new HostBridge(app, options, logFile, token);
         bridge.MapEndpoints();
 
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
         bridge.ResolveUrl();
+        bridge._logger.LogInformation(
+            "Host bridge listening on {Url} (webRoot={WebRoot}, debug={Debug}, log={LogFile}).",
+            bridge.Url,
+            options.WebRoot,
+            options.Debug,
+            logFile.FilePath);
         return bridge;
     }
 
@@ -167,7 +187,15 @@ public sealed class HostBridge : IAsyncDisposable
                 return;
             }
 
+            long started = Stopwatch.GetTimestamp();
             await next(context).ConfigureAwait(false);
+            double elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            _logger.LogDebug(
+                "HTTP {Method} {Path} -> {StatusCode} ({ElapsedMs:F1} ms)",
+                context.Request.Method,
+                context.Request.Path,
+                context.Response.StatusCode,
+                elapsedMs);
         });
 
         var fileProvider = new PhysicalFileProvider(_options.WebRoot);
@@ -188,6 +216,7 @@ public sealed class HostBridge : IAsyncDisposable
         _app.MapPost($"{ApiBase}/server/health", (Delegate)HandleHealthAsync);
         _app.MapPost($"{ApiBase}/login", (Delegate)HandleLoginAsync);
         _app.MapPost($"{ApiBase}/logout", (Delegate)HandleLogoutAsync);
+        _app.MapGet($"{ApiBase}/logs", (Delegate)HandleLogsAsync);
         _app.MapPost($"{ApiBase}/open-external", (Delegate)HandleOpenExternalAsync);
     }
 
@@ -250,9 +279,11 @@ public sealed class HostBridge : IAsyncDisposable
             _options.Version,
             OperatingSystem.IsWindows() ? "windows" : "linux",
             _options.UiVersion ?? _options.Version,
-            ShellPaths.ResolveDataDirectory(),
+            _options.DataDirectory ?? ShellPaths.ResolveDataDirectory(),
             ShellPaths.ResolveIpcAddress(),
-            _options.WebRoot);
+            _options.WebRoot,
+            Environment.MachineName,
+            _options.Debug);
 
         HostServiceView service;
         var login = new HostLoginView(false, null, null, null, null);
@@ -369,6 +400,7 @@ public sealed class HostBridge : IAsyncDisposable
             ServerLoginStatePayload state = await connection
                 .ServerKeyLoginAsync(endpoint.ToString(), body.ServerKey, context.RequestAborted)
                 .ConfigureAwait(false);
+            _logger.LogInformation("Server login saved for {Host}.", endpoint.Host);
             return Json(MapLogin(state), HostBridgeJsonContext.Default.HostLoginView);
         }
         catch (Exception ex) when (IsServiceFailure(ex))
@@ -395,12 +427,32 @@ public sealed class HostBridge : IAsyncDisposable
             ServerLoginStatePayload state = await connection
                 .ServerLogoutAsync(context.RequestAborted)
                 .ConfigureAwait(false);
+            _logger.LogInformation("Server login cleared.");
             return Json(MapLogin(state), HostBridgeJsonContext.Default.HostLoginView);
         }
         catch (Exception ex) when (IsServiceFailure(ex))
         {
             return Error(StatusCodes.Status503ServiceUnavailable, "service_unavailable", DescribeServiceFailure(ex));
         }
+    }
+
+    private IResult HandleLogsAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        int limit = 200;
+        if (int.TryParse(context.Request.Query["limit"], out int parsedLimit))
+        {
+            limit = Math.Clamp(parsedLimit, 1, 1000);
+        }
+
+        IReadOnlyList<string> lines = _logFile.ReadRecent(limit);
+        return Json(
+            new HostLogsView(true, _logFile.FilePath, lines.Count, lines, _options.Debug),
+            HostBridgeJsonContext.Default.HostLogsView);
     }
 
     private async Task<IResult> HandleOpenExternalAsync(HttpContext context)

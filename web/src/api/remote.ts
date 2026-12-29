@@ -164,6 +164,10 @@ export function createRemoteTransport(): NyanDeskTransport {
 
     getDevices: () => withNetworkError(() => requestJson<DeviceList>("/api/v1/devices")),
 
+    async getLogs() {
+      return { available: false, count: 0, lines: [] };
+    },
+
     async openExternal(url) {
       window.open(url, "_blank", "noopener,noreferrer");
     },

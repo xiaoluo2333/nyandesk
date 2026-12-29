@@ -38,6 +38,28 @@ export const ICONS: Record<string, string> = {
   monitor: OPEN + '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20.5h6M12 16.5v4"/>' + CLOSE,
   lock: OPEN + '<rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' + CLOSE,
   code: OPEN + '<path d="m8.5 8-4 4 4 4"/><path d="m15.5 8 4 4-4 4"/><path d="m13 5-2 14"/>' + CLOSE,
+  keyboard:
+    OPEN +
+    '<rect x="3" y="6.5" width="18" height="11" rx="2"/>' +
+    '<path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M7 13.5h.01M10 13.5h4M17 13.5h.01"/>' +
+    CLOSE,
+  volume: OPEN + '<path d="M4 9.5h3l4-3.5v12l-4-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M17.5 6.5a7.5 7.5 0 0 1 0 11"/>' + CLOSE,
+  sliders:
+    OPEN +
+    '<path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="10" cy="17" r="1.8"/>' +
+    CLOSE,
+  assist:
+    OPEN +
+    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/>' +
+    '<path d="m6 6 3.8 3.8M18 6l-3.8 3.8M6 18l3.8-3.8M18 18l-3.8-3.8"/>' +
+    CLOSE,
+  pause: OPEN + '<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>' + CLOSE,
+  play: OPEN + '<path d="M8 5.5v13l10-6.5z"/>' + CLOSE,
+  trash:
+    OPEN +
+    '<path d="M4.5 7h15"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l.8 12.5h9.4L17.5 7"/><path d="M10 10.5v5.5M14 10.5v5.5"/>' +
+    CLOSE,
+  chevron: OPEN + '<path d="m9 6 6 6-6 6"/>' + CLOSE,
 };
 
 export function iconMarkup(name: string): string {

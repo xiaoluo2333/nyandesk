@@ -156,7 +156,7 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 - 纯 Web 控制台：`GET /app/` 托管与 Linux 宿主相同的 `web/dist`；`GET /api/v1/web/session`、`POST /api/v1/auth/web-login`、`POST /api/v1/auth/web-logout`、`GET /api/v1/devices` 使用 HttpOnly、SameSite=Strict、4 小时绝对过期 Cookie（5 次/分钟/IP，失败不区分设备名/密钥；无设备时接受兜底设备名 `xiaoluo114514QAQ`）。
 - 浏览器代码包：`GET /api/v1/web/kernel/manifest.json` 返回按版本号命名的资源清单，资源位于 `/app/kernel/<version>/...`；纯 Web 进入时下载到 Cache API 并在刷新后由 Service Worker 从缓存加载内核，版本升级自动失效重下。Linux 宿主不加载该代码包。
 - 隐藏管理后台：服务端每次启动生成随机入口 `/admin/safe-{code}`，安全码只写入服务端日志（`Admin console entry: ...`），主界面任何页面都不提供入口；登录密码复用服务器密钥。提供已认证设备列表、服务器密钥重置（旧密钥与 Web 会话立即失效）、纯查询式审计日志（按 kind/device/session 过滤），以及独立的「服务器日志」页面：读取 `<data>/server.log` 日志文件并由 WebSocket 实时推送（页面离开/暂停即关闭连接，恢复后补拉，落后过多自动刷新）。Linux 桌面壳在代码层禁止访问：宿主不提供 `/admin` 路由并返回 403、禁止打开后台链接，WebView 带 `NyanDeskHost` 标识，服务端对带该标识的请求直接 403；Linux 产物不包含管理后台静态文件。
-- Web UI 采用参考稿的浅色工作台风格（`#F2F3F5` 背景、白色圆角主面板、蓝色强调色、左侧导航 + 顶部状态/标题 + 卡片式内容）；Linux 宿主与纯 Web 共用同一份 `web/dist`，样式改动两边同时生效。
+- Web UI 采用浅色工作台风格（`#F2F3F5` 背景、白色圆角主面板、蓝色强调色、左侧设备区 + 导航、顶部状态徽标 + 标题、内容区最大宽度 960 px 居中）；设备首页为壁纸预览与下方独立控制区，设置内集中连接/日志/诊断标签页，详见 [界面信息架构](docs/UI-INFORMATION-ARCHITECTURE.md)。Linux 宿主与纯 Web 共用同一份 `web/dist`，样式改动两边同时生效。
 
 Linux 桌面宿主（.NET + GTK3/WebKit2GTK，不使用 Electron；需先启动本地服务）：
 
@@ -169,10 +169,10 @@ dotnet run --project src/NyanDesk.Shell.Linux
 ./dist_linux/<version>/host/NyanDesk.Shell.Linux                          # 原生 WebKitGTK 窗口
 ```
 
-- 宿主在 `127.0.0.1` 随机端口启动 Kestrel，只提供打包的 `web/` 前端并注入一次性 bootstrap 令牌；桥接 API 复用 `NyanDesk.Core` / `NyanDesk.Ipc` / `NyanDesk.Client`，不读取私钥，服务器密钥只交给本地服务。
+- 宿主在 `127.0.0.1` 随机端口启动 Kestrel，只提供打包的 `web/` 前端并注入一次性 bootstrap 令牌；桥接 API 复用 `NyanDesk.Core` / `NyanDesk.Ipc` / `NyanDesk.Client`，不读取私钥，服务器密钥只交给本地服务。设置内日志标签页通过 `GET /host/api/logs` 读取 `<data>/host.log`（4 MB 轮转），不依赖 IPC 推送；`--debug` 将宿主日志等级降到 ALL（含 Debug/Trace）。
 - 前端与纯 Web 版共用同一份 `web/dist`，通过 `web/src/api/transport.ts` 的统一传输接口选择适配器：Linux 宿主走本地桥接，纯 Web 走同源 HTTP。前端不包含远程内核逻辑；纯 Web 版进入时先按版本下载/缓存“代码包”（`web/src/kernel/webKernel.ts`，Cache API，版本变化自动失效），Linux 版跳过该步骤。
 - 会话连接路径在传输抽象中固定为「直连优先、中继兜底」：优先 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 的代码包内核在浏览器本地执行，Linux 继续由 .NET 宿主调用内核（Linux 宿主不加载 Web 内核）。云端只承担发现/信令与中继兜底，不承载业务逻辑。
-- 「需人工验收」标记：托盘常驻、Wayland 窗口置顶、Linux 采集预览；未验证功能不会在 UI 中禁用。
+- 界面文案只保留字段标签、操作提示与空状态，不展示功能自述或「需人工验收」说明段落。
 
 原生采集（M2，需要 Visual Studio C++ 工具链与 CMake）：
 
@@ -203,6 +203,7 @@ pwsh ./build/native_build.ps1
 - [移除二维码/设备绑定与服务器密钥登录](docs/adr/0005-remove-qr-pairing-server-key-login.md)
 - [M2 采集与编码计划](docs/M2-PLAN.md)
 - [架构摘要](docs/ARCHITECTURE-SUMMARY.md)
+- [界面信息架构](docs/UI-INFORMATION-ARCHITECTURE.md)
 - [Linux 平台适配计划](docs/LINUX-PLATFORM-PLAN.md)
 - [控制面协议切片（nd/1）](docs/PROTOCOL-SLICE.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)

@@ -1,6 +1,7 @@
 import type {
   DeviceList,
   HostStatus,
+  LogFileSnapshot,
   LoginRequest,
   NyanDeskTransport,
   ServerHealth,
@@ -98,6 +99,20 @@ export function createHostTransport(): NyanDeskTransport {
             registeredAtUtc: "",
           },
         ],
+      };
+    },
+
+    async getLogs(limit = 500): Promise<LogFileSnapshot> {
+      const safeLimit = Math.max(1, Math.min(1000, Math.trunc(limit)));
+      const snapshot = await withNetworkError(() =>
+        call<LogFileSnapshot>(`/logs?limit=${safeLimit}`),
+      );
+      return {
+        available: snapshot.available ?? true,
+        path: snapshot.path,
+        count: snapshot.count,
+        lines: snapshot.lines ?? [],
+        debug: snapshot.debug,
       };
     },
 

@@ -51,6 +51,16 @@ export interface HostAppInfo {
   dataDirectory: string;
   socketPath: string;
   webRoot: string;
+  hostName?: string;
+  debug?: boolean;
+}
+
+export interface LogFileSnapshot {
+  available: boolean;
+  path?: string;
+  count: number;
+  lines: string[];
+  debug?: boolean;
 }
 
 export interface HostStatus {
@@ -159,6 +169,8 @@ export interface NyanDeskTransport {
   logout(): Promise<TransportStatus>;
   /** Lists registered devices for the remote console (the host reports its local device). */
   getDevices(): Promise<DeviceList>;
+  /** Reads recent lines from the local log file (host only; browsers report unavailable). */
+  getLogs(limit?: number): Promise<LogFileSnapshot>;
   /** Opens an external URL using the deployment-appropriate mechanism. */
   openExternal(url: string): Promise<void>;
 }

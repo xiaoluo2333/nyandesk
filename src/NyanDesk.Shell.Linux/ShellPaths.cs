@@ -15,7 +15,17 @@ internal static class ShellPaths
     /// <summary>Environment variable shared with the service for the data root.</summary>
     public const string DataRootEnvironmentVariable = "NYANDESK_DATA_DIR";
 
+    /// <summary>File name of the host log read by the settings log tab.</summary>
+    public const string HostLogFileName = "host.log";
+
     private const string FallbackVersion = "0.0.0-dev";
+
+    /// <summary>Full path of the host log file inside <paramref name="dataDirectory"/>.</summary>
+    public static string GetHostLogFilePath(string dataDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
+        return Path.Combine(dataDirectory, HostLogFileName);
+    }
 
     /// <summary>
     /// Resolves the directory that contains <c>index.html</c>: explicit option,

@@ -1,4 +1,5 @@
 import "./admin.css";
+import { parseLogLine } from "../src/lib/logs";
 import { append, clear, copyText, el } from "../src/ui/dom";
 
 interface AdminSession {
@@ -832,6 +833,18 @@ function renderLogsPage(): void {
   refresh.appendChild(icon("refresh", 14));
   append(refresh, "刷新");
   actions.appendChild(refresh);
+  const clearView = el("button", {
+    class: "btn btn-ghost btn-sm",
+    attrs: { type: "button" },
+    on: {
+      click: () => {
+        state.logs = [];
+        paintLogsRows();
+      },
+    },
+  });
+  append(clearView, "清空视图");
+  actions.appendChild(clearView);
   head.appendChild(actions);
   card.appendChild(head);
 
@@ -888,7 +901,16 @@ function paintLogsError(): void {
 }
 
 function logLineNode(line: string): HTMLElement {
-  return el("div", { class: "log-line", text: line });
+  const parsed = parseLogLine(line);
+  const row = el("div", { class: `log-line lvl-${parsed.level}` });
+  if (parsed.timestamp) {
+    row.appendChild(el("span", { class: "log-time", text: parsed.timestamp }));
+  }
+  if (parsed.levelLabel) {
+    row.appendChild(el("span", { class: `log-level lvl-${parsed.level}`, text: parsed.levelLabel }));
+  }
+  row.appendChild(el("span", { class: "log-message", text: parsed.message }));
+  return row;
 }
 
 function paintLogsRows(): void {
@@ -919,8 +941,7 @@ function appendLogLines(lines: string[]): void {
   const host = state.logsHost;
   const empty = host.querySelector(".log-empty");
   if (empty) {
-    paintLogsRows();
-    return;
+    empty.remove();
   }
   for (const line of lines) {
     state.logs.push(line);

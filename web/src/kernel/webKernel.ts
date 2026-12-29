@@ -272,7 +272,7 @@ function createDefaultUi(): GateUi {
     brand.appendChild(mark);
     const titles = el("div", {});
     titles.appendChild(el("h1", { text: "NyanDesk 喵桌" }));
-    titles.appendChild(el("p", { text: "纯 Web 版 · 代码包准备" }));
+    titles.appendChild(el("p", { text: "纯 Web 版" }));
     brand.appendChild(titles);
     panel.appendChild(brand);
 
@@ -281,17 +281,6 @@ function createDefaultUi(): GateUi {
     heading.appendChild(el("h2", { text: "需要下载代码包" }));
     heading.appendChild(badge(`版本 ${manifest.version}`, "accent"));
     body.appendChild(heading);
-    body.appendChild(
-      el("p", {
-        class: "small muted",
-        text: "代码包包含网页语言实现的内核资源。下载完成后会写入浏览器缓存，进度归零并自动刷新页面；刷新后直接使用已缓存的内核，不会重复下载。",
-      }),
-    );
-    const badges = el("div", { class: "row" });
-    badges.appendChild(badge("Cache API", "success"));
-    badges.appendChild(badge("按版本失效", "neutral"));
-    badges.appendChild(badge(`${manifest.files.length} 个资源`, "neutral"));
-    body.appendChild(badges);
 
     progressNode = el("progress", {
       class: "kernel-progress",
@@ -327,24 +316,12 @@ function createDefaultUi(): GateUi {
         actions.appendChild(download);
         body.appendChild(actions);
         panel.appendChild(body);
-        panel.appendChild(
-          el("p", {
-            class: "kernel-note small dim",
-            text: "Linux 桌面版由 .NET 宿主调用内核，不需要此步骤。",
-          }),
-        );
         gate.appendChild(panel);
         root.appendChild(gate);
       });
     }
 
     panel.appendChild(body);
-    panel.appendChild(
-      el("p", {
-        class: "kernel-note small dim",
-        text: "Linux 桌面版由 .NET 宿主调用内核，不需要此步骤。",
-      }),
-    );
     gate.appendChild(panel);
     root.appendChild(gate);
   };

@@ -47,6 +47,7 @@ internal static class Program
                 UiVersion = version,
                 Port = options.Port,
                 Debug = options.Debug,
+                DataDirectory = ShellPaths.ResolveDataDirectory(),
             }).GetAwaiter().GetResult();
 
             string url = bridge.Url.ToString();

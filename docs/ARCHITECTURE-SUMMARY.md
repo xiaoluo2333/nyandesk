@@ -79,7 +79,8 @@
 - `NyanDesk.Server` 托管同一份 `web/dist` 到 `/app/`，并提供 `/api/v1/web/session`、`/api/v1/auth/web-login|web-logout`、`/api/v1/devices`、`/api/v1/web/kernel/manifest.json` 与 `/app/kernel/<version>/...` 版本化内核资源；Web 会话 Cookie 为 HttpOnly/SameSite=Strict、4 小时绝对过期，登录按 IP 5 次/5 分钟限流，无设备时接受兜底设备名 `xiaoluo114514QAQ`。
 - 纯 Web 下载的代码包包含 `web-kernel/kernel.js` 与 `kernel.json`；刷新后 Service Worker 从 Cache Storage 提供内核模块，不重复访问服务器；`NyanDesk.Server` 发布产物包含 `web/`、`web/admin/` 与 `web-kernel/`，Linux 宿主产物仅包含 `web/`（并排除 `admin/`）。
 - 隐藏管理后台入口 `/admin/safe-{code}` 每次启动随机生成且只写服务端日志，登录复用服务器密钥；提供设备列表、密钥重置、纯查询审计日志，以及独立的服务器日志页（读取 `<data>/server.log` 并通过 WebSocket 实时推送、支持暂停/恢复与落后自动刷新）。Linux 宿主在代码层禁止访问：HostBridge 拒绝 `/admin*` 与后台外链、WebView UA 带 `NyanDeskHost`，服务端对宿主请求直接 403。
-- 共享前端采用参考稿的浅色工作台视觉（浅灰背景 + 白色圆角主面板 + 蓝色强调），桌面宿主与浏览器远程界面完全一致；管理后台使用同一套设计变量。
+- 共享前端与管理后台采用浅色工作台视觉（浅灰背景 + 白色圆角主面板 + 蓝色强调），内容区最大宽度 960 px 居中；设备区、壁纸预览与下方控制区、设置内连接/日志/诊断标签页、开始协助页与日志页位置见 [界面信息架构](UI-INFORMATION-ARCHITECTURE.md)。Linux 宿主与浏览器远程界面共用同一份前端，管理后台使用同一套设计变量。
+- Linux 宿主日志：HostBridge 的 `GET /host/api/logs` 读取 `<data>/host.log`（由宿主日志 Provider 落盘，4 MB 轮转），设置内日志标签页以终端风格展示并支持暂停/继续/清空视图/等级过滤；`--debug` 时宿主日志最低等级为 ALL（含 Trace/Debug）。
 
 ## 5. 未决问题（动手前需要确认）
 
