@@ -3,8 +3,11 @@ import type {
   DeviceList,
   LoginRequest,
   NyanDeskTransport,
+  RemoteSessionSnapshot,
   ServerHealth,
   TransportStatus,
+  WebKernelModule,
+  WebKernelSessionRuntime,
   WebSession,
 } from "../types";
 import { requestJson, withNetworkError } from "./http";
@@ -101,6 +104,26 @@ function buildStatus(session: WebSession | null, health: ServerHealth | null): T
 
 /** Transport adapter for the browser remote console hosted by NyanDesk.Server. */
 export function createRemoteTransport(): NyanDeskTransport {
+  let runtime: WebKernelSessionRuntime | null = null;
+  const sessionListeners = new Set<(state: RemoteSessionSnapshot) => void>();
+
+  const ensureRuntime = (): WebKernelSessionRuntime => {
+    if (runtime) {
+      return runtime;
+    }
+    const module = window.__NYANDESK_WEB_KERNEL__?.module as unknown as WebKernelModule | undefined;
+    if (!module || typeof module.createSessionRuntime !== "function") {
+      throw new ApiError(0, "kernel_unavailable", "Web 内核尚未加载，请刷新页面后重试。");
+    }
+    runtime = module.createSessionRuntime({ origin: window.location.origin });
+    runtime.subscribe((state) => {
+      for (const listener of [...sessionListeners]) {
+        listener(state);
+      }
+    });
+    return runtime;
+  };
+
   const getStatus = async (): Promise<TransportStatus> => {
     const session = await fetchSession();
     if (!session) {
@@ -152,6 +175,9 @@ export function createRemoteTransport(): NyanDeskTransport {
     },
 
     async logout() {
+      if (runtime) {
+        await runtime.hangup("已退出登录").catch(() => {});
+      }
       await withNetworkError(() =>
         requestJson<unknown>("/api/v1/auth/web-logout", {
           method: "POST",
@@ -170,6 +196,29 @@ export function createRemoteTransport(): NyanDeskTransport {
 
     async openExternal(url) {
       window.open(url, "_blank", "noopener,noreferrer");
+    },
+
+    getRemoteSession: () => runtime?.getState() ?? null,
+
+    subscribeRemoteSession(listener) {
+      sessionListeners.add(listener);
+      if (runtime) {
+        listener(runtime.getState());
+      }
+      return () => {
+        sessionListeners.delete(listener);
+      };
+    },
+
+    async startRemoteSession(hostDeviceCode, permission = "control") {
+      const sessionRuntime = ensureRuntime();
+      await sessionRuntime.connect({ hostDeviceCode, permission });
+    },
+
+    async hangupRemoteSession(reason = "已挂断") {
+      if (runtime) {
+        await runtime.hangup(reason);
+      }
     },
   };
 }

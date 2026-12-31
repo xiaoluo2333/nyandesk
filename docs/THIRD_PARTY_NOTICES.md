@@ -23,6 +23,8 @@
 | Npgsql | 10.0.4 | PostgreSQL | 服务器 PostgreSQL 17 存储后端（`NyanDesk.Server`，未配置时回退 JSON） |
 | System.Drawing.Common | 传递依赖 | MIT | H.NotifyIcon 的图标转换依赖（仅 Windows） |
 | Microsoft.Win32.SystemEvents | 传递依赖 | MIT | System.Drawing.Common 依赖 | 否 |
+| @noble/curves | 2.5.2 | MIT | 浏览器内核包（纯 Web）Ed25519/X25519 运算；不进入 Linux 宿主产物 | 否（E2EE 设备身份与 ND-HS/2 握手） |
+| @noble/hashes | 2.5.1 | MIT | 浏览器内核包（纯 Web）SHA-256 / HMAC / HKDF；不进入 Linux 宿主产物 | 否（ND-HS/2 密钥派生与 Finished MAC） |
 
 ## Linux 桌面宿主系统依赖（不随产物分发）
 
@@ -37,7 +39,7 @@
 
 ## 构建期前端工具链（不随产品分发）
 
-`web/` 构建由 Node.js 22 执行，npm 许可证门禁 `web/scripts/check-licenses.mjs` 在本地与 CI 强制扫描，仅允许 ADR-0001 allowlist 中的许可证（当前扫描 MIT × 80、Apache-2.0 × 2、ISC × 1、BSD-3-Clause × 1）。构建产物 `web/dist` 为项目自有 Apache-2.0 代码与样式，不包含第三方运行时脚本或 CDN 资源。
+`web/` 构建由 Node.js 22 执行，npm 许可证门禁 `web/scripts/check-licenses.mjs` 在本地与 CI 强制扫描，仅允许 ADR-0001 allowlist 中的许可证（当前扫描 MIT × 82、Apache-2.0 × 2、ISC × 1、BSD-3-Clause × 1）。构建产物 `web/dist` 为项目自有 Apache-2.0 代码与样式，不包含第三方运行时脚本或 CDN 资源；浏览器内核包 `web-kernel/kernel.js` 内含 MIT 许可的 `@noble/curves` / `@noble/hashes`，仅由 `dist_server` 产物提供，不进入 `dist_linux` 宿主。
 
 ## 测试依赖（不随产品分发）
 

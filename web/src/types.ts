@@ -91,6 +91,45 @@ export interface WebSession {
   serverVersion: string;
 }
 
+export type RemoteSessionPhase =
+  | "idle"
+  | "signaling"
+  | "waiting"
+  | "connecting"
+  | "connected"
+  | "disconnected"
+  | "failed";
+
+export interface RemoteSessionSnapshot {
+  phase: RemoteSessionPhase;
+  detail: string;
+  hostDeviceCode: string;
+  sessionId?: string;
+  controllerDeviceCode?: string;
+  mode?: "direct" | "relay";
+  sas?: string;
+  signalingConnected: boolean;
+  rttMs?: number;
+  framesSent: number;
+  framesReceived: number;
+  bytesSent: number;
+  bytesReceived: number;
+  failureReason?: string;
+}
+
+/** Browser kernel runtime interface exposed by the versioned kernel package. */
+export interface WebKernelSessionRuntime {
+  getState(): RemoteSessionSnapshot;
+  subscribe(listener: (state: RemoteSessionSnapshot) => void): () => void;
+  connect(request: { hostDeviceCode: string; permission?: string }): Promise<void>;
+  hangup(reason?: string): Promise<void>;
+}
+
+export interface WebKernelModule {
+  describeKernel(): Record<string, unknown>;
+  createSessionRuntime(options?: { origin?: string }): WebKernelSessionRuntime;
+}
+
 export interface ActivityEntry {
   at: Date;
   level: "info" | "ok" | "warn" | "err";
@@ -173,4 +212,12 @@ export interface NyanDeskTransport {
   getLogs(limit?: number): Promise<LogFileSnapshot>;
   /** Opens an external URL using the deployment-appropriate mechanism. */
   openExternal(url: string): Promise<void>;
+  /** Current browser-kernel remote session snapshot (pure Web only). */
+  getRemoteSession?(): RemoteSessionSnapshot | null;
+  /** Subscribes to remote session state changes (pure Web only). */
+  subscribeRemoteSession?(listener: (state: RemoteSessionSnapshot) => void): () => void;
+  /** Starts a remote session through the browser kernel (pure Web only). */
+  startRemoteSession?(hostDeviceCode: string, permission?: string): Promise<void>;
+  /** Hangs up the active browser-kernel session (pure Web only). */
+  hangupRemoteSession?(reason?: string): Promise<void>;
 }

@@ -49,7 +49,7 @@
 | `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
 | `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
 
-测试：`NyanDesk.Core.Tests`（100）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（28）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（19）、`NyanDesk.Integration.Tests`（6，真实 HTTP/WebSocket）、`NyanDesk.Service.Tests`（14）。
+测试：`NyanDesk.Core.Tests`（100）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（56）、`NyanDesk.Integration.Tests`（8，真实 HTTP/WebSocket）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（19），合计 291。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -75,8 +75,8 @@
   - Linux 宿主适配器 `createHostTransport()`：调用回环 Kestrel 桥接 `/host/api/*`，由 .NET 宿主复用 Core/IPC/Client 调用本地服务与 Windows 内核代码。
   - 纯 Web 适配器 `createRemoteTransport()`：同源调用 `/api/v1/*`，由浏览器直接连接远程后端。
 - 前端不包含“远程内核”逻辑；纯 Web 版进入时由 `web/src/kernel/webKernel.ts` 提示下载“代码包”（网页语言实现的内核资源），使用按版本命名的 Cache Storage 缓存，下载完成后进度归零并自动刷新；刷新后直接复用缓存，版本升级时旧缓存失效并重新下载。Linux 宿主 `requiresWebKernel=false`，跳过该步骤。
-- 连接路径在 `NyanDeskTransport.connectionPlan` 中统一表达为「直连优先、中继兜底」：先尝试 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 版正常情况下在浏览器本地运行缓存内核，不经过远程后端；Linux 版由 .NET 宿主调用 Windows 内核，同样优先直连，且不得加载 Web 内核。云端只做发现/信令与中继兜底，不承担业务逻辑。
-- `NyanDesk.Server` 托管同一份 `web/dist` 到 `/app/`，并提供 `/api/v1/web/session`、`/api/v1/auth/web-login|web-logout`、`/api/v1/devices`、`/api/v1/web/kernel/manifest.json` 与 `/app/kernel/<version>/...` 版本化内核资源；Web 会话 Cookie 为 HttpOnly/SameSite=Strict、4 小时绝对过期，登录按 IP 5 次/5 分钟限流，无设备时接受兜底设备名 `xiaoluo114514QAQ`。
+- 连接路径在 `NyanDeskTransport.connectionPlan` 中统一表达为「直连优先、中继兜底」：先尝试 P2P 直连，只有打洞/直连失败才回落到中继；中继保持零知识、只转发密文不解密。纯 Web 版在浏览器本地运行缓存内核（`web/src/kernel/browser/` → `web-kernel/kernel.js`）：`/signal` HELLO/PING/PONG 与 `session.request/accept/answer/reject/hangup/candidate` 状态机、WebRTC data channel 直连优先、`/relay` 零知识中继兜底、ND-HS/2 握手与 AES-256-GCM 加解密均在浏览器内完成，主机公钥按 9 位设备码校验后钉扎；Linux 版由 .NET 宿主调用 Windows 内核，同样优先直连，且不得加载 Web 内核。云端只做发现/信令与中继兜底，不承担业务逻辑。
+- `NyanDesk.Server` 托管同一份 `web/dist` 到 `/app/`，并提供 `/api/v1/web/session`、`/api/v1/auth/web-login|web-logout`、`/api/v1/devices`、`/api/v1/web/sessions`、`/api/v1/web/signal-token`、`/api/v1/sessions/{id}/close`、`/api/v1/web/kernel/manifest.json` 与 `/app/kernel/<version>/...` 版本化内核资源；Web 会话 Cookie 为 HttpOnly/SameSite=Strict、4 小时绝对过期，登录按 IP 5 次/5 分钟限流，无设备时接受兜底设备名 `xiaoluo114514QAQ`。
 - 纯 Web 下载的代码包包含 `web-kernel/kernel.js` 与 `kernel.json`；刷新后 Service Worker 从 Cache Storage 提供内核模块，不重复访问服务器；`NyanDesk.Server` 发布产物包含 `web/`、`web/admin/` 与 `web-kernel/`，Linux 宿主产物仅包含 `web/`（并排除 `admin/`）。
 - 隐藏管理后台入口 `/admin/safe-{code}` 每次启动随机生成且只写服务端日志，登录复用服务器密钥；提供设备列表、密钥重置、纯查询审计日志，以及独立的服务器日志页（读取 `<data>/server.log` 并通过 WebSocket 实时推送、支持暂停/恢复与落后自动刷新）。Linux 宿主在代码层禁止访问：HostBridge 拒绝 `/admin*` 与后台外链、WebView UA 带 `NyanDeskHost`，服务端对宿主请求直接 403。
 - 共享前端与管理后台采用浅色工作台视觉（浅灰背景 + 白色圆角主面板 + 蓝色强调），内容区最大宽度 960 px 居中；设备区、壁纸预览与下方控制区、设置内连接/日志/诊断标签页、开始协助页与日志页位置见 [界面信息架构](UI-INFORMATION-ARCHITECTURE.md)。Linux 宿主与浏览器远程界面共用同一份前端，管理后台使用同一套设计变量。

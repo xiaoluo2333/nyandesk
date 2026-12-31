@@ -42,8 +42,9 @@
 | S6 存储 | 已完成 | `StorageContractTests`：JSON 与 PostgreSQL 双后端、迁移幂等；CI 用 `postgres:17` 服务容器实跑 |
 | S7 `.xlkey` | 已完成 | `XlKeyTests`：往返、篡改、0600、指纹、reset；`secret reset` 子命令 |
 | S8 文档/CI/产物 | 已完成 | Windows + Linux 双平台 CI（含 PostgreSQL 容器）、`v*` 标签发布 Release、`dist_server/<version>` 与 `dist_linux/<version>` 版本化产物 |
+| S9 Web 控制台会话链路 | 已完成（浏览器侧；真机 NAT 穿透与画面质量待人工验收） | `WebSessionChainTests`、`browserKernelSession.test.ts`、`browserKernelCrypto.test.ts`：Cookie 建会话/信令路由/中继密文/关闭、HELLO/PING/PONG、WebRTC 直连优先、直连失败回落零知识中继、ND-HS/2 与 AES-256-GCM 浏览器侧互通 |
 
-待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉。
+待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、真实双机 NAT 穿透与画面编码质量、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉。
 
 ## 交付物（v0.3.8-alpha-7f4cd5）
 

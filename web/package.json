@@ -10,7 +10,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --config vite.admin.config.ts",
+    "build": "tsc --noEmit && vite build && vite build --config vite.admin.config.ts && vite build --config vite.kernel.config.ts",
+    "build:kernel": "vite build --config vite.kernel.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "licenses": "node scripts/check-licenses.mjs"
@@ -19,5 +20,9 @@
     "typescript": "5.9.3",
     "vite": "7.1.12",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
   }
 }

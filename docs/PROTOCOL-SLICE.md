@@ -135,6 +135,7 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 - `GET /api/v1/health` 的 `dataPlane` 字段暴露 `transport`、`quicSupported` 与 `quicReason`；服务器启动时同样探测 msquic。QUIC 数据面本身留待具备 libmsquic 的切片，当前统一走 WebSocket（`/data` 优先，必要时 `/relay`）。
 - PostgreSQL 17 持久化与 `.xlkey` 加密服务器密钥已实现；未配置 `NYANDESK_POSTGRES` 时回退 JSON 文件。
 - Web 后台、一次性链接、审计导出不在本切片。
+- Web 控制台已接入真实浏览器会话链路（`/signal` 信令、WebRTC 直连优先、`/relay` 零知识中继兜底、ND-HS/2 浏览器侧加解密）；真实双机 NAT 穿透与画面编码质量仍需人工验收。Linux 宿主不参与该链路。
 
 ### Web 控制台与浏览器内核包
 
@@ -147,10 +148,23 @@ S → C  PONG(0x52)   { "type":"signal.pong", "payload":{ "nonce": 123, "serverT
 | `GET /api/v1/devices` | 已登录 Web 会话可读取的设备列表 |
 | `GET /api/v1/web/kernel/manifest.json` | 返回 `{version, files:[{path,url,size,sha256}]}` |
 | `GET /app/kernel/{version}/{**path}` | 版本化浏览器内核资源；版本不匹配返回 404 |
+| `POST /api/v1/web/sessions` | 使用 Web Cookie 创建会话；需 `X-NyanDesk-Web: 1`；请求体 `{hostDeviceCode, permission, controllerPublicKey}`，返回会话令牌、信令令牌、`hostPublicKey` 与 `hostCollisionCounter`；控制器公钥已注册时返回 409 `device_code_collision` |
+| `POST /api/v1/web/signal-token` | 为浏览器临时身份签发 `/signal` 令牌；需 Cookie 与 `X-NyanDesk-Web: 1` |
 
 - Web 登录失败统一返回 401 `login_failed`，不区分设备名或密钥错误；无任何已注册设备时仅接受兜底设备名 `xiaoluo114514QAQ`，首台设备注册后失效。
 - Web 端点错误体为 `{"error":{"code":"...","message":"..."}}`（字符串码，与桌面桥接一致）；其余控制面端点仍使用数字 `ProtocolErrorCode`。
-- 浏览器内核资源只供纯 Web 使用；Linux 桌面宿主不包含、不加载 `web-kernel/`。
+- 浏览器内核资源只供纯 Web 使用；Linux 桌面宿主不包含、不加载 `web-kernel/`。`web-kernel/` 同时包含 `kernel.json` 与 `THIRD_PARTY_LICENSES.txt`（随内核包分发的 MIT 许可声明）。
+
+### Web 控制台会话链路
+
+1. 浏览器为每次会话生成一次性 Ed25519 身份（仅内存），用 `POST /api/v1/web/sessions` 创建 `Pending` 会话；响应中的 `hostPublicKey` 由浏览器按 `hostCollisionCounter` 重算 9 位设备码并与用户输入比对，随后在 ND-HS/2 握手中钉扎该主机公钥。
+2. 浏览器以 `GET /signal?token=...` 建连，发送 `signal.hello`（`role=controller`）、接收 `signal.hello_ack`，并用 `signal.ping` / `signal.pong` 测量 RTT。
+3. 浏览器经 `signal.peer` 发送控制帧：`session.request`（含 `sessionId`、`permission`、`controllerDeviceCode`、`controllerPublicKey`，可选 WebRTC `offer`）、`session.candidate`、`session.hangup`；接收 `session.accept` / `session.answer`（可选 `answer` SDP 与 `hostPublicKey`）、`session.reject`、`session.hangup`、`session.candidate`。
+4. 直连优先：若 `session.accept`/`session.answer` 携带 SDP answer，浏览器在 WebRTC data channel 上等待打开（超时默认 5 s）；打开后在该通道上执行 ND-HS/2。
+5. 中继兜底：无 WebRTC 能力、直连失败或超时，浏览器用会话令牌调用 `POST /api/v1/relay/token?sessionId=...`，连接 `GET /relay?token=...`，在两段 WebSocket 之间由服务端原样转发密文；浏览器与主机在该通道上执行同一套 ND-HS/2 握手与 AES-256-GCM 帧，服务端只见密文与路由元数据。
+6. 会话状态通过 `GET /api/v1/sessions/{id}` 轮询同步：`1/2`（Approved/Active）进入连接流程，`3` Rejected 显示对方拒绝，`4` Closed 显示会话已关闭，`5` Expired 显示会话已过期。主机拒绝后控制器令牌保留只读会话状态，但不能换取中继令牌或接入 `/data`、`/relay`。
+7. 挂断发送 `session.hangup` 信令、加密 `DISCONNECT` 帧与 `DISCONNECT` 控制帧，并调用 `POST /api/v1/sessions/{id}/close` 关闭会话、撤销令牌与写入 `session.closed` 审计。
+8. 信令 token 与 Web 会话失效后无法重连；浏览器内核包不包含任何预置密钥，临时私钥随会话结束清零。
 
 ### 隐藏管理后台（仅浏览器）
 

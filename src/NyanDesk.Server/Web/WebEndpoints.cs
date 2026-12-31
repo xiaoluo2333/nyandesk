@@ -7,6 +7,8 @@ using NyanDesk.Server.Crypto;
 using NyanDesk.Server.Devices;
 using NyanDesk.Server.Endpoints;
 using NyanDesk.Server.Http;
+using NyanDesk.Server.Sessions;
+using NyanDesk.Server.Signal;
 using NyanDesk.Server.Storage;
 
 namespace NyanDesk.Server.Web;
@@ -38,6 +40,37 @@ public sealed record WebKernelFileResponse(string Path, string Url, long Size, s
 /// <summary>Response of <c>GET /api/v1/web/kernel/manifest.json</c>.</summary>
 public sealed record WebKernelManifestResponse(string Version, IReadOnlyList<WebKernelFileResponse> Files);
 
+/// <summary>Body of <c>POST /api/v1/web/sessions</c>.</summary>
+public sealed record WebCreateSessionRequest(
+    string? HostDeviceCode,
+    string? Permission,
+    string? ControllerPublicKey);
+
+/// <summary>Response of <c>POST /api/v1/web/sessions</c>.</summary>
+public sealed record WebSessionTicketResponse(
+    string SessionId,
+    SessionState State,
+    string Token,
+    DateTime ExpiresAtUtc,
+    bool HostOnline,
+    DateTime ServerTimeUtc,
+    string ControllerDeviceCode,
+    string ControllerDeviceCodeDisplay,
+    string SignalToken,
+    DateTime SignalTokenExpiresAtUtc,
+    string HostPublicKey,
+    uint HostCollisionCounter);
+
+/// <summary>Body of <c>POST /api/v1/web/signal-token</c>.</summary>
+public sealed record WebSignalTokenRequest(string? PublicKey);
+
+/// <summary>Response of <c>POST /api/v1/web/signal-token</c>.</summary>
+public sealed record WebSignalTokenResponse(
+    string Token,
+    DateTime ExpiresAtUtc,
+    string DeviceCode,
+    string DeviceCodeDisplay);
+
 /// <summary>Structured error body for the browser console endpoints.</summary>
 public sealed record WebErrorBody(string Code, string Message);
 
@@ -68,6 +101,12 @@ public static class WebEndpoints
     /// <summary>Registered device list for the browser console.</summary>
     public const string DevicesPath = "/api/v1/devices";
 
+    /// <summary>Browser-originated session creation using the web console cookie.</summary>
+    public const string WebSessionsPath = "/api/v1/web/sessions";
+
+    /// <summary>Issues a signaling token for a browser ephemeral device identity.</summary>
+    public const string WebSignalTokenPath = "/api/v1/web/signal-token";
+
     /// <summary>Name of the HttpOnly session cookie.</summary>
     public const string SessionCookieName = "nyandesk_web_session";
 
@@ -76,10 +115,11 @@ public static class WebEndpoints
 
     private const int MaxBodyBytes = 8 * 1024;
     private const int MaxDeviceNameLength = 64;
+    private const int MaxPermissionLength = 32;
 
     private const string AppCsp =
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-        "connect-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; " +
+        "connect-src 'self' ws: wss:; worker-src 'self'; font-src 'self'; object-src 'none'; " +
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     /// <summary>Adds security headers and static file serving for <c>/app/</c>.</summary>
@@ -153,6 +193,8 @@ public static class WebEndpoints
         app.MapPost(WebLoginPath, WebLoginAsync);
         app.MapPost(WebLogoutPath, WebLogoutAsync);
         app.MapGet(DevicesPath, ListDevicesAsync);
+        app.MapPost(WebSessionsPath, CreateWebSessionAsync);
+        app.MapPost(WebSignalTokenPath, IssueWebSignalTokenAsync);
     }
 
     private static IResult ServeIndex(HttpContext context, string? webRoot)
@@ -358,6 +400,159 @@ public static class WebEndpoints
             record.RegisteredAtUtc.UtcDateTime))];
 
         return Json(new WebDeviceListResponse(items.Length, items));
+    }
+
+    private static async Task<IResult> CreateWebSessionAsync(
+        HttpContext context,
+        ServerOptions options,
+        WebSessionStore webSessions,
+        IDeviceStore devices,
+        SessionStore sessions,
+        SessionTokenStore sessionTokens,
+        TokenStore tokens,
+        SignalHub hub,
+        AuditLog audit,
+        ILogger<ControlApiLog> logger,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!HasCsrfHeader(context) || !IsSameOrigin(context))
+        {
+            return Error(StatusCodes.Status403Forbidden, "forbidden", "请求来源不受信任。");
+        }
+
+        DateTimeOffset now = ServerTime.UtcNow;
+        if (!webSessions.TryResolve(ReadSessionToken(context), now, out WebSession? webSession))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "unauthorized", "未登录或会话已过期。");
+        }
+
+        WebCreateSessionRequest? request = await ReadJsonAsync<WebCreateSessionRequest>(context, cancellationToken)
+            .ConfigureAwait(false);
+        if (request is null || string.IsNullOrWhiteSpace(request.HostDeviceCode) ||
+            string.IsNullOrWhiteSpace(request.ControllerPublicKey))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "目标设备码与控制器公钥均为必填。");
+        }
+
+        if (!Base64Url.TryDecode(request.ControllerPublicKey, out byte[] publicKey) ||
+            publicKey.Length != DeviceIdentity.PublicKeySize)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "控制器公钥无效。");
+        }
+
+        if (!DeviceCode.TryParse(request.HostDeviceCode, out DeviceCode hostCode))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "目标设备码无效。");
+        }
+
+        string controllerCode = DeviceCode.Derive(publicKey).ToCompactString();
+        if (string.Equals(controllerCode, hostCode.ToCompactString(), StringComparison.Ordinal))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "会话双方不能是同一设备。");
+        }
+
+        string publicKeyText = Base64Url.Encode(publicKey);
+        DeviceRecord? existingController = await devices.FindAsync(controllerCode, cancellationToken)
+            .ConfigureAwait(false);
+        if (existingController is not null)
+        {
+            return Error(StatusCodes.Status409Conflict, "device_code_collision", "设备码冲突，请重试。");
+        }
+
+        DeviceRecord? host = await devices.FindAsync(hostCode.ToCompactString(), cancellationToken)
+            .ConfigureAwait(false);
+        if (host is null)
+        {
+            return Error(StatusCodes.Status404NotFound, "device_unavailable", "目标设备不可用。");
+        }
+
+        string permission = string.IsNullOrWhiteSpace(request.Permission) ? "view" : request.Permission.Trim();
+        if (permission.Length > MaxPermissionLength)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "权限模板过长。");
+        }
+
+        SessionRecord session = sessions.Create(
+            controllerCode,
+            publicKeyText,
+            host.DeviceCode,
+            host.PublicKey,
+            permission,
+            now);
+        SessionToken sessionToken = sessionTokens.Issue(
+            session.SessionId,
+            SessionRole.Controller,
+            controllerCode,
+            session.ExpiresAtUtc);
+        ServerToken signalToken = tokens.Issue(controllerCode, publicKeyText, now);
+
+        logger.LogInformation(
+            "Web session {SessionId} created from {Controller} to {Host}.",
+            session.SessionId,
+            controllerCode,
+            host.DeviceCode);
+        await audit.TryWriteAsync(
+            new AuditEvent(AuditKinds.SessionCreated, now, session.SessionId, controllerCode, "web:" + permission),
+            cancellationToken).ConfigureAwait(false);
+
+        return Json(new WebSessionTicketResponse(
+            session.SessionId,
+            session.State,
+            sessionToken.Value,
+            session.ExpiresAtUtc.UtcDateTime,
+            hub.IsOnline(host.DeviceCode),
+            now.UtcDateTime,
+            controllerCode,
+            FormatDeviceCode(controllerCode),
+            signalToken.Value,
+            signalToken.ExpiresAtUtc.UtcDateTime,
+            host.PublicKey,
+            host.CollisionCounter));
+    }
+
+    private static async Task<IResult> IssueWebSignalTokenAsync(
+        HttpContext context,
+        WebSessionStore webSessions,
+        IDeviceStore devices,
+        TokenStore tokens,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!HasCsrfHeader(context) || !IsSameOrigin(context))
+        {
+            return Error(StatusCodes.Status403Forbidden, "forbidden", "请求来源不受信任。");
+        }
+
+        DateTimeOffset now = ServerTime.UtcNow;
+        if (!webSessions.TryResolve(ReadSessionToken(context), now, out _))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "unauthorized", "未登录或会话已过期。");
+        }
+
+        WebSignalTokenRequest? request = await ReadJsonAsync<WebSignalTokenRequest>(context, cancellationToken)
+            .ConfigureAwait(false);
+        if (request is null || string.IsNullOrWhiteSpace(request.PublicKey) ||
+            !Base64Url.TryDecode(request.PublicKey, out byte[] publicKey) ||
+            publicKey.Length != DeviceIdentity.PublicKeySize)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "公钥无效。");
+        }
+
+        string publicKeyText = Base64Url.Encode(publicKey);
+        string deviceCode = DeviceCode.Derive(publicKey).ToCompactString();
+        DeviceRecord? existing = await devices.FindAsync(deviceCode, cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return Error(StatusCodes.Status409Conflict, "device_code_collision", "设备码冲突，请重试。");
+        }
+
+        ServerToken token = tokens.Issue(deviceCode, publicKeyText, now);
+        return Json(new WebSignalTokenResponse(
+            token.Value,
+            token.ExpiresAtUtc.UtcDateTime,
+            deviceCode,
+            FormatDeviceCode(deviceCode)));
     }
 
     private static string FormatDeviceCode(string compact)

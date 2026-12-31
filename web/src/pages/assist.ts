@@ -1,4 +1,5 @@
 import type { App } from "../app";
+import { describeError } from "../app";
 import { formatDeviceCode, shortenFingerprint } from "../lib/format";
 import { validateDeviceCode } from "../lib/validation";
 import {
@@ -12,10 +13,14 @@ import {
   toast,
 } from "../ui/components";
 import { append, clear, el } from "../ui/dom";
+import { renderSessionPanel } from "../ui/sessionPanel";
 
 export function renderAssist(app: App): HTMLElement {
   const wrap = el("div", { class: "stack" });
   wrap.appendChild(buildQuickConnectCard(app));
+  if (!app.isHost) {
+    wrap.appendChild(renderSessionPanel(app));
+  }
   wrap.appendChild(buildDeviceCard(app));
   wrap.appendChild(buildConnectionPlanCard(app));
   return wrap;
@@ -57,8 +62,20 @@ function buildQuickConnectCard(app: App): HTMLElement {
       return;
     }
     const code = input.value.replace(/\D/g, "");
-    app.record("info", `已请求连接设备 ${formatDeviceCode(code)}。`);
-    toast("远程会话尚未接入。", "warn");
+    if (app.isHost) {
+      app.record("info", `已请求连接设备 ${formatDeviceCode(code)}。`);
+      toast("宿主模式由本地 .NET 内核处理会话。", "info");
+      return;
+    }
+    connect.disabled = true;
+    void app
+      .startRemoteSession(code)
+      .catch((error: unknown) => {
+        errorSlot.appendChild(formError(describeError(error)));
+      })
+      .finally(() => {
+        connect.disabled = false;
+      });
   });
 
   form.appendChild(field("设备码", input, "9 位数字"));

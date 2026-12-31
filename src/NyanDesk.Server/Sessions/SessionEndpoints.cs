@@ -61,6 +61,9 @@ public static class SessionEndpoints
     /// <summary>Path suffix for ICE information.</summary>
     public const string IceSuffix = "/ice";
 
+    /// <summary>Path suffix for closing a session.</summary>
+    public const string CloseSuffix = "/close";
+
     /// <summary>Path of relay token issuance.</summary>
     public const string RelayTokenPath = "/api/v1/relay/token";
 
@@ -228,7 +231,9 @@ public static class SessionEndpoints
 
         if (!request.Approved)
         {
-            sessionTokens.RevokeSession(sessionId);
+            // Keep the controller's read-only session token so the browser can
+            // observe the Rejected state while polling; rejected sessions cannot
+            // obtain relay tokens or join /data or /relay.
             logger.LogInformation("Session {SessionId} was rejected by the host.", sessionId);
             await audit.TryWriteAsync(
                 new AuditEvent(AuditKinds.SessionRejected, now, sessionId, session.HostDeviceCode),
@@ -316,9 +321,10 @@ public static class SessionEndpoints
         }
 
         RelayAccessToken? relayToken = null;
-        if (!string.IsNullOrWhiteSpace(options.RelayUrl) &&
-            session.State is SessionState.Approved or SessionState.Active)
+        if (session.State is SessionState.Approved or SessionState.Active)
         {
+            // The relay endpoint is always served by this host; RelayUrl is only an
+            // optional advertisement override for deployments with a separate node.
             relayToken = relayTokens.Issue(sessionId, token.DeviceCode, token.Role, ServerTime.UtcNow);
         }
 
@@ -332,6 +338,34 @@ public static class SessionEndpoints
                 controllerCandidates,
                 hostCandidates),
             ApiJson.Options);
+    }
+
+    /// <summary>Closes a session and revokes its tokens.</summary>
+    public static async Task<IResult> CloseAsync(
+        HttpContext context,
+        string sessionId,
+        SessionStore sessions,
+        SessionTokenStore sessionTokens,
+        AuditLog audit,
+        CancellationToken cancellationToken)
+    {
+        if (!TryAuthorize(context, sessionTokens, sessions, sessionId, out SessionToken? token,
+                out _) || token is null)
+        {
+            return ApiErrors.AuthenticationFailed();
+        }
+
+        DateTimeOffset now = ServerTime.UtcNow;
+        if (!sessions.Close(sessionId, now))
+        {
+            return ApiErrors.SessionStateConflict();
+        }
+
+        sessionTokens.RevokeSession(sessionId);
+        await audit.TryWriteAsync(
+            new AuditEvent(AuditKinds.SessionClosed, now, sessionId, token.DeviceCode),
+            cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     /// <summary>Mints a relay token for the calling side of an approved session.</summary>

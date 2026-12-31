@@ -27,6 +27,7 @@ import {
   toast,
 } from "../ui/components";
 import { append, clear, el } from "../ui/dom";
+import { renderSessionPanel } from "../ui/sessionPanel";
 
 const PREVIEW_MAX_HEIGHT = 320;
 const KEYBOARD_KEY = "nyandesk.preview.keyboardControl";
@@ -88,6 +89,9 @@ export function renderHome(app: App): HTMLElement {
   });
 
   wrap.appendChild(buildPreviewCard(app, connected, preview));
+  if (!app.isHost) {
+    wrap.appendChild(renderSessionPanel(app));
+  }
   wrap.appendChild(buildDeviceAndQuickStart(app));
   return wrap;
 }
@@ -96,7 +100,7 @@ function isDeviceConnected(app: App): boolean {
   if (app.isHost) {
     return app.state.hostStatus?.service.connected === true;
   }
-  return Boolean(app.state.session) && (app.state.health?.reachable ?? true);
+  return app.state.remoteSession?.phase === "connected";
 }
 
 function sameCached(value: Resolution): boolean {
@@ -149,9 +153,17 @@ function buildPreviewCard(
   stage.appendChild(screenLayer);
 
   if (!connected) {
-    stage.appendChild(
-      el("div", { class: "preview-state", text: app.isHost ? "本地服务未连接" : "设备未连接" }),
-    );
+    const remotePhase = app.state.remoteSession?.phase;
+    const stateText = app.isHost
+      ? "本地服务未连接"
+      : remotePhase === "waiting"
+        ? "等待对方"
+        : remotePhase === "connecting" || remotePhase === "signaling"
+          ? "连接中"
+          : remotePhase === "failed"
+            ? "会话失败"
+            : "设备未连接";
+    stage.appendChild(el("div", { class: "preview-state", text: stateText }));
   }
   frame.appendChild(stage);
   container.appendChild(frame);
@@ -360,6 +372,7 @@ function buildDeviceAndQuickStart(app: App): HTMLElement {
       kv([
         ["设备码", device?.deviceCodeDisplay ?? "—"],
         ["平台", device?.platform ?? "—"],
+        ["远程会话", app.state.remoteSession?.detail ?? "未连接"],
         [
           "会话到期",
           el("span", {
@@ -413,8 +426,20 @@ function buildQuickStartCard(app: App): HTMLElement {
       return;
     }
     const code = input.value.replace(/\D/g, "");
-    app.record("info", `已请求连接设备 ${formatDeviceCode(code)}。`);
-    toast("远程会话尚未接入。", "warn");
+    if (app.isHost) {
+      app.record("info", `已请求连接设备 ${formatDeviceCode(code)}。`);
+      toast("宿主模式由本地 .NET 内核处理会话。", "info");
+      return;
+    }
+    connect.disabled = true;
+    void app
+      .startRemoteSession(code)
+      .catch((error: unknown) => {
+        errorSlot.appendChild(formError(describeError(error)));
+      })
+      .finally(() => {
+        connect.disabled = false;
+      });
   });
 
   form.appendChild(field("设备码", input, "9 位数字"));

@@ -123,6 +123,9 @@ public static class NyanDeskServer
         app.MapGet(
             SessionEndpoints.SessionsPath + "/{sessionId}" + SessionEndpoints.IceSuffix,
             SessionEndpoints.GetIce);
+        app.MapPost(
+            SessionEndpoints.SessionsPath + "/{sessionId}" + SessionEndpoints.CloseSuffix,
+            SessionEndpoints.CloseAsync);
         app.MapPost(SessionEndpoints.RelayTokenPath, SessionEndpoints.IssueRelayToken);
         app.Map(RelayEndpoint.Path, RelayEndpoint.HandleAsync);
         app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);

@@ -6,6 +6,8 @@
     "dataPlane": "webrtc",
     "directFirst": true,
     "relayFallback": true,
-    "zeroKnowledgeRelay": true
+    "zeroKnowledgeRelay": true,
+    "signaling": "/signal",
+    "e2ee": "nd-hs/2"
   }
 }

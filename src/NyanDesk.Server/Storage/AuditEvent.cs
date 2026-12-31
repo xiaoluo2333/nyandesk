@@ -12,6 +12,9 @@ public static class AuditKinds
     /// <summary>The host rejected a pending session.</summary>
     public const string SessionRejected = "session.rejected";
 
+    /// <summary>A session was closed by one of its peers.</summary>
+    public const string SessionClosed = "session.closed";
+
     /// <summary>A peer attached to the zero-knowledge relay.</summary>
     public const string RelayJoined = "relay.joined";
 

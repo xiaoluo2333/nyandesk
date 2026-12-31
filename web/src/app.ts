@@ -3,6 +3,7 @@ import type {
   DeviceList,
   HostStatus,
   NyanDeskTransport,
+  RemoteSessionSnapshot,
   ServerHealth,
   TransportStatus,
 } from "./types";
@@ -10,7 +11,7 @@ import { ApiError, type WebSession } from "./types";
 import { uiVersion } from "./lib/version";
 import { badge, icon, statusPill, toast } from "./ui/components";
 import { append, clear, copyText, el } from "./ui/dom";
-import { formatClock } from "./lib/format";
+import { formatClock, formatDeviceCode } from "./lib/format";
 import { renderHome } from "./pages/home";
 import { renderDevices } from "./pages/devices";
 import { renderAssist } from "./pages/assist";
@@ -48,6 +49,7 @@ export interface AppState {
   devicesError: string | null;
   health: ServerHealth | null;
   healthLoading: boolean;
+  remoteSession: RemoteSessionSnapshot | null;
   activity: ActivityEntry[];
 }
 
@@ -83,8 +85,16 @@ export class App {
       devicesError: null,
       health: null,
       healthLoading: false,
+      remoteSession: null,
       activity: [],
     };
+
+    this.transport.subscribeRemoteSession?.((state) => {
+      this.state.remoteSession = state;
+      if (this.state.sessionChecked && !this.isHost) {
+        this.render();
+      }
+    });
   }
 
   get isHost(): boolean {
@@ -208,15 +218,34 @@ export class App {
       return;
     }
     try {
+      await this.transport.hangupRemoteSession?.().catch(() => {});
       const status = await this.transport.logout();
       this.applyTransportStatus(status);
     } finally {
       this.state.session = null;
       this.state.devices = null;
       this.state.health = null;
+      this.state.remoteSession = null;
       this.record("info", "已退出 Web 远程会话。");
       this.render();
     }
+  }
+
+  async startRemoteSession(hostDeviceCode: string, permission = "control"): Promise<void> {
+    if (this.isHost || !this.transport.startRemoteSession) {
+      return;
+    }
+    this.state.remoteSession = this.transport.getRemoteSession?.() ?? null;
+    await this.transport.startRemoteSession(hostDeviceCode, permission);
+    this.record("info", `已向设备 ${formatDeviceCode(hostDeviceCode)} 发起会话请求。`);
+  }
+
+  async hangupRemoteSession(reason = "已挂断"): Promise<void> {
+    if (this.isHost || !this.transport.hangupRemoteSession) {
+      return;
+    }
+    await this.transport.hangupRemoteSession(reason);
+    this.record("info", "已结束远程会话。");
   }
 
   async refreshDevices(silent = false): Promise<void> {
@@ -496,6 +525,18 @@ export class App {
           }),
         );
       }
+      const remoteSession = this.state.remoteSession;
+      if (remoteSession && remoteSession.phase !== "idle") {
+        const tone =
+          remoteSession.phase === "connected"
+            ? "success"
+            : remoteSession.phase === "failed"
+              ? "danger"
+              : remoteSession.phase === "waiting" || remoteSession.phase === "connecting"
+                ? "warning"
+                : "neutral";
+        badges.appendChild(badge(remoteSessionPhaseLabel(remoteSession.phase), tone));
+      }
       const device = this.currentRemoteDevice();
       this.updateSidebarDevice(
         this.state.session?.deviceName ?? "Web 控制台",
@@ -610,6 +651,25 @@ function readRoute(): RouteId {
   const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   const found = ROUTES.find((route) => route.id === raw);
   return found?.id ?? "home";
+}
+
+export function remoteSessionPhaseLabel(phase: RemoteSessionSnapshot["phase"]): string {
+  switch (phase) {
+    case "signaling":
+      return "连接信令";
+    case "waiting":
+      return "等待对方";
+    case "connecting":
+      return "连接中";
+    case "connected":
+      return "已连接";
+    case "disconnected":
+      return "已断开";
+    case "failed":
+      return "失败";
+    default:
+      return "空闲";
+  }
 }
 
 export function describeError(error: unknown): string {
