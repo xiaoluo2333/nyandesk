@@ -32,6 +32,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
     <ProjectReference Include="..\NyanDesk.Ipc\NyanDesk.Ipc.csproj" />
+    <ProjectReference Include="..\NyanDesk.Kernel.Windows\NyanDesk.Kernel.Windows.csproj" />
   </ItemGroup>
 
   <!-- WinUI generates <TargetName>.pri after Build; dotnet publish does not copy it by default. -->

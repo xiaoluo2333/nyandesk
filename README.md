@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥；自签私有 CA 证书体系已落地（服务端证书生成/导入/轮换、客户端设置页证书操作、系统信任根安装与 .NET TLS 私有 CA 校验，Windows Root 路径待 Windows 验收）。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)、[自签证书体系](docs/CERTIFICATES.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地，并完成采集源/输入后端可插拔接口预留与无显示器降级（DXGI/WGC/SendInput 与可选驱动适配为 Windows 专属实现，待 Windows 验收）；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥；自签私有 CA 证书体系已落地（服务端证书生成/导入/轮换、客户端设置页证书操作、系统信任根安装与 .NET TLS 私有 CA 校验，Windows Root 路径待 Windows 验收）。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)、[自签证书体系](docs/CERTIFICATES.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 ## 平台
 
@@ -22,12 +22,12 @@
 
 | 语言/工具链 | 是否使用 | 实际位置与职责 |
 |---|---|---|
-| C# / .NET 10 | 是（61 个源文件） | `NyanDesk.Core`（设备身份、9 位设备码、服务器密钥策略/DPAPI 存储）、`NyanDesk.Ipc`（命名管道/HMAC/ACL）、`NyanDesk.Service`（Windows 服务）、`NyanDesk.Desktop`（WinUI 3 壳、首页/设备/设置、托盘、单实例、协议激活）、测试项目 |
-| C++20 / MSVC | 是（M2-1，3 个源文件） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、`NyanDesk.CaptureProbe` CLI；尚未接入 MSI/桌面预览 |
+| C# / .NET 10 | 是 | `NyanDesk.Core`（设备身份、9 位设备码、服务器密钥策略/DPAPI 存储）、`NyanDesk.Kernel` / `NyanDesk.Kernel.Windows`（采集源、输入后端与可选驱动适配点）、`NyanDesk.Ipc`（命名管道/HMAC/ACL）、`NyanDesk.Service`（Windows 服务）、`NyanDesk.Desktop`（WinUI 3 壳、首页/设备/设置、托盘、单实例、协议激活）、测试项目 |
+| C++20 / MSVC | 是（M2-1） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、C ABI 导出与 `NyanDesk.CaptureProbe` CLI；尚未接入 MSI/桌面预览 |
 | TypeScript | 是（`web/`） | 共享 Web UI（TypeScript + Vite）：Linux 宿主内嵌与纯 Web 远程控制台共用同一份构建产物；通过统一传输接口访问后端 |
 | 纯 C / MFC / ATL / C++/CLI | 否 | 未使用；Windows API 通过 C# P/Invoke 与 C++/Win32/COM 调用，UI 为 WinUI 3 而非 MFC |
 
-`NyanDesk.Agent` 与 `NyanDesk.SecureHelper` 目前仅为占位进程（`--describe`），不包含采集/输入实现。
+`NyanDesk.Agent` 目前仅提供 `--describe` / `--probe-kernel` 内核探测输出（不启动采集循环、不安装驱动）；`NyanDesk.SecureHelper` 仍为占位进程。
 
 ## 里程碑
 
@@ -184,6 +184,14 @@ pwsh ./build/native_build.ps1
 ./artifacts/native/NyanDesk.Capture/Release/NyanDesk.CaptureProbe.exe --list
 ./artifacts/native/NyanDesk.Capture/Release/NyanDesk.CaptureProbe.exe --capture 0 frame.bmp
 ```
+
+### 采集源 / 输入后端抽象与无显示器降级
+
+- 采集源统一为可插拔 `ICaptureSource`（位置、分辨率枚举、帧输出、显式失败原因）：DXGI 桌面复制、Windows.Graphics.Capture、可选虚拟显示器适配、Headless 合成器；输入注入统一为可插拔 `IInputInjectionBackend`（SendInput、可选虚拟 HID 驱动、未来特权服务）。上层只依赖接口，不感知具体实现。
+- 启动时按顺序探测并选择可用采集源；探测异常转换为 `initialization_failed` 等显式原因，不向 UI 抛出裸异常。无显示器时界面如实显示「无显示器，仅画面」（使用软件 Headless 合成器）或「无可用画面」及原因；设置 → 诊断提供「采集与输入」卡片列出全部采集源、输入后端与失败原因。可用 `NYANDESK_HEADLESS=off` 关闭软件合成回退以查看「无可用画面」状态。
+- 主安装包继续零内核驱动：仅预留可选驱动适配点（`IOptionalDriverAdapter` / `IVirtualDisplayDriverAdapter` / `IVirtualInputDriverAdapter`），驱动一律作为可选组件由用户自行安装；只接入 MIT/BSD/Apache-2.0 等宽松许可组件，GPL/AGPL（如 Sunshine）仅参考思路，不复制代码。
+- Windows 侧实现（DXGI 桌面复制 / Windows.Graphics.Capture / SendInput / 驱动适配）已在本轮编写并编入 `NyanDesk.Kernel.Windows`，云端无法运行，UI 与产物均标注「待 Windows 验收」，未禁用或隐藏。
+- 无显示器解决方式：硬件可使用 HDMI/DP 假负载（dummy plug / 欺骗器）；Windows 可配合 EDID 覆盖维持输出；Linux 可使用 `vkms` 内核模块或 headless 合成器 / 合成输出；涉及第三方驱动的方案均由用户自行安装并遵守其许可，不随本安装包分发。
 
 服务诊断（无需管理员）：
 

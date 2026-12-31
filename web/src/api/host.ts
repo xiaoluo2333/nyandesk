@@ -48,6 +48,7 @@ function toStatus(status: HostStatus): TransportStatus {
     login: status.login,
     session: null,
     health: status.health,
+    capture: status.capture ?? null,
   };
 }
 

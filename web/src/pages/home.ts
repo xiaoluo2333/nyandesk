@@ -1,5 +1,9 @@
 import type { App } from "../app";
 import { describeError } from "../app";
+import {
+  resolveCapturePreview,
+  type CapturePreviewStatus,
+} from "../lib/capture";
 import { formatCountdown, formatDeviceCode, shortenFingerprint } from "../lib/format";
 import {
   detectScreenResolution,
@@ -76,7 +80,14 @@ export function renderHome(app: App): HTMLElement {
   }
 
   const connected = isDeviceConnected(app);
-  const actual = app.isHost && connected ? detectScreenResolution() : null;
+  const capturePreview = resolveCapturePreview(
+    app.isHost ? app.state.hostStatus?.capture ?? null : null,
+  );
+  const actual = app.isHost
+    ? capturePreview.resolution
+    : connected
+      ? detectScreenResolution()
+      : null;
   if (actual && !sameCached(actual)) {
     cachedResolution = actual;
     saveCachedResolution(actual);
@@ -88,7 +99,7 @@ export function renderHome(app: App): HTMLElement {
     selected: selectedResolution,
   });
 
-  wrap.appendChild(buildPreviewCard(app, connected, preview));
+  wrap.appendChild(buildPreviewCard(app, connected, preview, capturePreview));
   if (!app.isHost) {
     wrap.appendChild(renderSessionPanel(app));
   }
@@ -115,6 +126,7 @@ function buildPreviewCard(
   app: App,
   connected: boolean,
   preview: ReturnType<typeof resolvePreviewResolution>,
+  capturePreview: CapturePreviewStatus,
 ): HTMLElement {
   const container = card({ className: "preview-card" });
 
@@ -152,7 +164,14 @@ function buildPreviewCard(
   const screenLayer = el("div", { class: "preview-screen", attrs: { hidden: true } });
   stage.appendChild(screenLayer);
 
-  if (!connected) {
+  if (app.isHost && capturePreview.degraded) {
+    const overlay = el("div", { class: "preview-state preview-degraded" });
+    overlay.appendChild(el("div", { class: "preview-degraded-label", text: capturePreview.label }));
+    if (capturePreview.detail) {
+      overlay.appendChild(el("div", { class: "preview-degraded-detail", text: capturePreview.detail }));
+    }
+    stage.appendChild(overlay);
+  } else if (!connected) {
     const remotePhase = app.state.remoteSession?.phase;
     const stateText = app.isHost
       ? "本地服务未连接"

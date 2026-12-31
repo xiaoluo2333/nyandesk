@@ -4,6 +4,12 @@
 #include <string>
 #include <vector>
 
+#if defined(_WIN32)
+#define NYANDESK_CAPTURE_EXPORT __declspec(dllexport)
+#else
+#define NYANDESK_CAPTURE_EXPORT
+#endif
+
 namespace nyandesk::capture {
 
 /// <summary>A desktop output that can be captured.</summary>
@@ -38,12 +44,12 @@ struct Frame {
 };
 
 /// <summary>Enumerates attached desktop outputs in DXGI adapter order.</summary>
-std::vector<DisplayInfo> EnumerateDisplays();
+NYANDESK_CAPTURE_EXPORT std::vector<DisplayInfo> EnumerateDisplays();
 
 /// <summary>Captures one frame from the given display using DXGI Desktop Duplication.</summary>
-CaptureStatus CaptureFrame(std::uint32_t display_index, Frame& frame);
+NYANDESK_CAPTURE_EXPORT CaptureStatus CaptureFrame(std::uint32_t display_index, Frame& frame);
 
 /// <summary>Stable English status text for diagnostics.</summary>
-const wchar_t* StatusText(CaptureStatus status);
+NYANDESK_CAPTURE_EXPORT const wchar_t* StatusText(CaptureStatus status);
 
 }  // namespace nyandesk::capture

@@ -441,6 +441,7 @@ export class App {
         service: status.service,
         login: status.login,
         health: status.health,
+        capture: status.capture ?? emptyCaptureStatus(),
       };
     }
     this.state.session = status.session;
@@ -795,4 +796,28 @@ export function describeError(error: unknown): string {
 
 export function nowClock(): string {
   return formatClock(new Date());
+}
+
+function emptyCaptureStatus(): HostStatus["capture"] {
+  return {
+    state: "no_frames",
+    label: "无可用画面",
+    reasonText: "尚未读取画面源状态。",
+    sources: [],
+    physicalDisplayCount: 0,
+    displays: [],
+    input: {
+      available: false,
+      label: "输入不可用",
+      backends: [],
+      windowsVerificationPending: true,
+    },
+    drivers: {
+      bundledInInstaller: false,
+      requiresUserInstall: true,
+      licensePolicy: "",
+      adapters: [],
+    },
+    windowsVerificationPending: true,
+  };
 }

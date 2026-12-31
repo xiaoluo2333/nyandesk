@@ -730,6 +730,32 @@ body {
   font-weight: 500;
 }
 
+.preview-degraded {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 18px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.42), rgba(15, 23, 42, 0.62));
+  text-align: center;
+}
+
+.preview-degraded-label {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.preview-degraded-detail {
+  max-width: 520px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
+  word-break: break-word;
+}
+
 .preview-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1624,6 +1650,54 @@ body {
 
 .settings-card .input {
   height: 34px;
+}
+
+.diagnostics-grid .capture-card {
+  grid-column: 1 / -1;
+}
+
+.capture-group-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-dim);
+  letter-spacing: 0.02em;
+}
+
+.capture-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.capture-source-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  min-width: 0;
+}
+
+.capture-source-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.capture-source-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.capture-source-detail {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  word-break: break-word;
 }
 
 .certificate-card .card-head {

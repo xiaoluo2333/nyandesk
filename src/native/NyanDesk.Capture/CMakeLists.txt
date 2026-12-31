@@ -1,5 +1,6 @@
-add_library(NyanDesk.Capture STATIC
-    src/display_capture.cpp)
+add_library(NyanDesk.Capture SHARED
+    src/display_capture.cpp
+    src/capture_api.cpp)
 
 target_include_directories(NyanDesk.Capture
     PUBLIC

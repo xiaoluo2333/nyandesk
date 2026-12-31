@@ -60,12 +60,91 @@ public sealed record HostHealthView(
     string? QuicReason,
     string? Error);
 
+/// <summary>One display output in the unified capture layout.</summary>
+public sealed record HostDisplayView(
+    uint Index,
+    string OutputName,
+    string AdapterName,
+    int Width,
+    int Height,
+    int Left,
+    int Top,
+    bool Primary,
+    bool Virtual);
+
+/// <summary>Probe result of one capture source (including unavailable platform sources).</summary>
+public sealed record HostCaptureSourceView(
+    string Kind,
+    string SourceId,
+    string Label,
+    bool Available,
+    string Reason,
+    string ReasonText,
+    string? Detail,
+    int DisplayCount,
+    IReadOnlyList<HostDisplayView> Displays,
+    bool WindowsVerificationPending);
+
+/// <summary>Probe result of one input injection backend.</summary>
+public sealed record HostInputBackendView(
+    string Kind,
+    string BackendId,
+    string Label,
+    bool Available,
+    string Reason,
+    string ReasonText,
+    string? Detail,
+    bool WindowsVerificationPending);
+
+/// <summary>Input backend selection and reasons.</summary>
+public sealed record HostInputView(
+    bool Available,
+    string Label,
+    string? ReasonCode,
+    string? ReasonText,
+    HostInputBackendView? Selected,
+    IReadOnlyList<HostInputBackendView> Backends,
+    bool WindowsVerificationPending);
+
+/// <summary>Optional driver adapter status; drivers are never bundled with the installer.</summary>
+public sealed record HostDriverAdapterView(
+    string AdapterId,
+    string Kind,
+    string DisplayName,
+    string State,
+    string? Detail,
+    bool BundledInInstaller,
+    bool RequiresUserInstall,
+    string LicensePolicy);
+
+/// <summary>Aggregated optional driver policy and probes.</summary>
+public sealed record HostDriversView(
+    bool BundledInInstaller,
+    bool RequiresUserInstall,
+    string LicensePolicy,
+    IReadOnlyList<HostDriverAdapterView> Adapters);
+
+/// <summary>Startup capture/input availability and no-display degradation state.</summary>
+public sealed record HostCaptureView(
+    string State,
+    string Label,
+    string? ReasonCode,
+    string? ReasonText,
+    HostCaptureSourceView? Selected,
+    IReadOnlyList<HostCaptureSourceView> Sources,
+    int PhysicalDisplayCount,
+    IReadOnlyList<HostDisplayView> Displays,
+    HostInputView Input,
+    HostDriversView Drivers,
+    bool WindowsVerificationPending);
+
 /// <summary>Full status document consumed by the web UI.</summary>
 public sealed record HostStatusView(
     HostAppView App,
     HostServiceView Service,
     HostLoginView Login,
-    HostHealthView? Health);
+    HostHealthView? Health,
+    HostCaptureView Capture);
 
 /// <summary>Structured error shared by every bridge endpoint.</summary>
 public sealed record HostErrorView(string Code, string Message);
@@ -192,6 +271,7 @@ public sealed record HostTrustInstallView(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(HostStatusView))]
+[JsonSerializable(typeof(HostCaptureView))]
 [JsonSerializable(typeof(HostBootstrapView))]
 [JsonSerializable(typeof(HostLogsView))]
 [JsonSerializable(typeof(HostHealthView))]

@@ -39,6 +39,8 @@
 | 项目 | TFM | 跨平台 | 说明 |
 |---|---|---|---|
 | `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象、自签证书生成/导入、私有 CA 信任库、TLS 信任上下文与系统信任根安装 |
+| `NyanDesk.Kernel` | net10.0 | 是 | 采集源/输入后端抽象与按序选择、无显示器降级（Headless 合成器）、可选驱动适配点与许可证策略 |
+| `NyanDesk.Kernel.Windows` | net10.0-windows10.0.19041.0 | 否（Windows，待 Windows 验收） | DXGI 桌面复制（原生库桥接）、Windows.Graphics.Capture、SendInput 后端与 Windows 组合根 |
 | `NyanDesk.Protocol` | net10.0 | 是 | nd/1 帧头、控制消息、错误码、Ed25519 请求签名 |
 | `NyanDesk.Ipc` | net10.0 | 是 | 帧格式、HMAC 握手、消息编解码、命名管道（Windows）/ Unix 域套接字（Linux） |
 | `NyanDesk.Client` | net10.0 | 是 | 控制面客户端：签名请求、服务器密钥登录、信令 WebSocket |
@@ -46,10 +48,10 @@
 | `NyanDesk.Service` | net10.0;net10.0-windows | 是 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
 | `NyanDesk.Shell.Linux` | net10.0 | 是（GTK3/WebKit2GTK + Web 前端） | Linux 桌面宿主：回环 Kestrel 桥接 + 原生 WebView，复用 Core/IPC/Client |
 | `NyanDesk.Desktop` | net10.0-windows10.0.19041.0 | 否（WinUI 3） | 壳、导航、托盘、单实例、协议激活 |
-| `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
-| `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
+| `NyanDesk.Agent` / `SecureHelper` | net10.0-windows10.0.19041.0 / net10.0-windows | 占位 | Agent 提供内核探测输出（`--describe` / `--probe-kernel`），SecureHelper 仅 `--describe` |
+| `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举、单帧捕获、C ABI 导出与 `NyanDesk.CaptureProbe` 探针 |
 
-测试：`NyanDesk.Core.Tests`（113）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（61）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（22），合计 313；前端 `vitest` 52 项。
+测试：`NyanDesk.Core.Tests`（113）、`NyanDesk.Kernel.Tests`（12）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（61）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（26），合计 329；前端 `vitest` 57 项。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -67,7 +69,35 @@
 | 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
 | 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
 | 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | GTK3 + WebKit2GTK + 共享 `web/dist`（`NyanDesk.Shell.Linux`，见 ADR-0006） |
-| 屏幕采集 | `NyanDesk.Capture` | DXGI/WGC/GDI | 未实现；PipeWire/X11 方案需单独立项 |
+| 屏幕采集 | `ICaptureSource`（统一位置/分辨率/帧/失败原因） | DXGI 桌面复制（原生 C ABI 桥接）、Windows.Graphics.Capture（待 Windows 验收） | 平台专用实现未接入；启动探测返回明确原因并按序降级到可选虚拟显示器适配 / Headless 合成器 |
+| 输入注入 | `IInputInjectionBackend` | SendInput（待 Windows 验收） | 占位后端返回平台不支持原因；接口可替换为驱动/特权服务后端 |
+| 可选驱动适配 | `IOptionalDriverAdapter` / `IVirtualDisplayDriverAdapter` / `IVirtualInputDriverAdapter` | 虚拟显示 / 虚拟输入适配点（不随安装包分发，用户自行安装） | 同左；未安装时返回 `driver_not_installed` 及可选组件说明 |
+
+### 采集源 / 输入后端预留与无显示器降级（2027-01-01）
+
+- `NyanDesk.Kernel`：`ICaptureSource` 统一输出 `DisplayDescriptor`（索引、输出名、适配器、宽高、坐标、主屏、是否虚拟）与 `CapturedFrame`（BGRA8、stride、像素、时间），失败一律返回 `CaptureFailureReason`（`no_displays` / `platform_unsupported` / `driver_not_installed` / `component_unavailable` / `initialization_failed` 等），不向调用方抛出裸异常。
+- 启动时按顺序探测：DXGI 桌面复制 → Windows.Graphics.Capture → 可选虚拟显示器 → Headless 合成器；`CaptureSourceSelector` 记录所有探测结果与拒绝原因，上层只消费 `CaptureSelection`。无物理显示器但有 Headless 合成器时状态为 `headless_frames`（UI 文案「无显示器，仅画面」+ 原因）；没有任何可用画面源时为 `no_frames`（「无可用画面」+ 全部源原因）；`NYANDESK_HEADLESS=off` 可禁用软件合成回退。
+- `IInputInjectionBackend`：SendInput、可选虚拟 HID 驱动、未来特权服务三个实现按序探测，接口不变即可替换；`AdapterInputBackend` 作为薄适配层接入未来后端。
+- 驱动适配点只提供接口与探测：`DriverPolicy.BundledInInstaller=false`、`RequiresUserInstall=true`；主安装包不包含任何内核驱动，宽松许可可接，GPL/AGPL（Sunshine 等）只参考思路不复制代码。Windows 专属实现（DXGI/WGC/SendInput）已编写并标注「待 Windows 验收」，不因未验证而隐藏或禁用。
+- 无显示器硬件/系统解决方式：HDMI/DP 假负载（dummy plug）、Windows EDID 覆盖、Linux `vkms` 或 headless 合成器 / 合成输出；第三方驱动均由用户自行安装。
+- Linux 宿主 `HostBridge` 在启动时探测并将 `capture` 状态写入 `/host/api/status`（含采集源列表、输入后端、驱动适配、`windowsVerificationPending`），设置 → 诊断「采集与输入」卡片与首页预览卡显示降级文案和原因；Linux 端不新增 UI 代码，界面全部来自共享 `web/dist`。
+
+### 加密核对结论（2027-01-01，本片只核对不改结构）
+
+按“认证层最强、连接层高性能但不降强度”核对现有实现；未改动任何加密模块（线格式、密钥存储、握手流程保持不变）。
+
+| 项 | 设想 | 现状 | 结论 |
+|---|---|---|---|
+| 请求签名 | Ed25519、±120s 防重放、私钥不出设备 | `DeviceRequestSignature` 绑定方法/路径/时间戳/请求体 SHA-256；`ServerOptions.ClockSkew` 与 `DefaultClockSkew` 均为 2 分钟；设备私钥仅在本地 `DeviceIdentity` 使用，IPC 只返回公钥/设备码/指纹 | 一致 |
+| 握手 | ND-HS/2 + 六位 SAS 人工比对 | `NdHs2Handshake`：X25519 + Ed25519 签名 + HKDF-SHA256 + transcript-bound Finished MAC；SAS 取 HKDF 8 字节 mod 10^6；浏览器内核 `ndhs2.ts` 同构并显示 SAS | 一致（SAS 人工比对属 UI 提示，不做强制阻断） |
+| Argon2id | 认证层使用 Argon2id | `Argon2id` 用于 `.xlkey` 文件密钥派生（m=32 MiB, t=3, p=1）；登录/管理端 `AdminKeyStore.VerifyAsync` 对解密后的内存明文做常量时间比较，`DeviceEndpoints` 注释“Always run the Argon2id comparison”与实际不符；`Argon2idHasher`（m=64 MiB）除盐生成外未被调用 | 不一致，见最小修法 |
+| 数据面套件 | 自适应：AES-NI → AES-256-GCM，否则 ChaCha20-Poly1305，均 256 位 | `.NET SecureChannel` 与浏览器 `SecureChannel` 均固定 AES-256-GCM（32 字节密钥、16 字节标签、4 字节 salt + 64 位序号 nonce、1024 重放窗口、双阶段重密钥宽限），无 ChaCha20-Poly1305 回退，ND-HS/2 ClientHello/ServerHello 中 4 字节保留字段为 0，无套件协商 | 不一致，见最小修法；未削减强度（参数均为 256 位） |
+
+最小修法建议（不改现有结构、保持线格式/存储兼容，改动前先补互通测试并准备回滚）：
+
+1. **Argon2id 登录校验**：不改 `.xlkey` 格式。启动解密服务器密钥后，用进程随机盐预计算 `expected = Argon2id(serverKey, salt)` 存内存；每次 `VerifyAsync(candidate)` 计算 `Argon2id(candidate, salt)` 并常量时间比较（受现有 5 次/5 分钟限流约束，必要时用可校准参数或先做长度/常量时间预检）。若出于延迟考虑保留明文常量时间比较，则修正 `DeviceEndpoints` 注释并标记 `Argon2idHasher` 仅作 KDF 工具，避免实现与注释不一致；回滚只需恢复 `VerifyAsync` 原逻辑。
+2. **数据面套件协商**：利用 ND-HS/2 握手消息中已存在的 4 字节保留字段（当前恒 0）作为向后兼容的套件位图：默认 `0` 表示沿用 AES-256-GCM，旧端与新端互通不变；新端在字段中声明 ChaCha20-Poly1305 能力，双方取交集决定套件。`SecureChannel` 仅把 AEAD 原语抽成内部 `IAead`（AES-GCM / ChaCha20-Poly1305 均 256 位密钥、16 字节标签），帧格式、nonce 布局、密钥派生与重密钥流程不变；浏览器端 WebCrypto 继续优先 AES-256-GCM（现代平台硬件加速），仅在检测不到 AES 能力时用宽松许可的 `@noble/ciphers`（MIT）增量补充 ChaCha20-Poly1305。性能优化仍只放在编码、帧大小与拥塞控制，不改加密参数。回滚可移除套件位并回到固定 AES-256-GCM，旧帧/旧密钥文件无需迁移。
+3. 其余核对项无需改动：重放窗口 1024、重密钥（2^32 包 / 10 分钟 + 旧密钥 2 秒/64 帧宽限）、TLS 1.3 与私有 CA 校验、`.xlkey` XChaCha20-Poly1305 + Argon2id KDF 均保持现状。
 
 ### 自签证书与私有 CA（2026-12-31）
 

@@ -11,6 +11,7 @@
     <ProjectReference Include="..\NyanDesk.Client\NyanDesk.Client.csproj" />
     <ProjectReference Include="..\NyanDesk.Core\NyanDesk.Core.csproj" />
     <ProjectReference Include="..\NyanDesk.Ipc\NyanDesk.Ipc.csproj" />
+    <ProjectReference Include="..\NyanDesk.Kernel\NyanDesk.Kernel.csproj" />
     <ProjectReference Include="..\NyanDesk.Protocol\NyanDesk.Protocol.csproj" />
   </ItemGroup>
 

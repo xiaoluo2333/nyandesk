@@ -99,6 +99,7 @@ function buildStatus(session: WebSession | null, health: ServerHealth | null): T
     },
     session,
     health,
+    capture: null,
   };
 }
 

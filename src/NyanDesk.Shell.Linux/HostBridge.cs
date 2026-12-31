@@ -13,6 +13,9 @@ using NyanDesk.Core.Certificates;
 using NyanDesk.Core.Devices;
 using NyanDesk.Core.Servers;
 using NyanDesk.Ipc;
+using NyanDesk.Kernel.Capture;
+using NyanDesk.Kernel.Drivers;
+using NyanDesk.Kernel.Input;
 
 namespace NyanDesk.Shell.Linux;
 
@@ -39,6 +42,18 @@ public sealed record HostBridgeOptions
 
     /// <summary>Optional IPC endpoint override; defaults to <see cref="IpcServerEndpoint.Resolve"/>.</summary>
     public IpcServerEndpoint? IpcEndpoint { get; init; }
+
+    /// <summary>Whether the software headless compositor fallback is available at startup.</summary>
+    public bool EnableHeadlessCompositor { get; init; } = true;
+
+    /// <summary>Optional capture source override (diagnostics and tests).</summary>
+    public IReadOnlyList<ICaptureSource>? CaptureSources { get; init; }
+
+    /// <summary>Optional input backend override (diagnostics and tests).</summary>
+    public IReadOnlyList<IInputInjectionBackend>? InputBackends { get; init; }
+
+    /// <summary>Optional driver adapter override (diagnostics and tests).</summary>
+    public IReadOnlyList<IOptionalDriverAdapter>? DriverAdapters { get; init; }
 }
 
 /// <summary>
@@ -74,10 +89,20 @@ public sealed class HostBridge : IAsyncDisposable
     private readonly string _indexHtml;
     private readonly string _dataDirectory;
     private readonly ClientCertificateStore _certificateStore;
+    private readonly CaptureSelection _captureSelection;
+    private readonly InputBackendSelection _inputSelection;
+    private readonly IReadOnlyList<DriverAdapterProbe> _driverProbes;
 
     private string _authority = string.Empty;
 
-    private HostBridge(WebApplication app, HostBridgeOptions options, HostLogFile logFile, string token)
+    private HostBridge(
+        WebApplication app,
+        HostBridgeOptions options,
+        HostLogFile logFile,
+        string token,
+        CaptureSelection captureSelection,
+        InputBackendSelection inputSelection,
+        IReadOnlyList<DriverAdapterProbe> driverProbes)
     {
         _app = app;
         _options = options;
@@ -87,6 +112,9 @@ public sealed class HostBridge : IAsyncDisposable
         _tokenBytes = Encoding.UTF8.GetBytes(token);
         _dataDirectory = options.DataDirectory ?? ShellPaths.ResolveDataDirectory();
         _certificateStore = new ClientCertificateStore(_dataDirectory);
+        _captureSelection = captureSelection;
+        _inputSelection = inputSelection;
+        _driverProbes = driverProbes;
         _indexHtml = InjectBootstrap(
             File.ReadAllText(Path.Combine(options.WebRoot, "index.html")),
             $"{ApiBase}/bootstrap.js");
@@ -131,7 +159,20 @@ public sealed class HostBridge : IAsyncDisposable
         });
 
         WebApplication app = builder.Build();
-        var bridge = new HostBridge(app, options, logFile, token);
+
+        // Probe capture sources, input backends and optional driver adapters once at
+        // startup. Every failure is converted into an explicit reason before the UI sees it.
+        IReadOnlyList<ICaptureSource> captureSources =
+            options.CaptureSources ?? CaptureSourceCatalog.CreateDefaultSources(options.EnableHeadlessCompositor);
+        CaptureSelection captureSelection = CaptureSourceSelector.Select(captureSources, cancellationToken);
+        IReadOnlyList<IInputInjectionBackend> inputBackends =
+            options.InputBackends ?? InputBackendCatalog.CreateDefaultBackends();
+        InputBackendSelection inputSelection = InputBackendSelector.Select(inputBackends);
+        IReadOnlyList<IOptionalDriverAdapter> driverAdapters =
+            options.DriverAdapters ?? OptionalDriverCatalog.CreateDefaultAdapters();
+        IReadOnlyList<DriverAdapterProbe> driverProbes = OptionalDriverCatalog.ProbeAll(driverAdapters);
+
+        var bridge = new HostBridge(app, options, logFile, token, captureSelection, inputSelection, driverProbes);
         bridge.MapEndpoints();
 
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -142,6 +183,25 @@ public sealed class HostBridge : IAsyncDisposable
             options.WebRoot,
             options.Debug,
             logFile.FilePath);
+        bridge._logger.LogInformation(
+            "Capture selection: state={State}; source={Source}; detail={Detail}; probes={Probes}.",
+            ToCode(captureSelection.Availability),
+            captureSelection.Selected?.SourceId ?? "none",
+            captureSelection.StatusDetail ?? "-",
+            string.Join(
+                ", ",
+                captureSelection.Probes.Select(static probe =>
+                    $"{probe.SourceId}={probe.Available}:{ToCode(probe.Reason)}")));
+        bridge._logger.LogInformation(
+            "Input backend selection: available={Available}; backend={Backend}; detail={Detail}.",
+            inputSelection.HasBackend,
+            inputSelection.Selected?.BackendId ?? "none",
+            inputSelection.StatusDetail ?? "-");
+        bridge._logger.LogInformation(
+            "Optional driver adapters: {Adapters}; bundledInInstaller=false.",
+            string.Join(
+                ", ",
+                driverProbes.Select(static probe => $"{probe.AdapterId}={ToCode(probe.State)}")));
         return bridge;
     }
 
@@ -318,8 +378,113 @@ public sealed class HostBridge : IAsyncDisposable
             service = new HostServiceView(false, DescribeServiceFailure(ex), null);
         }
 
-        return new HostStatusView(app, service, login, null);
+        return new HostStatusView(app, service, login, null, BuildCaptureView());
     }
+
+    private HostCaptureView BuildCaptureView()
+    {
+        IReadOnlyList<HostDisplayView> displays = _captureSelection.Selected is null
+            ? []
+            : _captureSelection.Selected.Displays.Select(MapDisplay).ToList();
+        HostCaptureSourceView? selected = _captureSelection.Selected is null
+            ? null
+            : MapCaptureSource(_captureSelection.Selected);
+        IReadOnlyList<HostCaptureSourceView> sources = _captureSelection.Probes
+            .Select(MapCaptureSource)
+            .ToList();
+        int physicalDisplays = displays.Count(static display => !display.Virtual);
+
+        HostInputView input = BuildInputView();
+        HostDriversView drivers = new(
+            DriverPolicy.BundledInInstaller,
+            DriverPolicy.RequiresUserInstall,
+            DriverPolicy.LicensePolicyText,
+            _driverProbes.Select(static probe => new HostDriverAdapterView(
+                probe.AdapterId,
+                ToCode(probe.Kind),
+                probe.DisplayName,
+                ToCode(probe.State),
+                probe.Detail,
+                probe.BundledInInstaller,
+                probe.RequiresUserInstall,
+                probe.LicensePolicy)).ToList());
+
+        return new HostCaptureView(
+            ToCode(_captureSelection.Availability),
+            _captureSelection.StatusLabel,
+            _captureSelection.Availability == CaptureAvailability.Ready
+                ? null
+                : ToCode(_captureSelection.FailureReason),
+            _captureSelection.StatusDetail,
+            selected,
+            sources,
+            physicalDisplays,
+            displays,
+            input,
+            drivers,
+            WindowsVerificationPending: true);
+    }
+
+    private HostInputView BuildInputView()
+    {
+        HostInputBackendView? selected = _inputSelection.Selected is null
+            ? null
+            : MapInputBackend(_inputSelection.Selected);
+        IReadOnlyList<HostInputBackendView> backends = _inputSelection.Probes
+            .Select(MapInputBackend)
+            .ToList();
+        return new HostInputView(
+            _inputSelection.HasBackend,
+            _inputSelection.StatusLabel,
+            _inputSelection.HasBackend ? null : ToCode(_inputSelection.FailureReason),
+            _inputSelection.StatusDetail,
+            selected,
+            backends,
+            WindowsVerificationPending: true);
+    }
+
+    private static HostDisplayView MapDisplay(DisplayDescriptor display) => new(
+        display.Index,
+        display.OutputName,
+        display.AdapterName,
+        display.Width,
+        display.Height,
+        display.Left,
+        display.Top,
+        display.IsPrimary,
+        display.IsVirtual);
+
+    private static HostCaptureSourceView MapCaptureSource(CaptureProbeResult probe) => new(
+        ToCode(probe.Kind),
+        probe.SourceId,
+        probe.Label,
+        probe.Available,
+        ToCode(probe.Reason),
+        CaptureReasonText.Describe(probe.Reason),
+        probe.Detail,
+        probe.Displays.Count,
+        probe.Displays.Select(MapDisplay).ToList(),
+        IsWindowsVerificationPending(probe.Kind));
+
+    private static HostInputBackendView MapInputBackend(InputBackendProbe probe) => new(
+        ToCode(probe.Kind),
+        probe.BackendId,
+        probe.Label,
+        probe.Available,
+        ToCode(probe.Reason),
+        InputReasonText.Describe(probe.Reason),
+        probe.Detail,
+        IsWindowsVerificationPending(probe.Kind));
+
+    private static bool IsWindowsVerificationPending(CaptureSourceKind kind) =>
+        kind is CaptureSourceKind.DxgiDesktopDuplication or CaptureSourceKind.WindowsGraphicsCapture;
+
+    private static bool IsWindowsVerificationPending(InputBackendKind kind) =>
+        kind is InputBackendKind.SendInput or InputBackendKind.VirtualHidDriver;
+
+    private static string ToCode<T>(T value)
+        where T : struct, Enum =>
+        JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
     private async Task<IResult> HandleHealthAsync(HttpContext context)
     {

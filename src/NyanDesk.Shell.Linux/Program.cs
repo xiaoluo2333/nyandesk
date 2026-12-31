@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using NyanDesk.Kernel.Capture;
 
 namespace NyanDesk.Shell.Linux;
 
@@ -48,6 +49,8 @@ internal static class Program
                 Port = options.Port,
                 Debug = options.Debug,
                 DataDirectory = ShellPaths.ResolveDataDirectory(),
+                EnableHeadlessCompositor = CaptureSourceCatalog.IsHeadlessEnabled(
+                    Environment.GetEnvironmentVariable(CaptureSourceCatalog.HeadlessEnvironmentVariable)),
             }).GetAwaiter().GetResult();
 
             string url = bridge.Url.ToString();

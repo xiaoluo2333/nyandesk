@@ -1,6 +1,13 @@
 import type { App, SettingsTab } from "../app";
 import { describeError, uiVersion } from "../app";
 import {
+  captureSourceStatusText,
+  displayResolution,
+  formatDisplaySize,
+  inputBackendStatusText,
+  primaryDisplay,
+} from "../lib/capture";
+import {
   arrayBufferToBase64,
   detectCertificateKind,
   formatFingerprint,
@@ -122,6 +129,7 @@ function renderDiagnosticsTab(app: App): HTMLElement {
     }
     serviceCard.appendChild(kv(rows));
     grid.appendChild(serviceCard);
+    grid.appendChild(buildCaptureCard(app));
     grid.appendChild(buildDiagnosticsServerCard(app));
   } else {
     const session = app.state.session;
@@ -151,6 +159,136 @@ function renderDiagnosticsTab(app: App): HTMLElement {
     grid.appendChild(buildDiagnosticsServerCard(app));
   }
   return grid;
+}
+
+function buildCaptureCard(app: App): HTMLElement {
+  const capture = app.state.hostStatus?.capture;
+  const pendingBadge = badge("待 Windows 验收", "warning");
+  pendingBadge.title = "DXGI / Windows.Graphics.Capture / SendInput 与 Windows 驱动适配已实现，待在 Windows 环境验收。";
+  if (!capture) {
+    const loadingCard = card(
+      { title: "采集与输入", badges: [pendingBadge], className: "settings-card capture-card" },
+      el("div", { class: "cert-empty", text: "读取中…" }),
+    );
+    return loadingCard;
+  }
+
+  const tone =
+    capture.state === "ready" ? "success" : capture.state === "headless_frames" ? "warning" : "danger";
+  const container = card({
+    title: "采集与输入",
+    badges: [badge(capture.label, tone), pendingBadge],
+    className: "settings-card capture-card",
+  });
+
+  const display = primaryDisplay(capture);
+  const resolution = displayResolution(display);
+  const rows: Array<[string, Child]> = [
+    ["画面源", capture.selected?.label ?? "无"],
+    ["显示器", `${capture.physicalDisplayCount} 台物理`],
+    ["分辨率", resolution ? mono(formatDisplaySize(display)) : "未知"],
+    [
+      "输入注入",
+      capture.input.available && capture.input.selected ? capture.input.selected.label : "不可用",
+    ],
+    [
+      "内核驱动",
+      capture.drivers.bundledInInstaller ? "已捆绑" : "未捆绑（可选，由用户自行安装）",
+    ],
+  ];
+  if (capture.state !== "ready" && capture.reasonText) {
+    rows.push(["原因", capture.reasonText]);
+  }
+  if (!capture.input.available && capture.input.reasonText) {
+    rows.push(["输入原因", capture.input.reasonText]);
+  }
+  container.appendChild(kv(rows));
+
+  container.appendChild(el("div", { class: "capture-group-label", text: "采集源" }));
+  const sources = el("div", { class: "capture-source-list" });
+  for (const source of capture.sources) {
+    sources.appendChild(
+      captureRow(
+        source.label,
+        source.available ? "可用" : "不可用",
+        source.available ? "success" : "neutral",
+        captureSourceStatusText(source),
+        source.windowsVerificationPending,
+      ),
+    );
+  }
+  container.appendChild(sources);
+
+  container.appendChild(el("div", { class: "capture-group-label", text: "输入后端" }));
+  const backends = el("div", { class: "capture-source-list" });
+  for (const backend of capture.input.backends) {
+    backends.appendChild(
+      captureRow(
+        backend.label,
+        backend.available ? "可用" : "不可用",
+        backend.available ? "success" : "neutral",
+        inputBackendStatusText(backend),
+        backend.windowsVerificationPending,
+      ),
+    );
+  }
+  container.appendChild(backends);
+
+  if (capture.drivers.adapters.length > 0) {
+    container.appendChild(el("div", { class: "capture-group-label", text: "可选驱动适配" }));
+    const adapters = el("div", { class: "capture-source-list" });
+    for (const adapter of capture.drivers.adapters) {
+      const available = adapter.state === "available";
+      adapters.appendChild(
+        captureRow(
+          adapter.displayName,
+          driverStateLabel(adapter.state),
+          available ? "success" : "neutral",
+          adapter.detail ?? adapter.licensePolicy,
+          adapter.kind === "virtual_display" || adapter.kind === "virtual_input",
+        ),
+      );
+    }
+    container.appendChild(adapters);
+  }
+
+  return container;
+}
+
+function captureRow(
+  name: string,
+  stateLabel: string,
+  tone: "success" | "neutral",
+  detail: string,
+  windowsPending: boolean,
+): HTMLElement {
+  const row = el("div", { class: "capture-source-row" });
+  const head = el("div", { class: "capture-source-head" });
+  head.appendChild(el("span", { class: "capture-source-name", text: name }));
+  head.appendChild(badge(stateLabel, tone));
+  if (windowsPending) {
+    const pending = badge("待 Windows 验收", "warning");
+    pending.title = "Windows 专属实现已编写，待在 Windows 环境验收。";
+    head.appendChild(pending);
+  }
+  row.appendChild(head);
+  if (detail) {
+    row.appendChild(el("span", { class: "capture-source-detail", text: detail }));
+  }
+  return row;
+}
+
+function driverStateLabel(state: string): string {
+  switch (state) {
+    case "available":
+      return "可用";
+    case "unsupported_platform":
+      return "平台不支持";
+    case "detection_failed":
+      return "检测失败";
+    default:
+      return "未安装";
+  }
 }
 
 function buildDiagnosticsServerCard(app: App): HTMLElement {

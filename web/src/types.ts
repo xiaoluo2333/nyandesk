@@ -68,6 +68,87 @@ export interface HostStatus {
   service: ServiceState;
   login: ServerLoginState;
   health: ServerHealth | null;
+  capture: CaptureStatusView;
+}
+
+export type CaptureState = "ready" | "headless_frames" | "no_frames";
+
+export interface CaptureDisplayView {
+  index: number;
+  outputName: string;
+  adapterName: string;
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  primary: boolean;
+  virtual: boolean;
+}
+
+export interface CaptureSourceView {
+  kind: string;
+  sourceId: string;
+  label: string;
+  available: boolean;
+  reason: string;
+  reasonText: string;
+  detail?: string;
+  displayCount: number;
+  displays: CaptureDisplayView[];
+  windowsVerificationPending: boolean;
+}
+
+export interface InputBackendView {
+  kind: string;
+  backendId: string;
+  label: string;
+  available: boolean;
+  reason: string;
+  reasonText: string;
+  detail?: string;
+  windowsVerificationPending: boolean;
+}
+
+export interface InputStatusView {
+  available: boolean;
+  label: string;
+  reasonCode?: string;
+  reasonText?: string;
+  selected?: InputBackendView;
+  backends: InputBackendView[];
+  windowsVerificationPending: boolean;
+}
+
+export interface DriverAdapterView {
+  adapterId: string;
+  kind: string;
+  displayName: string;
+  state: string;
+  detail?: string;
+  bundledInInstaller: boolean;
+  requiresUserInstall: boolean;
+  licensePolicy: string;
+}
+
+export interface HostDriversView {
+  bundledInInstaller: boolean;
+  requiresUserInstall: boolean;
+  licensePolicy: string;
+  adapters: DriverAdapterView[];
+}
+
+export interface CaptureStatusView {
+  state: CaptureState;
+  label: string;
+  reasonCode?: string;
+  reasonText?: string;
+  selected?: CaptureSourceView;
+  sources: CaptureSourceView[];
+  physicalDisplayCount: number;
+  displays: CaptureDisplayView[];
+  input: InputStatusView;
+  drivers: HostDriversView;
+  windowsVerificationPending: boolean;
 }
 
 export interface CertificateInfoView {
@@ -274,6 +355,7 @@ export interface TransportStatus {
   login: ServerLoginState;
   session: WebSession | null;
   health: ServerHealth | null;
+  capture: CaptureStatusView | null;
 }
 
 /**
