@@ -1,6 +1,6 @@
+using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
-using NyanDesk.Core.Certificates;
 using NyanDesk.Protocol;
 using NyanDesk.Protocol.Transport;
 using NyanDesk.Server.Admin;
@@ -14,6 +14,7 @@ using NyanDesk.Server.Relay;
 using NyanDesk.Server.Sessions;
 using NyanDesk.Server.Signal;
 using NyanDesk.Server.Storage;
+using NyanDesk.Server.Tls;
 using NyanDesk.Server.Web;
 
 namespace NyanDesk.Server;
@@ -48,29 +49,51 @@ public static class NyanDeskServer
             ContentRootPath = AppContext.BaseDirectory,
         });
 
-        builder.WebHost.UseUrls([.. options.Urls]);
-        ServerTlsCertificate? tlsCertificate = null;
         bool usesHttps = options.Urls.Any(static url =>
             url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
-        if (usesHttps)
+        var tlsManager = new ServerTlsManager(options, usesHttps);
+        IReadOnlyList<ServerListener> listeners = ServerListenerPlanner.Plan(
+            options.Urls,
+            tlsManager.Port80Policy);
+        tlsManager.SetPort80Listening(listeners.Any(static listener => listener.IsPort80));
+
+        builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            var certificateStore = new ServerCertificateStore(options.DataDirectory);
-            tlsCertificate = certificateStore.LoadTlsCertificate();
-            X509Certificate2 serverCertificate = tlsCertificate.ServerCertificate;
-            builder.WebHost.ConfigureKestrel(kestrel =>
+            foreach (ServerListener listener in listeners)
             {
-                kestrel.ConfigureHttpsDefaults(https =>
+                IPAddress address = ServerListenerPlanner.ResolveBindAddress(listener.Host);
+                kestrel.Listen(address, listener.Port, listenOptions =>
                 {
-                    https.ServerCertificate = serverCertificate;
-                    https.SslProtocols = SslProtocols.Tls13;
+                    if (!listener.IsHttps)
+                    {
+                        return;
+                    }
+
+                    ServerTlsTrack track = listener.Track;
+                    X509Certificate2 initialCertificate = track == ServerTlsTrack.Web
+                        ? tlsManager.GetWebServerCertificate()
+                        : tlsManager.GetPrivateServerCertificate();
+                    listenOptions.UseHttps(https =>
+                    {
+                        https.ServerCertificate = initialCertificate;
+                        https.SslProtocols = SslProtocols.Tls13;
+                        https.OnAuthenticate = (_, sslOptions) =>
+                        {
+                            sslOptions.ServerCertificate = null;
+                            sslOptions.ServerCertificateContext = track == ServerTlsTrack.Web
+                                ? tlsManager.GetWebCertificateContext()
+                                : tlsManager.GetPrivateCertificateContext();
+                        };
+                    });
                 });
-            });
-        }
+            }
+        });
 
         builder.Logging.SetMinimumLevel(LogLevel.Information);
         builder.Logging.AddProvider(new ServerLogLoggerProvider(serverLogFile));
 
         builder.Services.AddSingleton(options);
+        builder.Services.AddSingleton(tlsManager);
         builder.Services.AddSingleton<AdminKeyStore>();
 
         StorageOptions storage = options.Storage;
@@ -116,17 +139,25 @@ public static class NyanDeskServer
         builder.Services.AddHostedService<AdminEntryAnnouncementService>();
 
         WebApplication app = builder.Build();
-        if (tlsCertificate is not null)
+        app.Lifetime.ApplicationStopped.Register(tlsManager.Dispose);
+        if (usesHttps)
         {
-            ServerTlsCertificate heldCertificate = tlsCertificate;
-            app.Lifetime.ApplicationStopped.Register(heldCertificate.Dispose);
+            ServerTlsStatusView tlsStatus = tlsManager.GetStatus(Environment.MachineName);
             app.Logger.LogInformation(
-                "TLS 1.3 enabled: server certificate SHA-256 {ServerFingerprint}; CA SHA-256 {CaFingerprint}.",
-                heldCertificate.Status.Server.Sha256Fingerprint,
-                heldCertificate.Status.Authority.Sha256Fingerprint);
+                "TLS 1.3 enabled: mode {Mode}; server certificate SHA-256 {ServerFingerprint}; CA SHA-256 {CaFingerprint}; port80 policy {Port80Policy} (listening={Port80Listening}).",
+                tlsStatus.Mode,
+                tlsStatus.Certificate?.ServerFingerprint ?? "-",
+                tlsStatus.PrivateCaFingerprint ?? "-",
+                tlsStatus.Port80Policy,
+                tlsStatus.Port80Listening);
+            if (!string.IsNullOrEmpty(tlsStatus.LastError))
+            {
+                app.Logger.LogWarning("TLS fallback: {Error}", tlsStatus.LastError);
+            }
         }
 
         AdminEntry adminEntry = app.Services.GetRequiredService<AdminEntry>();
+        app.UseMiddleware<Port80GateMiddleware>();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         AdminEndpoints.Configure(app, options, adminEntry);
         WebEndpoints.Configure(app, options);
@@ -162,6 +193,7 @@ public static class NyanDeskServer
         app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);
         AdminEndpoints.Map(app, options, adminEntry);
         WebEndpoints.Map(app, options);
+        TlsSettingsEndpoints.Map(app);
         CertificateEndpoints.Map(app, options);
 
         return app;

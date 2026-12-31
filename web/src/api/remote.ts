@@ -3,8 +3,12 @@ import type {
   DeviceList,
   LoginRequest,
   NyanDeskTransport,
+  Port80Policy,
   RemoteSessionSnapshot,
   ServerHealth,
+  ServerTlsActionResult,
+  ServerTlsImportRequest,
+  ServerTlsStatus,
   TransportStatus,
   WebKernelModule,
   WebKernelSessionRuntime,
@@ -220,6 +224,42 @@ export function createRemoteTransport(): NyanDeskTransport {
       if (runtime) {
         await runtime.hangup(reason);
       }
+    },
+
+    getServerTls(): Promise<ServerTlsStatus> {
+      return withNetworkError(() =>
+        requestJson<ServerTlsStatus>("/api/v1/web/tls", { headers: CSRF_HEADER }),
+      );
+    },
+
+    importServerCertificate(request: ServerTlsImportRequest): Promise<ServerTlsActionResult> {
+      return withNetworkError(() =>
+        requestJson<ServerTlsActionResult>("/api/v1/web/tls/import", {
+          method: "POST",
+          headers: CSRF_HEADER,
+          body: request,
+        }),
+      );
+    },
+
+    setServerCertificateMode(mode: "self_signed"): Promise<ServerTlsActionResult> {
+      return withNetworkError(() =>
+        requestJson<ServerTlsActionResult>("/api/v1/web/tls/mode", {
+          method: "POST",
+          headers: CSRF_HEADER,
+          body: { mode },
+        }),
+      );
+    },
+
+    setPort80Policy(policy: Port80Policy): Promise<ServerTlsStatus> {
+      return withNetworkError(() =>
+        requestJson<ServerTlsStatus>("/api/v1/web/tls/port80", {
+          method: "POST",
+          headers: CSRF_HEADER,
+          body: { policy },
+        }),
+      );
     },
   };
 }

@@ -51,7 +51,7 @@
 | `NyanDesk.Agent` / `SecureHelper` | net10.0-windows10.0.19041.0 / net10.0-windows | 占位 | Agent 提供内核探测输出（`--describe` / `--probe-kernel`），SecureHelper 仅 `--describe` |
 | `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举、单帧捕获、C ABI 导出与 `NyanDesk.CaptureProbe` 探针 |
 
-测试：`NyanDesk.Core.Tests`（113）、`NyanDesk.Kernel.Tests`（12）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（61）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（26），合计 329；前端 `vitest` 57 项。
+测试：`NyanDesk.Core.Tests`（119）、`NyanDesk.Kernel.Tests`（12）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（67）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（26），合计 341；前端 `vitest` 61 项。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -98,6 +98,14 @@
 1. **Argon2id 登录校验**：不改 `.xlkey` 格式。启动解密服务器密钥后，用进程随机盐预计算 `expected = Argon2id(serverKey, salt)` 存内存；每次 `VerifyAsync(candidate)` 计算 `Argon2id(candidate, salt)` 并常量时间比较（受现有 5 次/5 分钟限流约束，必要时用可校准参数或先做长度/常量时间预检）。若出于延迟考虑保留明文常量时间比较，则修正 `DeviceEndpoints` 注释并标记 `Argon2idHasher` 仅作 KDF 工具，避免实现与注释不一致；回滚只需恢复 `VerifyAsync` 原逻辑。
 2. **数据面套件协商**：利用 ND-HS/2 握手消息中已存在的 4 字节保留字段（当前恒 0）作为向后兼容的套件位图：默认 `0` 表示沿用 AES-256-GCM，旧端与新端互通不变；新端在字段中声明 ChaCha20-Poly1305 能力，双方取交集决定套件。`SecureChannel` 仅把 AEAD 原语抽成内部 `IAead`（AES-GCM / ChaCha20-Poly1305 均 256 位密钥、16 字节标签），帧格式、nonce 布局、密钥派生与重密钥流程不变；浏览器端 WebCrypto 继续优先 AES-256-GCM（现代平台硬件加速），仅在检测不到 AES 能力时用宽松许可的 `@noble/ciphers`（MIT）增量补充 ChaCha20-Poly1305。性能优化仍只放在编码、帧大小与拥塞控制，不改加密参数。回滚可移除套件位并回到固定 AES-256-GCM，旧帧/旧密钥文件无需迁移。
 3. 其余核对项无需改动：重放窗口 1024、重密钥（2^32 包 / 10 分钟 + 旧密钥 2 秒/64 帧宽限）、TLS 1.3 与私有 CA 校验、`.xlkey` XChaCha20-Poly1305 + Argon2id KDF 均保持现状。
+
+### Web 公开证书双轨与 80/443 分层（2027-01-01）
+
+- 双轨：私有链路（Linux 宿主/Windows/Android）默认继续使用 `<data>/certs` 自签私有 CA 证书与 nd/1 私有协议；Web 浏览器控制台在 `web/` 设置页三选一：`self_signed`（默认，私有链路用）、`public_ip`（公开证书导入 IP 版）、`public_domain`（公开证书导入域名版）。配置 443 时 443 监听为 Web 轨道，其他 HTTPS 监听固定 Private 自签轨道；无 443 时单监听使用当前生效轨道并可热切换。
+- 校验与热加载：`PublicCertificateValidator` 检查私钥与叶子证书配对、有效期、`serverAuth` EKU、证书链完整性（系统信任根或随包根 CA，缺中间证书明确拒绝）与 SAN 覆盖当前访问主机名/IP（错误示例「证书只覆盖 a.example.com，当前用 1.2.3.4 访问」）；`ServerTlsManager` 通过 Kestrel `OnAuthenticate` + `SslStreamCertificateContext` 热替换证书无需重启，校验/保存/激活失败时回滚文件、设置与内存引用并保留原证书继续服务。
+- IP 版公开证书只做导入校验（Let's Encrypt 不签 IP）；域名版 ACME 自动签发仅在 `<data>/tls-settings.json` 预留 `acme` 配置字段（`enabled=false` 强制、`email/domains/directoryUrl/challenge`）与文档说明，不实现、不引入新依赖。
+- 80/443 与 WSS：浏览器侧强制 HTTPS + WSS（非回环明文 HTTP 浏览器路径返回 400 `https_required`，浏览器内核拒绝非 loopback `http://`/`ws://`，HTTPS 响应 HSTS）；80 端口默认「只跳转」仅返回 301 到同主机 HTTPS 同路径且不进入业务管道，策略「关闭」时不监听 80（运行中关闭立即停止响应）。设置页提供私有 CA 浏览器信任指引（CA 指纹/下载/手动信任一次）。
+- 接口：`GET /api/v1/web/tls`、`POST /api/v1/web/tls/import`、`POST /api/v1/web/tls/mode`、`POST /api/v1/web/tls/port80`（Web Cookie + `X-NyanDesk-Web: 1`）；`GET /api/v1/certificate` 反映当前生效服务器证书，`/api/v1/certificate/ca` 保持私有 CA 下载。未改动线格式、密钥存储与握手流程。
 
 ### 自签证书与私有 CA（2026-12-31）
 

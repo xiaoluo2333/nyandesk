@@ -130,9 +130,22 @@ public static class WebEndpoints
 
         app.Use(async (context, next) =>
         {
-            if (context.Request.Path.StartsWithSegments("/app") ||
-                context.Request.Path.StartsWithSegments("/api/v1/web"))
+            if (IsBrowserPath(context.Request.Path))
             {
+                if (context.Request.IsHttps)
+                {
+                    context.Response.Headers.StrictTransportSecurity = "max-age=31536000";
+                }
+                else if (!IsLoopbackRequest(context))
+                {
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await context.Response.WriteAsJsonAsync(
+                        new WebErrorEnvelope(new WebErrorBody("https_required", "浏览器访问必须使用 HTTPS/WSS。")),
+                        ApiJson.Options,
+                        context.RequestAborted).ConfigureAwait(false);
+                    return;
+                }
+
                 IHeaderDictionary headers = context.Response.Headers;
                 headers["X-Content-Type-Options"] = "nosniff";
                 headers["Referrer-Policy"] = "no-referrer";
@@ -580,6 +593,16 @@ public static class WebEndpoints
         ".css" => "text/css; charset=utf-8",
         _ => "application/octet-stream",
     };
+
+    private static bool IsBrowserPath(PathString path) =>
+        path.StartsWithSegments("/app") ||
+        path.StartsWithSegments("/api/v1/web") ||
+        path.StartsWithSegments("/api/v1/auth/web-login") ||
+        path.StartsWithSegments("/api/v1/auth/web-logout");
+
+    private static bool IsLoopbackRequest(HttpContext context) =>
+        context.Connection.RemoteIpAddress is { } address &&
+        System.Net.IPAddress.IsLoopback(address);
 
     private static bool HasCsrfHeader(HttpContext context) =>
         string.Equals(context.Request.Headers[CsrfHeader].ToString(), "1", StringComparison.Ordinal);

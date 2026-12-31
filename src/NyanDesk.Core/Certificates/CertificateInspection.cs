@@ -77,6 +77,14 @@ public static class CertificateInspection
         return false;
     }
 
+    /// <summary>Returns whether the certificate is a self-signed CA root.</summary>
+    public static bool IsSelfSignedRootCa(X509Certificate2 certificate)
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        return IsCertificateAuthority(certificate) &&
+            certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData);
+    }
+
     /// <summary>Returns whether the certificate allows TLS server authentication.</summary>
     public static bool HasServerAuthenticationEku(X509Certificate2 certificate)
     {

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace NyanDesk.Core.Certificates;
 
@@ -140,6 +141,43 @@ public static class CertificateLoader
         }
 
         return LoadSingleCertificate(File.ReadAllText(path));
+    }
+
+    /// <summary>Extracts the first private key PEM block from a combined PEM document.</summary>
+    public static string? TryExtractPrivateKeyPem(string pem)
+    {
+        if (string.IsNullOrWhiteSpace(pem))
+        {
+            return null;
+        }
+
+        string normalized = pem.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var builder = new StringBuilder();
+        bool capturing = false;
+        foreach (string rawLine in normalized.Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (!capturing)
+            {
+                if (line.StartsWith("-----BEGIN ", StringComparison.Ordinal) &&
+                    line.Contains("PRIVATE KEY-----", StringComparison.Ordinal))
+                {
+                    capturing = true;
+                    builder.AppendLine(line);
+                }
+
+                continue;
+            }
+
+            builder.AppendLine(line);
+            if (line.StartsWith("-----END ", StringComparison.Ordinal) &&
+                line.Contains("PRIVATE KEY-----", StringComparison.Ordinal))
+            {
+                return builder.ToString();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Reads a PEM private key and checks that it matches the certificate public key.</summary>

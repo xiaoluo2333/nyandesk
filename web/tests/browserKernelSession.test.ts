@@ -119,7 +119,7 @@ class FakeWebConsole {
   }
 
   readonly options: WebKernelSessionOptions = {
-    origin: "http://console.test",
+    origin: "https://console.test",
     fetchImpl: ((input: RequestInfo | URL, init?: RequestInit) =>
       this.fetchImpl(input, init)) as typeof fetch,
     webSocketFactory: (url: string) => this.createSocket(url),
@@ -214,7 +214,7 @@ class FakeWebConsole {
 
   private async fetchImpl(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const target = new URL(url, "http://console.test");
+    const target = new URL(url, "https://console.test");
     const method = init?.method ?? "GET";
     const headers = (init?.headers ?? {}) as Record<string, string>;
     let body: unknown = null;
@@ -479,6 +479,7 @@ describe("browser kernel session chain", () => {
       role: "controller",
       deviceCode: fake.controllerDeviceCode,
     });
+    expect(fake.signalSockets[0]!.url).toMatch(/^wss:\/\/console\.test\/signal\?/u);
     const helloKey = base64Decode(fake.signalHello?.publicKeyBase64 as string);
     expect(base64UrlEncode(helloKey)).toBe(fake.controllerPublicKey);
     expect(deriveDeviceCode(helloKey)).toBe(fake.controllerDeviceCode);
@@ -504,7 +505,7 @@ describe("browser kernel session chain", () => {
     expect(connected.sas).toBe(relayHost.responder.sasCode);
     expect(relayHost.errors).toEqual([]);
     expect(fake.relaySockets).toHaveLength(1);
-    expect(fake.relaySockets[0]!.url).toContain("/relay?token=relay-token");
+    expect(fake.relaySockets[0]!.url).toMatch(/^wss:\/\/console\.test\/relay\?token=relay-token/u);
 
     const hostFrame = await relayHost.channel!.encrypt(0x13, new Uint8Array([1, 2, 3, 4]));
     relayHost.send(hostFrame);
@@ -536,6 +537,18 @@ describe("browser kernel session chain", () => {
     expect(phases).toContain("connecting");
     expect(phases).toContain("connected");
     expect(phases.at(-1)).toBe("disconnected");
+  });
+
+  it("rejects plain HTTP origins for browser WebSocket connections", async () => {
+    const host = createEphemeralIdentity();
+    const fake = new FakeWebConsole(host);
+    const session = new WebKernelSession({
+      ...fake.options,
+      origin: "http://insecure.example",
+      peerConnectionFactory: null,
+    });
+
+    await expect(session.connect({ hostDeviceCode: host.deviceCode })).rejects.toThrow("HTTPS");
   });
 
   it("uses a direct WebRTC data channel when the host answers with SDP", async () => {

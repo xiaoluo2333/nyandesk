@@ -3,6 +3,7 @@ using System.Text;
 using NyanDesk.Core.Certificates;
 using NyanDesk.Protocol;
 using NyanDesk.Server.Http;
+using NyanDesk.Server.Tls;
 
 namespace NyanDesk.Server.Endpoints;
 
@@ -42,10 +43,12 @@ public static class CertificateEndpoints
 
         var store = new ServerCertificateStore(options.DataDirectory);
 
-        app.MapGet(InfoPath, () =>
+        app.MapGet(InfoPath, (ServerTlsManager tlsManager) =>
         {
             CertificateStatusInfo? status = store.TryGetStatus();
-            if (status is null)
+            ServerTlsStatusView tlsStatus = tlsManager.GetStatus(string.Empty);
+            ServerTlsCertificateView? active = tlsStatus.Certificate;
+            if (status is null && active is null)
             {
                 return Results.Json(
                     new ErrorEnvelope(new ErrorBody(
@@ -55,20 +58,22 @@ public static class CertificateEndpoints
                     statusCode: StatusCodes.Status404NotFound);
             }
 
+            CertificateSubjectInfo? authority = status?.Authority;
+            CertificateSubjectInfo? fallbackServer = status?.Server;
             return Results.Json(
                 new CertificateInfoResponse(
-                    status.Authority.Sha256Fingerprint,
-                    status.Authority.Subject,
-                    status.Authority.NotBeforeUtc,
-                    status.Authority.NotAfterUtc,
-                    status.Server.Sha256Fingerprint,
-                    status.Server.Subject,
-                    status.Server.Issuer,
-                    status.Server.NotBeforeUtc,
-                    status.Server.NotAfterUtc,
-                    status.Server.SerialNumber,
-                    status.Server.DnsNames,
-                    status.Server.IpAddresses,
+                    authority?.Sha256Fingerprint ?? active!.ServerFingerprint,
+                    authority?.Subject ?? active!.ServerSubject,
+                    authority?.NotBeforeUtc ?? active!.NotBeforeUtc,
+                    authority?.NotAfterUtc ?? active!.NotAfterUtc,
+                    active?.ServerFingerprint ?? fallbackServer!.Sha256Fingerprint,
+                    active?.ServerSubject ?? fallbackServer!.Subject,
+                    active?.ServerIssuer ?? fallbackServer!.Issuer,
+                    active?.NotBeforeUtc ?? fallbackServer!.NotBeforeUtc,
+                    active?.NotAfterUtc ?? fallbackServer!.NotAfterUtc,
+                    active?.SerialNumber ?? fallbackServer!.SerialNumber,
+                    active?.DnsNames ?? fallbackServer!.DnsNames,
+                    active?.IpAddresses ?? fallbackServer!.IpAddresses,
                     CaPath),
                 ApiJson.Options);
         });

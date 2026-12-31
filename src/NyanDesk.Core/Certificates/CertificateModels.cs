@@ -19,6 +19,19 @@ public enum CertificateError
     InvalidRequest,
     StoreFailure,
     SystemTrustUnavailable,
+    NotServerCertificate,
+    ChainIncomplete,
+    ChainUntrusted,
+    HostMismatch,
+}
+
+/// <summary>Certificate track selected for the server TLS listeners.</summary>
+public enum ServerCertificateKind
+{
+    /// <summary>Local private CA certificate used by private links (default).</summary>
+    SelfSigned,
+    PublicIp,
+    PublicDomain,
 }
 
 /// <summary>User-visible certificate error with a stable code and safe message.</summary>
@@ -92,6 +105,24 @@ public sealed record ServerCertificateOperationResult(
     string ServerCertificatePath,
     string ServerPrivateKeyPath,
     string AuthorityDownloadPath);
+
+/// <summary>Import request for a publicly trusted server certificate (IP or domain).</summary>
+public sealed record PublicCertificateImportRequest(
+    ServerCertificateKind Kind,
+    string ExpectedHost,
+    string? ChainPem = null,
+    string? PrivateKeyPem = null,
+    byte[]? Pfx = null,
+    string? PfxPassword = null);
+
+/// <summary>Validated public certificate bundle ready to persist for hot reload.</summary>
+public sealed record PublicCertificateMaterial(
+    string FullChainPem,
+    string PrivateKeyPem,
+    CertificateSubjectInfo Server,
+    IReadOnlyList<CertificateSubjectInfo> Chain,
+    bool RootTrustedByOs,
+    ServerCertificateKind Kind);
 
 /// <summary>Result of importing a CA into the client trust store.</summary>
 public sealed record TrustImportResult(

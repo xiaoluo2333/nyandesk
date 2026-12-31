@@ -1,8 +1,21 @@
-# 自签证书与私有 CA 信任体系
+# 证书双轨与私有 CA 信任体系
 
-- 状态：已实现（Linux 全链路自动化与云桌面实测通过；Windows Root 证书存储路径已编码，待 Windows 环境验收）
-- 相关：Spec §26.8、§27.3；`NyanDesk.Core/Certificates/*`、`NyanDesk.Server/CertificateCli.cs`、`NyanDesk.Server/Endpoints/CertificateEndpoints.cs`、`NyanDesk.Shell.Linux/HostBridge.cs`
+- 状态：已实现（自签私有 CA、Web 公开证书导入/热加载、80/443 分层与 80 跳转策略；Linux 全链路自动化与云桌面实测通过；Windows Root 证书存储路径已编码，待 Windows 环境验收）
+- 相关：Spec §26.8、§27.3；`NyanDesk.Core/Certificates/*`、`NyanDesk.Server/CertificateCli.cs`、`NyanDesk.Server/Endpoints/CertificateEndpoints.cs`、`NyanDesk.Server/Endpoints/TlsSettingsEndpoints.cs`、`NyanDesk.Server/Tls/*`、`NyanDesk.Shell.Linux/HostBridge.cs`
 - 约束：Apache-2.0；零内核驱动；不引入 GPL/AGPL；不新增第三方依赖；TLS 校验始终开启，不得为连通而关闭校验。
+
+## 0. 证书双轨与监听分层
+
+| 轨道 | 证书 | 用途 | 默认 |
+|---|---|---|---|
+| 私有链路（Private） | 本地自签 CA + 服务器证书（`<data>/certs/`） | Linux 宿主、Windows、Android 等客户端，走 nd/1 控制面/私有协议（HTTPS/WSS + 端到端加密），不使用浏览器 Web/HTTP | 开启，默认证书类型 |
+| Web 浏览器（Web） | Web 设置页三选一：`self_signed`（默认，复用私有链路证书）、`public_ip`（导入公开证书 IP 版）、`public_domain`（导入公开证书域名版） | 浏览器控制台 `/app/`、`/api/v1/web/*`、浏览器信令/中继 WebSocket | `self_signed` |
+
+- 多监听分层：当配置了 443 监听时，443 属于 Web 轨道（按设置选择自签或公开证书），其他 HTTPS 端口（如 8443/8787）固定使用自签证书作为 Private 轨道，保证公开证书启用后其他客户端仍可用自签证书与私有协议；没有 443 监听时（单端口部署或测试）配置的 HTTPS 监听使用当前生效的 Web 轨道证书（默认自签，导入公开证书后热加载）。
+- 浏览器侧一律 HTTPS + WSS：非本机回环的明文 HTTP 浏览器路径返回 400 `https_required`；浏览器内核在非 loopback 的 HTTP 页面或 `ws://` 地址上直接拒绝建立连接；HTTPS 响应附带 HSTS。
+- 兼容性与回滚：自签文件路径与格式不变；公开证书存放在 `<data>/certs/public/`（`fullchain.crt` + `server.key` 0600），不改线格式、密钥存储与握手流程；`public` 槽位写入前先完整校验并在内存构建 TLS 证书上下文，写入/激活失败时恢复旧文件、旧设置与旧证书引用并继续服务；可随时在 Web 设置页切回自签证书。私有 CA 下载端点 `/api/v1/certificate/ca` 与 `GET /api/v1/certificate` 保持可用（后者反映当前生效的服务器证书）。
+
+## 1. 证书模型
 
 ## 1. 证书模型
 
@@ -33,6 +46,32 @@ NyanDesk.Server --urls https://0.0.0.0:8443
 - 轮换（`cert rotate` 或 `generate --force`）把旧证书/私钥移入 `<data>/certs/archive/<UTC时间戳>/`，生成新的 CA 与叶子证书，并输出旧/新 CA 指纹；重启服务端后生效。已导入旧 CA 的客户端会收到明确的「证书不受信任 / 可能已轮换」错误与指纹对照，需重新获取并导入新 CA。
 - `cert import` 校验：CA 必须带 CA 基本约束且未过期；服务器证书必须由该 CA 签发、带 `serverAuth` 且未过期；私钥必须与证书匹配。PFX 口令只从环境变量（默认 `NYANDESK_CERT_PASSWORD`）或文件读取，不接受命令行明文参数，也不打印。
 - `cert install-trust` 调用系统信任安装（见 §4），失败时逐行打印可执行命令并返回非零退出码。
+
+## 2.1 Web 设置页证书管理与公开证书导入校验
+
+Web 控制台设置页（`/app/` 连接标签页）新增「证书与 TLS」卡片，显示当前证书指纹/SAN/证书链/有效期，提供：
+
+- 证书类型三选一：自签（默认，私有链路用）、公开证书导入（IP 版）、公开证书导入（域名版）；导入后热加载，不重启服务。
+- 公开证书导入支持 PEM（证书链文件 + 私钥文件，或合并为一个 PEM）与 PFX（口令仅用于本次解析，不落盘、不写日志）。
+- 导入校验（`PublicCertificateValidator`）：
+  - 私钥与叶子证书配对（不匹配返回「私钥与证书不匹配」）；
+  - 叶子证书有效期、`serverAuth` EKU、CA 基本约束检查；
+  - 证书链完整性：使用系统信任库或随包提供的根 CA 构建链，缺少中间证书/根不被信任返回「证书链不完整…」；
+  - SAN 必须覆盖当前访问主机名或 IP（取请求 Host）：不匹配明确拒绝并说明差异，例如「证书只覆盖 a.example.com，当前用 1.2.3.4 访问」；IP 版要求 IP SAN 且当前为 IP 访问，域名版要求 DNS SAN（支持通配符）且当前为域名访问。
+- 失败回滚：校验失败或保存/热加载失败时旧证书继续服务，磁盘文件与 `tls-settings.json` 回滚到原状态，并返回明确错误；失败导入不会中断现有 HTTPS/WSS 连接。
+- IP 版公开证书无法自动签发（Let's Encrypt 不签发 IP 证书），本实现仅提供导入与校验。
+- 域名版 ACME 自动签发仅预留配置字段（`<data>/tls-settings.json` 的 `acme`: `enabled=false`、`email`、`domains`、`directoryUrl`、`challenge="http-01"`）与界面只读占位，本片不实现自动签发、不引入新依赖；服务端读取时强制 `enabled=false`。
+- 80 端口策略：默认「只跳转」；配置 443 时默认自动附带 80 监听，只返回 `301 Moved Permanently` 到同主机 HTTPS 同路径，不进入业务管道、不处理任何 API/静态/WebSocket 请求；策略为「关闭」时启动不绑定 80，运行中切换为关闭则 80 立即停止响应（重启后不再监听）。
+- 私有 CA 浏览器信任指引：设置页提供 CA 指纹、下载 CA 链接（`/api/v1/certificate/ca`）与说明「下载 CA 安装到系统受信任根，或首次访问时手动信任一次」。
+
+Web 端点（均需 Web 会话 Cookie，写操作需 `X-NyanDesk-Web: 1` 且同源）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/web/tls` | 返回证书类型、当前证书公开信息与链、80 策略、浏览器信任指引、预留 ACME 字段、最近热加载时间/错误 |
+| POST | `/api/v1/web/tls/import` | 导入公开证书（`mode=public_ip/public_domain`，PEM 或 PFX），校验通过后热加载 |
+| POST | `/api/v1/web/tls/mode` | 切回自签证书（公开证书通过导入切换） |
+| POST | `/api/v1/web/tls/port80` | 设置 80 端口策略（`redirect` / `off`） |
 
 ## 3. 服务端公开端点
 
@@ -75,7 +114,11 @@ NyanDesk.Server --urls https://0.0.0.0:8443
 ## 6. 测试覆盖
 
 - `NyanDesk.Core.Tests/CertificateTests.cs`：生成 SAN/有效期/链验证、PEM/PFX 导入与口令错误信息脱敏、私钥权限、密钥不匹配、过期 CA、客户端信任库替换与导出、服务端生成/轮换归档/导入校验、TLS 信任与轮换错误、Linux 系统信任权限提示。
+- `NyanDesk.Core.Tests/PublicCertificateTests.cs`：公开证书完整链/IP 与域名 SAN 校验、SAN 不匹配错误文案、通配符匹配、私钥不匹配、缺少中间证书/仅叶子证书、PFX 导入与错误口令脱敏、过期证书、公开槽位私钥 0600。
 - `NyanDesk.Server.Tests/CertificateEndpointsTests.cs`：证书端点元数据与 CA 下载、HTTPS 服务端 TLS 校验与未信任拒绝、缺少证书启动失败、CLI 生成/显示/导出/导入。
+- `NyanDesk.Server.Tests/TlsSettingsTests.cs`：监听规划（443 Web / 其他 HTTPS Private / 80 默认只跳转 / off 移除 80 / 无 443 单监听）、80 网关只 301 不进入业务管道且 off 立即停止响应、`tls-settings.json` 默认值/预留 ACME 字段/0600 权限。
+- `NyanDesk.Server.Tests/TlsSettingsEndpointsTests.cs`：Web 会话与 CSRF 鉴权、默认状态、公开证书导入热加载（无需重启的下一次 TLS 握手呈现新证书）、SAN 不匹配明确拒绝且旧证书继续服务、切回自签、80 策略两种模式持久化、`GET /api/v1/certificate` 反映当前证书。
 - `NyanDesk.Shell.Tests/CertificateBridgeTests.cs`：宿主桥接证书接口鉴权、生成/导入/导出/信任安装、PFX 错误口令不回显且不写日志、IP 直连健康检查与指纹探测。
 - `NyanDesk.Integration.Tests/CertificateTrustIntegrationTests.cs`：真实 HTTPS/WSS 链路（健康检查、注册、登录、信令 Ping）、无 CA 拒绝、CA 轮换后旧客户端明确报错、重新导入新 CA 后恢复。
 - `web/tests/certificate.test.ts`：指纹格式化/缩写、文件类型识别、SAN 展示、Base64 导入、IP HTTPS 地址校验。
+- `web/tests/tls.test.ts` 与 `browserKernelSession.test.ts`：证书类型三选一文案、证书链信任描述、远程传输 CSRF/端点、浏览器内核强制 HTTPS + WSS（拒绝非回环 `http://`/`ws://`）。

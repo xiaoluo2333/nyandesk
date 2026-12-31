@@ -21,7 +21,15 @@ import {
   formatDateTime,
   shortenFingerprint,
 } from "../lib/format";
+import {
+  CERTIFICATE_MODES,
+  PORT80_POLICIES,
+  certificateModeLabel,
+  describeChainTrust,
+  isPublicCertificateMode,
+} from "../lib/tls";
 import { validateServerKey, validateServerUrl } from "../lib/validation";
+import type { ServerCertificateMode, ServerTlsStatus } from "../types";
 import type { Child } from "../ui/types";
 import {
   badge,
@@ -603,6 +611,33 @@ function buildCertificateCard(app: App): HTMLElement {
     container.appendChild(el("div", { class: "cert-empty", text: "读取中…" }));
   }
 
+  if (state) {
+    const serverUrl =
+      app.state.hostStatus?.login?.serverUrl ?? app.state.health?.url ?? "";
+    const guide = el("div", { class: "tls-trust-guide" });
+    guide.appendChild(el("div", { class: "cert-subtitle", text: "私有 CA 浏览器信任" }));
+    if (state.trustedAuthority) {
+      guide.appendChild(buildFingerprintInline(state.trustedAuthority.sha256Fingerprint, app));
+    }
+    guide.appendChild(
+      el("p", {
+        class: "hint",
+        text: "浏览器访问自签证书时：下载 CA 安装到系统受信任根，或首次访问时手动信任一次。",
+      }),
+    );
+    const downloadUrl = buildServerCaDownloadUrl(serverUrl);
+    if (downloadUrl) {
+      const link = el("a", {
+        class: "btn btn-secondary btn-sm",
+        attrs: { href: downloadUrl, target: "_blank", rel: "noreferrer" },
+      });
+      link.appendChild(icon("external", 14));
+      append(link, "下载 CA");
+      guide.appendChild(link);
+    }
+    container.appendChild(guide);
+  }
+
   const panelHost = el("div", { class: "cert-panel-host" });
   const actions = el("div", { class: "cert-actions" });
   let activePanel: "generate" | "import" | null = null;
@@ -916,10 +951,22 @@ function mono(value: string): HTMLElement {
   return el("span", { class: "mono tiny", text: value });
 }
 
+function buildServerCaDownloadUrl(serverUrl: string): string {
+  const trimmed = serverUrl.trim();
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    return new URL("/api/v1/certificate/ca", trimmed).toString();
+  } catch {
+    return "";
+  }
+}
+
 /* ------------------------------------------------------------------ remote connection */
 
 function renderRemoteConnectionTab(app: App): HTMLElement {
-  const grid = el("div", { class: "settings-grid diagnostics-grid" });
+  const grid = el("div", { class: "settings-grid" });
   const session = app.state.session;
   const health = app.state.health;
 
@@ -979,5 +1026,348 @@ function renderRemoteConnectionTab(app: App): HTMLElement {
     server.appendChild(formError(health.error ?? "服务器不可达。"));
   }
   grid.appendChild(server);
+  grid.appendChild(buildServerTlsCard(app));
   return grid;
+}
+
+/* ------------------------------------------------------------------ server TLS (browser console) */
+
+function buildServerTlsCard(app: App): HTMLElement {
+  const status = app.state.serverTls;
+  const container = card({
+    title: "证书与 TLS",
+    badges: [
+      status
+        ? badge(
+            certificateModeLabel(status.mode),
+            isPublicCertificateMode(status.mode) ? "success" : "neutral",
+          )
+        : badge("读取中", "neutral"),
+      badge("HTTPS · WSS", "accent"),
+    ],
+    actions: [
+      button("刷新", {
+        variant: "secondary",
+        small: true,
+        icon: "search",
+        onClick: () => void app.refreshServerTls(false),
+      }),
+    ],
+    className: "settings-card certificate-card tls-card",
+  });
+
+  if (app.state.serverTlsError) {
+    container.appendChild(formError(app.state.serverTlsError));
+  }
+  if (app.state.serverTlsNotice) {
+    const notice = app.state.serverTlsNotice;
+    container.appendChild(notice.tone === "ok" ? formOk(notice.message) : formError(notice.message));
+  }
+
+  if (!status) {
+    container.appendChild(el("div", { class: "cert-empty", text: "读取中…" }));
+    return container;
+  }
+  if (status.lastError) {
+    container.appendChild(formError(status.lastError));
+  }
+
+  if (status.certificate) {
+    const certificate = status.certificate;
+    container.appendChild(buildFingerprintBlock("服务器证书指纹", certificate.serverFingerprint, app));
+    container.appendChild(
+      kv([
+        ["当前访问主机", mono(status.currentHost || "—")],
+        ["颁发者", mono(certificate.serverIssuer)],
+        [
+          "SAN",
+          el("span", {
+            class: "mono tiny",
+            text: formatSans(certificate.dnsNames, certificate.ipAddresses),
+          }),
+        ],
+        ["证书链", describeChainTrust(status)],
+        ["有效期至", formatDateTime(certificate.notAfterUtc)],
+      ]),
+    );
+  } else {
+    container.appendChild(
+      el("div", { class: "cert-empty", text: "当前未启用 HTTPS 监听。" }),
+    );
+  }
+
+  container.appendChild(el("hr", { class: "divider" }));
+  container.appendChild(el("div", { class: "cert-subtitle", text: "证书类型" }));
+
+  const modeHost = el("div", { class: "stack" });
+  let selectedMode: ServerCertificateMode = status.mode;
+  const modeRow = el("div", { class: "cert-mode-grid" });
+  const renderModePanel = (): void => {
+    clear(modeHost);
+    if (selectedMode === "self_signed") {
+      if (status.mode !== "self_signed") {
+        modeHost.appendChild(el("div", { class: "hint", text: "切换中…" }));
+      }
+      return;
+    }
+
+    modeHost.appendChild(buildPublicImportPanel(app, selectedMode, () => {
+      selectedMode = status.mode;
+      renderModePanel();
+    }));
+  };
+
+  for (const option of CERTIFICATE_MODES) {
+    const input = el("input", {
+      attrs: { type: "radio", name: "server-cert-mode", value: option.mode },
+    });
+    input.checked = selectedMode === option.mode;
+    input.addEventListener("change", () => {
+      if (!input.checked) {
+        return;
+      }
+
+      selectedMode = option.mode;
+      if (option.mode === "self_signed" && status.mode !== "self_signed") {
+        void app.setServerCertificateMode("self_signed").catch((error: unknown) => {
+          selectedMode = status.mode;
+          renderModePanel();
+          app.setServerTlsNotice("err", describeError(error));
+        });
+        return;
+      }
+
+      renderModePanel();
+    });
+    const label = el("label", { class: "cert-mode-option" });
+    label.append(input, el("span", { text: option.label }));
+    modeRow.appendChild(label);
+  }
+
+  container.appendChild(modeRow);
+  container.appendChild(modeHost);
+  renderModePanel();
+
+  container.appendChild(el("hr", { class: "divider" }));
+  container.appendChild(el("div", { class: "cert-subtitle", text: "80 端口策略" }));
+  const portRow = el("div", { class: "cert-mode-grid" });
+  for (const item of PORT80_POLICIES) {
+    const input = el("input", {
+      attrs: { type: "radio", name: "server-port80-policy", value: item.policy },
+    });
+    input.checked = status.port80Policy === item.policy;
+    input.addEventListener("change", () => {
+      if (!input.checked) {
+        return;
+      }
+
+      void app.setPort80Policy(item.policy).catch((error: unknown) => {
+        app.setServerTlsNotice("err", describeError(error));
+      });
+    });
+    const label = el("label", { class: "cert-mode-option" });
+    label.append(input, el("span", { text: item.label }));
+    portRow.appendChild(label);
+  }
+
+  container.appendChild(portRow);
+  container.appendChild(
+    el("span", {
+      class: "hint",
+      text:
+        status.port80Policy === "off"
+          ? status.port80Listening
+            ? "80 端口已关闭，重启后不再监听。"
+            : "未监听 80 端口。"
+          : status.port80Listening
+            ? "80 端口仅返回 301 跳转到 HTTPS，不处理业务请求。"
+            : "80 端口未监听，重启后生效。",
+    }),
+  );
+
+  container.appendChild(el("hr", { class: "divider" }));
+  container.appendChild(buildBrowserTrustGuide(status, app));
+  return container;
+}
+
+function buildPublicImportPanel(
+  app: App,
+  mode: "public_ip" | "public_domain",
+  onCancel: () => void,
+): HTMLElement {
+  const status = app.state.serverTls;
+  const form = el("form", { class: "cert-inline-form cert-import-form" });
+
+  if (mode === "public_ip") {
+    form.appendChild(
+      el("span", {
+        class: "hint",
+        text: "Let's Encrypt 不为 IP 签发证书，仅支持导入与校验。",
+      }),
+    );
+  } else if (status) {
+    const acme = el("div", { class: "tls-acme-reserved" });
+    const head = el("div", { class: "tls-acme-head" });
+    head.appendChild(el("span", { class: "field-label", text: "ACME 自动签发" }));
+    head.appendChild(badge("未实现", "neutral"));
+    acme.appendChild(head);
+    const email = el("input", {
+      class: "input mono",
+      attrs: {
+        type: "text",
+        placeholder: "邮箱（预留）",
+        "aria-label": "ACME 邮箱（预留）",
+        disabled: "true",
+      },
+    });
+    email.disabled = true;
+    email.value = status.acme.email ?? "";
+    const domains = el("input", {
+      class: "input mono",
+      attrs: {
+        type: "text",
+        placeholder: "域名（预留）",
+        "aria-label": "ACME 域名（预留）",
+        disabled: "true",
+      },
+    });
+    domains.disabled = true;
+    domains.value = status.acme.domains.join(", ");
+    const row = el("div", { class: "cert-inline-row" });
+    row.append(email, domains);
+    acme.appendChild(row);
+    acme.appendChild(el("span", { class: "hint", text: "仅预留配置字段。" }));
+    form.appendChild(acme);
+  }
+
+  const fileInput = el("input", {
+    class: "input cert-file-input",
+    attrs: {
+      type: "file",
+      accept: ".pem,.crt,.cer,.pfx,.p12",
+      "aria-label": "证书链文件",
+    },
+  });
+  const keyInput = el("input", {
+    class: "input cert-file-input",
+    attrs: {
+      type: "file",
+      accept: ".pem,.key,.crt",
+      "aria-label": "私钥文件",
+    },
+  });
+  const passwordInput = el("input", {
+    class: "input mono",
+    attrs: {
+      type: "password",
+      placeholder: "PFX 口令",
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-label": "PFX 口令",
+    },
+  });
+  passwordInput.hidden = true;
+
+  const certField = el("div", { class: "field" });
+  certField.append(el("label", { text: "证书链（PEM / PFX）" }), fileInput);
+  const keyField = el("div", { class: "field" });
+  keyField.append(el("label", { text: "私钥（PEM，可与证书链合并）" }), keyInput);
+  const passwordField = el("div", { class: "field" });
+  passwordField.append(el("label", { text: "PFX 口令" }), passwordInput);
+  passwordField.hidden = true;
+
+  fileInput.addEventListener("change", () => {
+    const fileName = fileInput.files?.[0]?.name ?? "";
+    const kind = detectCertificateKind(fileName);
+    const isPfx = kind === "pfx";
+    passwordField.hidden = !isPfx;
+    keyField.hidden = isPfx;
+    if (!isPfx) {
+      passwordInput.value = "";
+    }
+  });
+
+  const submit = button("导入并热加载", {
+    variant: "primary",
+    small: true,
+    icon: "lock",
+    type: "submit",
+  });
+  const cancel = button("取消", { variant: "ghost", small: true, onClick: onCancel });
+  const actions = el("div", { class: "cert-inline-row" });
+  append(actions, submit, cancel);
+  const localError = el("div", { class: "stack" });
+
+  form.append(certField, keyField, passwordField, actions, localError);
+  form.appendChild(
+    el("span", {
+      class: "hint",
+      text: "证书需覆盖当前访问主机或 IP；PEM 可合并私钥；PFX 口令仅用于本次解析。",
+    }),
+  );
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clear(localError);
+    const file = fileInput.files?.[0];
+    if (!file) {
+      localError.appendChild(formError("请选择 PEM 或 PFX 证书文件。"));
+      return;
+    }
+
+    submit.disabled = true;
+    void (async () => {
+      try {
+        const fileName = file.name;
+        const isPfx = detectCertificateKind(fileName) === "pfx";
+        const keyFile = keyInput.files?.[0];
+        const payload = {
+          mode,
+          fileName,
+          contentBase64: arrayBufferToBase64(await file.arrayBuffer()),
+          ...(isPfx
+            ? {}
+            : keyFile
+              ? {
+                  privateKeyFileName: keyFile.name,
+                  privateKeyContentBase64: arrayBufferToBase64(await keyFile.arrayBuffer()),
+                }
+              : {}),
+          ...(isPfx ? { password: passwordInput.value } : {}),
+        };
+        await app.importServerCertificate(payload);
+      } catch (error) {
+        localError.appendChild(formError(describeError(error)));
+      } finally {
+        passwordInput.value = "";
+        submit.disabled = false;
+      }
+    })();
+  });
+
+  return form;
+}
+
+function buildBrowserTrustGuide(status: ServerTlsStatus, app: App): HTMLElement {
+  const guide = el("div", { class: "tls-trust-guide" });
+  guide.appendChild(el("div", { class: "cert-subtitle", text: "私有 CA 浏览器信任" }));
+  const fingerprint = status.browserTrust.caFingerprint ?? status.privateCaFingerprint;
+  if (fingerprint) {
+    guide.appendChild(buildFingerprintInline(fingerprint, app));
+  }
+  guide.appendChild(
+    el("p", {
+      class: "hint",
+      text: "下载 CA 安装到系统受信任根，或首次访问时手动信任一次。",
+    }),
+  );
+  const path = status.browserTrust.caDownloadPath || "/api/v1/certificate/ca";
+  const link = el("a", {
+    class: "btn btn-secondary btn-sm",
+    attrs: { href: path, download: "" },
+  });
+  link.appendChild(icon("external", 14));
+  append(link, "下载 CA");
+  guide.appendChild(link);
+  return guide;
 }

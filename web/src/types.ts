@@ -241,6 +241,66 @@ export interface TrustInstallResult {
   targetPath?: string;
 }
 
+export type ServerCertificateMode = "self_signed" | "public_ip" | "public_domain";
+
+export type Port80Policy = "redirect" | "off";
+
+export interface ServerTlsCertificateView {
+  serverSubject: string;
+  serverIssuer: string;
+  serverFingerprint: string;
+  serialNumber: string;
+  notBeforeUtc: string;
+  notAfterUtc: string;
+  dnsNames: string[];
+  ipAddresses: string[];
+  chainFingerprints: string[];
+  chainComplete: boolean;
+  rootTrustedByOs: boolean;
+}
+
+export interface ServerAcmeReservedView {
+  enabled: boolean;
+  email?: string;
+  domains: string[];
+  directoryUrl?: string;
+  challenge?: string;
+}
+
+export interface ServerTlsStatus {
+  mode: ServerCertificateMode;
+  port80Policy: Port80Policy;
+  tlsActive: boolean;
+  currentHost: string;
+  certificate?: ServerTlsCertificateView;
+  selfSignedAvailable: boolean;
+  privateCaFingerprint?: string;
+  browserTrust: {
+    caDownloadPath: string;
+    caFingerprint?: string;
+  };
+  acme: ServerAcmeReservedView;
+  port80Listening: boolean;
+  lastReloadAtUtc?: string;
+  lastError?: string;
+}
+
+export interface ServerTlsActionResult {
+  status: ServerTlsStatus;
+  message: string;
+  previousFingerprint?: string;
+  reloaded: boolean;
+}
+
+export interface ServerTlsImportRequest {
+  mode: "public_ip" | "public_domain";
+  fileName: string;
+  contentBase64: string;
+  privateKeyFileName?: string;
+  privateKeyContentBase64?: string;
+  password?: string;
+}
+
 export interface DeviceSummary {
   deviceCode: string;
   deviceCodeDisplay: string;
@@ -408,4 +468,12 @@ export interface NyanDeskTransport {
   probeCertificate?(serverUrl: string): Promise<CertificateProbeResult>;
   /** Installs the trusted CA into the OS trust store (local host only). */
   installSystemTrust?(): Promise<TrustInstallResult>;
+  /** Reads server TLS/port-80 settings (browser remote console only). */
+  getServerTls?(): Promise<ServerTlsStatus>;
+  /** Imports a public server certificate and hot reloads it (browser remote console only). */
+  importServerCertificate?(request: ServerTlsImportRequest): Promise<ServerTlsActionResult>;
+  /** Switches the server web track back to self-signed (browser remote console only). */
+  setServerCertificateMode?(mode: "self_signed"): Promise<ServerTlsActionResult>;
+  /** Updates the server port-80 redirect policy (browser remote console only). */
+  setPort80Policy?(policy: Port80Policy): Promise<ServerTlsStatus>;
 }

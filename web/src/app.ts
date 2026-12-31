@@ -7,8 +7,12 @@ import type {
   DeviceList,
   HostStatus,
   NyanDeskTransport,
+  Port80Policy,
   RemoteSessionSnapshot,
   ServerHealth,
+  ServerTlsActionResult,
+  ServerTlsImportRequest,
+  ServerTlsStatus,
   TransportStatus,
   TrustInstallResult,
 } from "./types";
@@ -60,6 +64,10 @@ export interface AppState {
   certificateNotice: { tone: "ok" | "err" | "info"; message: string } | null;
   certificateExport: CertificateExportResult | null;
   certificateTrust: TrustInstallResult | null;
+  serverTls: ServerTlsStatus | null;
+  serverTlsError: string | null;
+  serverTlsLoading: boolean;
+  serverTlsNotice: { tone: "ok" | "err"; message: string } | null;
   remoteSession: RemoteSessionSnapshot | null;
   activity: ActivityEntry[];
 }
@@ -102,6 +110,10 @@ export class App {
       certificateNotice: null,
       certificateExport: null,
       certificateTrust: null,
+      serverTls: null,
+      serverTlsError: null,
+      serverTlsLoading: false,
+      serverTlsNotice: null,
       remoteSession: null,
       activity: [],
     };
@@ -139,6 +151,7 @@ export class App {
         if (status.session) {
           this.record("ok", `Web 远程会话已恢复（${status.session.deviceName}）。`);
           await this.refreshDevices(true);
+          await this.refreshServerTls(true);
         }
       } catch (error) {
         this.state.sessionChecked = true;
@@ -307,6 +320,73 @@ export class App {
     this.render();
   }
 
+  async refreshServerTls(silent = true): Promise<void> {
+    if (this.isHost || !this.transport.getServerTls || this.state.serverTlsLoading) {
+      return;
+    }
+    this.state.serverTlsLoading = true;
+    try {
+      this.state.serverTls = await this.transport.getServerTls();
+      this.state.serverTlsError = null;
+    } catch (error) {
+      this.state.serverTlsError = describeError(error);
+      if (!silent) {
+        this.record("err", this.state.serverTlsError);
+      }
+    } finally {
+      this.state.serverTlsLoading = false;
+      this.render();
+    }
+  }
+
+  async importServerCertificate(request: ServerTlsImportRequest): Promise<ServerTlsActionResult> {
+    if (!this.transport.importServerCertificate) {
+      throw new Error("当前部署不支持导入服务器证书。");
+    }
+    const result = await this.transport.importServerCertificate(request);
+    this.state.serverTls = result.status;
+    this.state.serverTlsError = null;
+    this.state.serverTlsNotice = { tone: "ok", message: result.message };
+    this.record("ok", result.message);
+    this.render();
+    return result;
+  }
+
+  async setServerCertificateMode(mode: "self_signed"): Promise<ServerTlsActionResult> {
+    if (!this.transport.setServerCertificateMode) {
+      throw new Error("当前部署不支持切换服务器证书。");
+    }
+    const result = await this.transport.setServerCertificateMode(mode);
+    this.state.serverTls = result.status;
+    this.state.serverTlsError = null;
+    this.state.serverTlsNotice = { tone: "ok", message: result.message };
+    this.record("ok", result.message);
+    this.render();
+    return result;
+  }
+
+  async setPort80Policy(policy: Port80Policy): Promise<ServerTlsStatus> {
+    if (!this.transport.setPort80Policy) {
+      throw new Error("当前部署不支持设置 80 端口策略。");
+    }
+    const status = await this.transport.setPort80Policy(policy);
+    this.state.serverTls = status;
+    this.state.serverTlsError = null;
+    this.state.serverTlsNotice = {
+      tone: "ok",
+      message: `80 端口策略已设为「${policy === "off" ? "关闭" : "只跳转"}」。`,
+    };
+    this.record("info", this.state.serverTlsNotice.message);
+    this.render();
+    return status;
+  }
+
+  setServerTlsNotice(tone: "ok" | "err", message: string): void {
+    this.state.serverTlsNotice = { tone, message };
+    this.record(tone === "err" ? "err" : "info", message);
+    this.render();
+  }
+
   async webLogin(deviceName: string, serverKey: string): Promise<void> {
     if (this.isHost) {
       return;
@@ -321,6 +401,7 @@ export class App {
     if (!status.health) {
       await this.refreshHealth(true);
     }
+    await this.refreshServerTls(true);
     this.navigate("home", true);
   }
 
@@ -337,6 +418,9 @@ export class App {
       this.state.devices = null;
       this.state.health = null;
       this.state.remoteSession = null;
+      this.state.serverTls = null;
+      this.state.serverTlsError = null;
+      this.state.serverTlsNotice = null;
       this.record("info", "已退出 Web 远程会话。");
       this.render();
     }

@@ -19,26 +19,58 @@ public sealed class ServerTlsCertificate : IDisposable
         X509Certificate2 serverCertificate,
         X509Certificate2 authorityCertificate,
         CertificateStatusInfo status)
+        : this(serverCertificate, authorityCertificate, status, [], false)
+    {
+    }
+
+    /// <summary>Creates a holder with an optional public chain and trust origin.</summary>
+    public ServerTlsCertificate(
+        X509Certificate2 serverCertificate,
+        X509Certificate2 authorityCertificate,
+        CertificateStatusInfo status,
+        IReadOnlyList<X509Certificate2> chainCertificates,
+        bool rootTrustedByOs)
     {
         ServerCertificate = serverCertificate;
         AuthorityCertificate = authorityCertificate;
         Status = status;
+        ChainCertificates = chainCertificates;
+        RootTrustedByOs = rootTrustedByOs;
     }
 
     /// <summary>Server leaf certificate with its private key, suitable for Kestrel.</summary>
     public X509Certificate2 ServerCertificate { get; }
 
-    /// <summary>CA certificate without private key.</summary>
+    /// <summary>CA (or first chain authority) certificate without private key.</summary>
     public X509Certificate2 AuthorityCertificate { get; }
 
     /// <summary>Sanitized certificate status.</summary>
     public CertificateStatusInfo Status { get; }
 
+    /// <summary>Intermediate/root certificates supplied with a public certificate chain.</summary>
+    public IReadOnlyList<X509Certificate2> ChainCertificates { get; }
+
+    /// <summary>Whether a public chain reached an operating-system trusted root.</summary>
+    public bool RootTrustedByOs { get; }
+
     /// <inheritdoc />
     public void Dispose()
     {
+        var disposed = new HashSet<X509Certificate2>(ReferenceEqualityComparer.Instance);
         ServerCertificate.Dispose();
-        AuthorityCertificate.Dispose();
+        disposed.Add(ServerCertificate);
+        if (disposed.Add(AuthorityCertificate))
+        {
+            AuthorityCertificate.Dispose();
+        }
+
+        foreach (X509Certificate2 certificate in ChainCertificates)
+        {
+            if (disposed.Add(certificate))
+            {
+                certificate.Dispose();
+            }
+        }
     }
 }
 
@@ -63,6 +95,15 @@ public sealed class ServerCertificateStore
 
     /// <summary>Server private key file name.</summary>
     public const string ServerKeyFileName = "server.key";
+
+    /// <summary>Subdirectory holding the imported public certificate track.</summary>
+    public const string PublicDirectoryName = "public";
+
+    /// <summary>File name holding the imported public full chain (leaf first).</summary>
+    public const string PublicFullChainFileName = "fullchain.crt";
+
+    /// <summary>File name holding the imported public certificate private key.</summary>
+    public const string PublicKeyFileName = "server.key";
 
     /// <summary>HTTP path where clients can download the CA certificate.</summary>
     public const string AuthorityDownloadPath = "/api/v1/certificate/ca";
@@ -104,6 +145,20 @@ public sealed class ServerCertificateStore
 
     /// <summary>Directory used for exported CA copies.</summary>
     public string ExportDirectory => _exportDirectory;
+
+    /// <summary>Directory holding the imported public certificate track.</summary>
+    public string PublicCertificateDirectory => Path.Combine(_certificateDirectory, PublicDirectoryName);
+
+    /// <summary>Path of the imported public full chain (leaf first).</summary>
+    public string PublicFullChainPath =>
+        Path.Combine(PublicCertificateDirectory, PublicFullChainFileName);
+
+    /// <summary>Path of the imported public certificate private key.</summary>
+    public string PublicKeyPath => Path.Combine(PublicCertificateDirectory, PublicKeyFileName);
+
+    /// <summary>Whether a public certificate bundle has been imported.</summary>
+    public bool HasPublicCertificate =>
+        File.Exists(PublicFullChainPath) && File.Exists(PublicKeyPath);
 
     /// <summary>Returns whether any active certificate file exists.</summary>
     public bool Exists =>
@@ -263,6 +318,130 @@ public sealed class ServerCertificateStore
         await CertificateFile.WritePublicAsync(path, System.Text.Encoding.UTF8.GetBytes(pem), cancellationToken)
             .ConfigureAwait(false);
         return path;
+    }
+
+    /// <summary>Validates a public certificate import request without touching disk.</summary>
+    public PublicCertificateMaterial ValidatePublicCertificate(
+        PublicCertificateImportRequest request,
+        DateTimeOffset? now = null) =>
+        PublicCertificateValidator.Validate(request, now);
+
+    /// <summary>Writes validated public certificate material to the public track.</summary>
+    public async Task WritePublicCertificateAsync(
+        PublicCertificateMaterial material,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        CertificateFile.EnsurePrivateDirectory(PublicCertificateDirectory);
+        await CertificateFile.WritePublicAsync(
+            PublicFullChainPath,
+            System.Text.Encoding.UTF8.GetBytes(material.FullChainPem),
+            cancellationToken).ConfigureAwait(false);
+        await CertificateFile.WriteSecretAsync(
+            PublicKeyPath,
+            System.Text.Encoding.UTF8.GetBytes(material.PrivateKeyPem),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Builds an in-memory TLS holder from validated public certificate material.</summary>
+    public ServerTlsCertificate BuildPublicTlsCertificate(PublicCertificateMaterial material)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        IReadOnlyList<X509Certificate2> certificates = CertificateLoader.LoadCertificatesFromPem(material.FullChainPem);
+        X509Certificate2? leaf = null;
+        var chain = new List<X509Certificate2>();
+        try
+        {
+            string leafPem = certificates[0].ExportCertificatePem();
+            leaf = CertificateLoader.LoadCertificateWithPrivateKey(leafPem, material.PrivateKeyPem);
+            for (int i = 1; i < certificates.Count; i++)
+            {
+                chain.Add(certificates[i]);
+            }
+
+            if (chain.Count == 0)
+            {
+                throw new CertificateException(
+                    CertificateError.ChainIncomplete,
+                    "证书链不完整：缺少中间证书或根证书。");
+            }
+
+            X509Certificate2 authority = chain[0];
+            var status = new CertificateStatusInfo(
+                CertificateInspection.Describe(authority),
+                CertificateInspection.Describe(leaf));
+            certificates[0].Dispose();
+            return new ServerTlsCertificate(
+                leaf,
+                authority,
+                status,
+                chain,
+                material.RootTrustedByOs);
+        }
+        catch
+        {
+            leaf?.Dispose();
+            foreach (X509Certificate2 certificate in chain)
+            {
+                certificate.Dispose();
+            }
+
+            if (certificates.Count > 0)
+            {
+                certificates[0].Dispose();
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>Loads the public certificate track for Kestrel after re-validating it.</summary>
+    public ServerTlsCertificate LoadPublicTlsCertificate()
+    {
+        if (!HasPublicCertificate)
+        {
+            throw new CertificateException(
+                CertificateError.NotFound,
+                "尚未导入公开证书。请在 Web 设置页导入公开证书后再切换。");
+        }
+
+        string fullChainPem = File.ReadAllText(PublicFullChainPath);
+        string keyPem = File.ReadAllText(PublicKeyPath);
+        PublicCertificateMaterial material = PublicCertificateValidator.ValidateStored(fullChainPem, keyPem);
+        return BuildPublicTlsCertificate(material);
+    }
+
+    /// <summary>Reads the raw public track files for transactional rollback.</summary>
+    public (byte[]? FullChain, byte[]? Key) ReadPublicFilesSnapshot() =>
+        (File.Exists(PublicFullChainPath) ? File.ReadAllBytes(PublicFullChainPath) : null,
+         File.Exists(PublicKeyPath) ? File.ReadAllBytes(PublicKeyPath) : null);
+
+    /// <summary>Restores (or removes) the public track files after a failed hot reload.</summary>
+    public async Task RestorePublicFilesAsync(
+        byte[]? fullChain,
+        byte[]? key,
+        CancellationToken cancellationToken = default)
+    {
+        if (fullChain is null || key is null)
+        {
+            if (File.Exists(PublicFullChainPath))
+            {
+                File.Delete(PublicFullChainPath);
+            }
+
+            if (File.Exists(PublicKeyPath))
+            {
+                File.Delete(PublicKeyPath);
+            }
+
+            return;
+        }
+
+        CertificateFile.EnsurePrivateDirectory(PublicCertificateDirectory);
+        await CertificateFile.WritePublicAsync(PublicFullChainPath, fullChain, cancellationToken)
+            .ConfigureAwait(false);
+        await CertificateFile.WriteSecretAsync(PublicKeyPath, key, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Short lowercase prefix used in exported file names.</summary>

@@ -1120,12 +1120,12 @@ export class WebKernelSession {
   }
 
   private buildWsUrl(pathWithQuery: string): string {
-    const origin = this.resolveOrigin();
     if (/^wss?:\/\//u.test(pathWithQuery)) {
+      this.assertSecureWebSocket(pathWithQuery);
       return pathWithQuery;
     }
-    const base = new URL(origin);
-    base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
+    const base = new URL(this.resolveOrigin());
+    this.applySecureWsProtocol(base);
     const target = new URL(pathWithQuery, base);
     target.protocol = base.protocol;
     return target.toString();
@@ -1139,10 +1139,46 @@ export class WebKernelSession {
     if (url.protocol === "https:") {
       url.protocol = "wss:";
     } else if (url.protocol === "http:") {
+      if (!isLoopbackHost(url.hostname)) {
+        throw new Error("浏览器端必须使用 HTTPS + WSS 加密连接。");
+      }
+
       url.protocol = "ws:";
+    } else {
+      this.assertSecureWebSocket(url.toString());
     }
+
     url.searchParams.set("token", token);
     return url.toString();
+  }
+
+  private applySecureWsProtocol(url: URL): void {
+    if (url.protocol === "https:") {
+      url.protocol = "wss:";
+      return;
+    }
+
+    if (url.protocol === "http:") {
+      if (!isLoopbackHost(url.hostname)) {
+        throw new Error("浏览器端必须使用 HTTPS + WSS 加密连接。");
+      }
+
+      url.protocol = "ws:";
+      return;
+    }
+
+    throw new Error("浏览器端必须使用 HTTPS + WSS 加密连接。");
+  }
+
+  private assertSecureWebSocket(rawUrl: string): void {
+    const url = new URL(rawUrl);
+    if (url.protocol === "ws:" && !isLoopbackHost(url.hostname)) {
+      throw new Error("浏览器端必须使用 WSS 加密 WebSocket。");
+    }
+
+    if (url.protocol !== "ws:" && url.protocol !== "wss:") {
+      throw new Error("WebSocket 地址无效。");
+    }
   }
 
   private createWebSocket(url: string): WebSocketLike {
@@ -1154,6 +1190,11 @@ export class WebKernelSession {
     }
     return new WebSocket(url) as unknown as WebSocketLike;
   }
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
 }
 
 function errorMessage(error: unknown): string {
