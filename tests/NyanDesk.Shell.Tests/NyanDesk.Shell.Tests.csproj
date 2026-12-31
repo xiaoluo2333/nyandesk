@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NyanDesk.Shell.Linux\NyanDesk.Shell.Linux.csproj" />
+    <ProjectReference Include="..\..\src\NyanDesk.Server\NyanDesk.Server.csproj" />
   </ItemGroup>
 </Project>

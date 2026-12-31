@@ -23,6 +23,22 @@ public sealed record ServerHealth(
 /// <param name="QuicReason">MsQuic label, or why QUIC is unavailable.</param>
 public sealed record DataPlaneHealth(string Transport, bool QuicSupported, string QuicReason);
 
+/// <summary>Public certificate metadata returned by <c>GET /api/v1/certificate</c>.</summary>
+public sealed record ServerCertificateInfo(
+    string CaFingerprint,
+    string CaSubject,
+    DateTimeOffset CaNotBeforeUtc,
+    DateTimeOffset CaNotAfterUtc,
+    string ServerFingerprint,
+    string ServerSubject,
+    string ServerIssuer,
+    DateTimeOffset ServerNotBeforeUtc,
+    DateTimeOffset ServerNotAfterUtc,
+    string SerialNumber,
+    IReadOnlyList<string> DnsNames,
+    IReadOnlyList<string> IpAddresses,
+    string CaDownloadPath);
+
 /// <summary>Result of a device registration.</summary>
 public sealed record DeviceRegistration(
     string DeviceCode,

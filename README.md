@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥；自签私有 CA 证书体系已落地（服务端证书生成/导入/轮换、客户端设置页证书操作、系统信任根安装与 .NET TLS 私有 CA 校验，Windows Root 路径待 Windows 验收）。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)、[自签证书体系](docs/CERTIFICATES.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
 
 ## 平台
 
@@ -151,8 +151,9 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 
 - 首次启动生成 114 字符服务器密钥，以 AES-256-GCM 加密写入 `.xlkey`（0600）并只打印一次；主密钥在 `master.key`，并混入机器指纹绑定。
 - 换机或丢失主密钥时执行 `NyanDesk.Server secret reset [--data-dir <路径>]`：删除 `.xlkey` 与旧版 `admin-key.json`，生成新密钥并仅打印一次。
+- 自签证书（无域名私有连接）：`NyanDesk.Server cert generate [--hostname <主机名>]... [--ip <IP>]...` 生成自签 CA 与服务器证书（SAN 覆盖本机 IP、回环与可配置主机名，私钥 0600/受限 ACL，绝不打印私钥），并输出 CA 导出路径与下载路径 `/api/v1/certificate/ca`；`cert import` 支持 PEM/PFX（PFX 口令仅从环境变量或文件读取），`cert rotate` 轮换并归档旧证书，`cert show` 查看指纹，`cert export-ca` 导出 CA，`cert install-trust` 安装系统信任根。`--urls https://…` 加载 `<data>/certs` 并强制 TLS 1.3；缺少证书时启动失败并提示先生成。公开证书端点：`GET /api/v1/certificate`、`GET /api/v1/certificate/ca`。详见 [自签证书体系](docs/CERTIFICATES.md)。
 - 设置 `NYANDESK_POSTGRES=<连接串>` 切换到 PostgreSQL 17 存储（启动时自动迁移）；未设置时使用 `devices.json` 与 `audit.jsonl`。
-- 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`GET /api/v1/certificate`、`GET /api/v1/certificate/ca`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
 - 纯 Web 控制台：`GET /app/` 托管与 Linux 宿主相同的 `web/dist`；`GET /api/v1/web/session`、`POST /api/v1/auth/web-login`、`POST /api/v1/auth/web-logout`、`GET /api/v1/devices` 使用 HttpOnly、SameSite=Strict、4 小时绝对过期 Cookie（5 次/分钟/IP，失败不区分设备名/密钥；无设备时接受兜底设备名 `xiaoluo114514QAQ`）。
 - 浏览器代码包：`GET /api/v1/web/kernel/manifest.json` 返回按版本号命名的资源清单，资源位于 `/app/kernel/<version>/...`；纯 Web 进入时下载到 Cache API 并在刷新后由 Service Worker 从缓存加载内核，版本升级自动失效重下。Linux 宿主不加载该代码包。
 - Web 会话链路：浏览器用一次性内存身份调用 `POST /api/v1/web/sessions` 创建会话（响应附带主机公钥与碰撞计数，浏览器按 9 位设备码校验并钉扎主机身份），通过 `WS /signal` 完成 HELLO/PING/PONG 与 `session.request / accept / answer / reject / hangup / candidate` 信令状态机；先尝试 WebRTC data channel P2P 直连，直连不可用或超时后回落到 `WS /relay` 零知识中继，中继只转发双向 ND-HS/2 AES-256-GCM 密文，握手与加解密均在浏览器内完成；挂断通过 `POST /api/v1/sessions/{id}/close` 撤销会话令牌。Linux 宿主不参与该链路，继续只走 .NET 内核。
@@ -171,6 +172,7 @@ dotnet run --project src/NyanDesk.Shell.Linux
 ```
 
 - 宿主在 `127.0.0.1` 随机端口启动 Kestrel，只提供打包的 `web/` 前端并注入一次性 bootstrap 令牌；桥接 API 复用 `NyanDesk.Core` / `NyanDesk.Ipc` / `NyanDesk.Client`，不读取私钥，服务器密钥只交给本地服务。设置内日志标签页通过 `GET /host/api/logs` 读取 `<data>/host.log`（4 MB 轮转），不依赖 IPC 推送；`--debug` 将宿主日志等级降到 ALL（含 Debug/Trace）。
+- 设置页「连接」标签页的「证书与 TLS」卡片通过 `/host/api/certificate*` 提供生成（本地证书包）、导入（PEM/PFX，PFX 口令不落日志不保存）、查看指纹（真实 TLS 探测并展示服务器/CA 指纹）、导出 CA、安装系统信任根（Linux `update-ca-certificates`/`trust anchor`，失败给出可复制命令；Windows Root 证书存储路径已实现并标注待 Windows 验收）。宿主健康检查与探测使用 `TlsTrustContext` 信任已导入私有 CA 并保持主机名校验，不关闭证书校验；旧 CA 场景给出轮换提示与指纹对照。
 - 前端与纯 Web 版共用同一份 `web/dist`，通过 `web/src/api/transport.ts` 的统一传输接口选择适配器：Linux 宿主走本地桥接，纯 Web 走同源 HTTP。主界面包不包含远程内核逻辑；纯 Web 版进入时先按版本下载/缓存“代码包”（`web/src/kernel/webKernel.ts`，Cache API，版本变化自动失效），Linux 版跳过该步骤。
 - 会话连接路径固定为「直连优先、中继兜底」：纯 Web 的浏览器内核（`web/src/kernel/browser/`，构建为 `web-kernel/kernel.js`）在浏览器本地执行 `/signal` 信令、WebRTC data channel 直连、`/relay` 零知识中继与 ND-HS/2 端到端加解密；中继只转发密文不解密。Linux 继续由 .NET 宿主调用内核（Linux 宿主不加载 Web 内核）。云端只承担发现/信令与中继兜底，不承载业务逻辑。
 - 界面文案只保留字段标签、操作提示与空状态；纯 Web 的远程会话面板保留一条真机双端人工验收提示（真实 NAT 穿透与画面质量），功能保持启用。
@@ -205,6 +207,7 @@ pwsh ./build/native_build.ps1
 - [M2 采集与编码计划](docs/M2-PLAN.md)
 - [架构摘要](docs/ARCHITECTURE-SUMMARY.md)
 - [界面信息架构](docs/UI-INFORMATION-ARCHITECTURE.md)
+- [自签证书体系](docs/CERTIFICATES.md)
 - [Linux 平台适配计划](docs/LINUX-PLATFORM-PLAN.md)
 - [控制面协议切片（nd/1）](docs/PROTOCOL-SLICE.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)

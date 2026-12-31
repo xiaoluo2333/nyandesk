@@ -73,3 +73,5 @@ M1 不包含任何编解码器。M2 起启用 H.264/AV1/VP9 时，必须在安�
 
 - Fluent System Icons（MIT）：仅作为图标风格参考，M1 未引入其字体/包。
 - Windows App SDK 官方文档（Microsoft）：API 使用方式参考。
+- OsmiumRemote/Osmium、OsmiumRemote/OsmiumServer、OsmiumRemote/OsmiumWeb（Apache-2.0）：排版与产品思路参考；经核查三仓库根目录均为 Apache License 2.0。本轮仅借鉴设置页信息层级与证书信任思路，未复制任何代码、素材或引入依赖；本项目继续保持 Apache-2.0、零内核驱动、无 GPL/AGPL。
+- 本轮自签证书体系使用 .NET BCL（`System.Security.Cryptography.X509Certificates`、`System.Formats.Asn1`）与 Windows crypt32 P/Invoke，未新增第三方包。

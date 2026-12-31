@@ -1,3 +1,5 @@
+using NyanDesk.Core.Certificates;
+
 namespace NyanDesk.Server;
 
 /// <summary>
@@ -17,6 +19,11 @@ public static class Program
         if (args.Length > 0 && string.Equals(args[0], SecretCommand, StringComparison.Ordinal))
         {
             return await RunSecretAsync(args[1..]).ConfigureAwait(false);
+        }
+
+        if (args.Length > 0 && string.Equals(args[0], CertificateCli.Command, StringComparison.Ordinal))
+        {
+            return await CertificateCli.RunAsync(args[1..]).ConfigureAwait(false);
         }
 
         CommandLine commandLine;
@@ -64,6 +71,11 @@ public static class Program
         catch (IOException ex)
         {
             Console.Error.WriteLine("The NyanDesk server could not start: " + ex.Message);
+            return 3;
+        }
+        catch (CertificateException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
             return 3;
         }
     }
@@ -224,8 +236,10 @@ public static class Program
         Console.WriteLine("用法:");
         Console.WriteLine("  NyanDesk.Server [--data-dir <路径>] [--urls <url[,url]>] [--version <版本>]");
         Console.WriteLine("  NyanDesk.Server secret reset [--data-dir <路径>]");
+        Console.WriteLine("  NyanDesk.Server cert <generate|rotate|import|show|export-ca|install-trust> [选项]");
         Console.WriteLine("  NyanDesk.Server --help");
         Console.WriteLine("说明: 首次启动会生成 114 字符服务器密钥（加密保存于 .xlkey）并仅打印一次。");
+        Console.WriteLine("      HTTPS 监听需先运行 `NyanDesk.Server cert generate` 生成自签 CA 与服务器证书。");
         Console.WriteLine("      数据目录可用 " + ServerDataLayout.DataDirectoryEnvironmentVariable + " 覆盖。");
     }
 

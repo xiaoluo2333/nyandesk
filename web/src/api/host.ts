@@ -1,4 +1,8 @@
 import type {
+  CertificateActionResult,
+  CertificateExportResult,
+  CertificateProbeResult,
+  CertificateState,
   DeviceList,
   HostStatus,
   LogFileSnapshot,
@@ -6,6 +10,7 @@ import type {
   NyanDeskTransport,
   ServerHealth,
   TransportStatus,
+  TrustInstallResult,
 } from "../types";
 import { requestJson, withNetworkError } from "./http";
 import { DIRECT_FIRST_CONNECTION_PLAN } from "./connectionPlan";
@@ -20,10 +25,10 @@ function bridge(): NonNullable<Window["__NYANDESK_HOST__"]> {
   return value;
 }
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   const boot = bridge();
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await requestJson<T>(`${boot.apiBase}${path}`, {
       method: body === undefined ? "GET" : "POST",
@@ -118,6 +123,38 @@ export function createHostTransport(): NyanDeskTransport {
 
     async openExternal(url) {
       await withNetworkError(() => call("/open-external", { url }));
+    },
+
+    getCertificateState(): Promise<CertificateState> {
+      return withNetworkError(() => call<CertificateState>("/certificate"));
+    },
+
+    generateCertificate(hostname) {
+      return withNetworkError(() =>
+        call<CertificateActionResult>("/certificate/generate", { hostname: hostname?.trim() || null }, 20_000),
+      );
+    },
+
+    importCertificate(request) {
+      return withNetworkError(() =>
+        call<CertificateActionResult>("/certificate/import", request, 20_000),
+      );
+    },
+
+    exportCertificate(): Promise<CertificateExportResult> {
+      return withNetworkError(() => call<CertificateExportResult>("/certificate/export", {}));
+    },
+
+    probeCertificate(serverUrl: string): Promise<CertificateProbeResult> {
+      return withNetworkError(() =>
+        call<CertificateProbeResult>("/certificate/probe", { url: serverUrl }, 20_000),
+      );
+    },
+
+    installSystemTrust(): Promise<TrustInstallResult> {
+      return withNetworkError(() =>
+        call<TrustInstallResult>("/certificate/trust/install", {}, 30_000),
+      );
     },
   };
 }

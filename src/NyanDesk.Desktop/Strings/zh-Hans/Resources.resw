@@ -213,6 +213,45 @@
   <data name="Settings_NotImplemented.Text" xml:space="preserve">
     <value>采集、编码、网络与音频设置将在后续里程碑加入。M1 不监听任何网络端口。</value>
   </data>
+  <data name="Settings_CertHeader.Text" xml:space="preserve">
+    <value>证书与 TLS</value>
+  </data>
+  <data name="Settings_CertStatusLabel.Text" xml:space="preserve">
+    <value>信任状态</value>
+  </data>
+  <data name="Settings_CertFingerprintLabel.Text" xml:space="preserve">
+    <value>CA 指纹</value>
+  </data>
+  <data name="Settings_CertPathLabel.Text" xml:space="preserve">
+    <value>证书路径</value>
+  </data>
+  <data name="Settings_CertHostBox.PlaceholderText" xml:space="preserve">
+    <value>主机名（可选）</value>
+  </data>
+  <data name="Settings_CertGenerateButton.Content" xml:space="preserve">
+    <value>生成</value>
+  </data>
+  <data name="Settings_CertViewButton.Content" xml:space="preserve">
+    <value>查看指纹</value>
+  </data>
+  <data name="Settings_CertExportButton.Content" xml:space="preserve">
+    <value>导出 CA</value>
+  </data>
+  <data name="Settings_CertImportPathBox.PlaceholderText" xml:space="preserve">
+    <value>CA/PFX 文件路径</value>
+  </data>
+  <data name="Settings_CertImportPasswordBox.PlaceholderText" xml:space="preserve">
+    <value>PFX 口令</value>
+  </data>
+  <data name="Settings_CertImportButton.Content" xml:space="preserve">
+    <value>导入</value>
+  </data>
+  <data name="Settings_CertTrustButton.Content" xml:space="preserve">
+    <value>安装信任根</value>
+  </data>
+  <data name="Settings_CertWindowsNote.Text" xml:space="preserve">
+    <value>Windows Root 证书存储安装已实现，待在 Windows 环境验收；PFX 口令仅用于本次解析，不写入日志。</value>
+  </data>
 
   <data name="About_Title.Text" xml:space="preserve">
     <value>关于</value>

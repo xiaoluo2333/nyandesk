@@ -1,3 +1,6 @@
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+using NyanDesk.Core.Certificates;
 using NyanDesk.Protocol;
 using NyanDesk.Protocol.Transport;
 using NyanDesk.Server.Admin;
@@ -46,6 +49,24 @@ public static class NyanDeskServer
         });
 
         builder.WebHost.UseUrls([.. options.Urls]);
+        ServerTlsCertificate? tlsCertificate = null;
+        bool usesHttps = options.Urls.Any(static url =>
+            url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+        if (usesHttps)
+        {
+            var certificateStore = new ServerCertificateStore(options.DataDirectory);
+            tlsCertificate = certificateStore.LoadTlsCertificate();
+            X509Certificate2 serverCertificate = tlsCertificate.ServerCertificate;
+            builder.WebHost.ConfigureKestrel(kestrel =>
+            {
+                kestrel.ConfigureHttpsDefaults(https =>
+                {
+                    https.ServerCertificate = serverCertificate;
+                    https.SslProtocols = SslProtocols.Tls13;
+                });
+            });
+        }
+
         builder.Logging.SetMinimumLevel(LogLevel.Information);
         builder.Logging.AddProvider(new ServerLogLoggerProvider(serverLogFile));
 
@@ -95,6 +116,16 @@ public static class NyanDeskServer
         builder.Services.AddHostedService<AdminEntryAnnouncementService>();
 
         WebApplication app = builder.Build();
+        if (tlsCertificate is not null)
+        {
+            ServerTlsCertificate heldCertificate = tlsCertificate;
+            app.Lifetime.ApplicationStopped.Register(heldCertificate.Dispose);
+            app.Logger.LogInformation(
+                "TLS 1.3 enabled: server certificate SHA-256 {ServerFingerprint}; CA SHA-256 {CaFingerprint}.",
+                heldCertificate.Status.Server.Sha256Fingerprint,
+                heldCertificate.Status.Authority.Sha256Fingerprint);
+        }
+
         AdminEntry adminEntry = app.Services.GetRequiredService<AdminEntry>();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         AdminEndpoints.Configure(app, options, adminEntry);
@@ -131,6 +162,7 @@ public static class NyanDeskServer
         app.Map(DataEndpoint.Path, DataEndpoint.HandleAsync);
         AdminEndpoints.Map(app, options, adminEntry);
         WebEndpoints.Map(app, options);
+        CertificateEndpoints.Map(app, options);
 
         return app;
     }

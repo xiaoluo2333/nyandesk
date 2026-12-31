@@ -1,18 +1,29 @@
 import type { App, SettingsTab } from "../app";
 import { describeError, uiVersion } from "../app";
 import {
+  arrayBufferToBase64,
+  detectCertificateKind,
+  formatFingerprint,
+  formatSans,
+  shortenFingerprint as shortenCertificateFingerprint,
+} from "../lib/certificate";
+import {
   buildWebRemoteUrl,
+  describePlatform,
   formatCountdown,
   formatDateTime,
   shortenFingerprint,
 } from "../lib/format";
 import { validateServerKey, validateServerUrl } from "../lib/validation";
+import type { Child } from "../ui/types";
 import {
   badge,
   button,
   card,
   formError,
   formOk,
+  icon,
+  iconButton,
   kv,
   statusPill,
   toast,
@@ -20,27 +31,32 @@ import {
 import { append, clear, el } from "../ui/dom";
 import { createLogViewer } from "../ui/logViewer";
 
-const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
-  { id: "connection", label: "连接" },
-  { id: "logs", label: "日志" },
-  { id: "diagnostics", label: "诊断" },
+const TABS: ReadonlyArray<{ id: SettingsTab; label: string; icon: string }> = [
+  { id: "connection", label: "连接", icon: "globe" },
+  { id: "logs", label: "日志", icon: "terminal" },
+  { id: "diagnostics", label: "诊断", icon: "info" },
 ];
 
 export function renderSettings(app: App): HTMLElement {
-  const wrap = el("div", { class: "stack" });
-  const tabs = el("div", { class: "tabs", attrs: { role: "tablist", "aria-label": "设置" } });
+  const wrap = el("div", { class: "stack settings-page" });
+  const tabs = el("div", {
+    class: "settings-tabs",
+    attrs: { role: "tablist", "aria-label": "设置" },
+  });
   for (const tab of TABS) {
-    const buttonNode = el("button", {
-      class: `tab${app.state.settingsTab === tab.id ? " active" : ""}`,
+    const active = app.state.settingsTab === tab.id;
+    const tabButton = el("button", {
+      class: `settings-tab${active ? " active" : ""}`,
       attrs: {
         type: "button",
         role: "tab",
-        "aria-selected": app.state.settingsTab === tab.id ? "true" : "false",
+        "aria-selected": active ? "true" : "false",
       },
       on: { click: () => app.setSettingsTab(tab.id) },
     });
-    append(buttonNode, tab.label);
-    tabs.appendChild(buttonNode);
+    tabButton.appendChild(icon(tab.icon, 15));
+    append(tabButton, tab.label);
+    tabs.appendChild(tabButton);
   }
   wrap.appendChild(tabs);
 
@@ -58,6 +74,7 @@ function renderLogsTab(app: App): HTMLElement {
   const container = card({
     title: "日志",
     badges: app.isHost && app.state.hostStatus?.app.debug ? [badge("DEBUG", "warning")] : [],
+    className: "settings-card",
   });
   const viewer = createLogViewer({
     load: () => app.transport.getLogs(600),
@@ -67,29 +84,133 @@ function renderLogsTab(app: App): HTMLElement {
   return container;
 }
 
+/* ------------------------------------------------------------------ diagnostics */
+
 function renderDiagnosticsTab(app: App): HTMLElement {
-  const rows: Array<[string, string]> = [];
+  const grid = el("div", { class: "settings-grid diagnostics-grid" });
   if (app.isHost) {
     const status = app.state.hostStatus;
-    rows.push(["设备码", status?.service.identity?.deviceCodeDisplay ?? "—"]);
-    rows.push(["连接状态", status?.service.connected ? "已连接" : "未连接"]);
-    rows.push(["版本", status?.app.version ?? uiVersion()]);
+    const serviceCard = card({
+      title: "设备与服务",
+      badges: [
+        status?.service.connected
+          ? badge("服务已连接", "success")
+          : badge("服务未连接", status ? "danger" : "neutral"),
+      ],
+      className: "settings-card",
+    });
+    const rows: Array<[string, Child]> = [
+      ["设备码", mono(status?.service.identity?.deviceCodeDisplay ?? "—")],
+      [
+        "连接状态",
+        statusPill(
+          status?.service.connected ? "ok" : status ? "bad" : "idle",
+          status?.service.connected ? "已连接" : status ? "未连接" : "读取中",
+        ),
+      ],
+      ["版本", mono(status?.app.version ?? uiVersion())],
+      ["界面版本", mono(status?.app.uiVersion ?? uiVersion())],
+      ["平台", describePlatform(status?.app.platform)],
+      ["主机名", mono(status?.app.hostName ?? "—")],
+      ["数据目录", mono(status?.app.dataDirectory ?? "—")],
+      ["IPC 套接字", mono(status?.app.socketPath ?? "—")],
+      ["Web 资源", mono(status?.app.webRoot ?? "—")],
+      ["调试模式", status?.app.debug ? "开启" : "关闭"],
+    ];
+    if (status?.service.error) {
+      serviceCard.appendChild(formError(status.service.error));
+    }
+    serviceCard.appendChild(kv(rows));
+    grid.appendChild(serviceCard);
+    grid.appendChild(buildDiagnosticsServerCard(app));
   } else {
     const session = app.state.session;
     const device = app.state.devices?.devices.find((item) => item.deviceName === session?.deviceName);
-    rows.push(["设备码", device?.deviceCodeDisplay ?? "—"]);
-    rows.push(["连接状态", session ? "已连接" : "未连接"]);
-    rows.push(["版本", app.state.health?.version ?? session?.serverVersion ?? "—"]);
+    const sessionCard = card({
+      title: "会话",
+      badges: [session ? badge("已登录", "success") : badge("未登录", "neutral")],
+      className: "settings-card",
+    });
+    sessionCard.appendChild(
+      kv([
+        ["设备名", mono(session?.deviceName ?? "—")],
+        ["设备码", mono(device?.deviceCodeDisplay ?? "—")],
+        [
+          "剩余时间",
+          el("span", {
+            class: "mono",
+            attrs: { "data-countdown": session?.expiresAtUtc ?? "" },
+            text: formatCountdown(session?.expiresAtUtc),
+          }),
+        ],
+        ["过期时间", formatDateTime(session?.expiresAtUtc)],
+        ["版本", mono(app.state.health?.version ?? session?.serverVersion ?? "—")],
+      ]),
+    );
+    grid.appendChild(sessionCard);
+    grid.appendChild(buildDiagnosticsServerCard(app));
   }
-  const container = card({ title: "诊断" });
-  container.appendChild(kv(rows.map(([label, value]) => [label, el("span", { class: "mono", text: value })])));
-  return container;
+  return grid;
+}
+
+function buildDiagnosticsServerCard(app: App): HTMLElement {
+  const health = app.state.health;
+  const login = app.state.hostStatus?.login;
+  const certificate = app.state.certificate;
+  const cardNode = card({
+    title: "服务器与 TLS",
+    badges: [health?.reachable ? badge("可达", "success") : badge("不可达", "neutral")],
+    className: "settings-card",
+  });
+  const rows: Array<[string, Child]> = [];
+  if (app.isHost) {
+    rows.push(["服务器地址", mono(login?.serverUrl ?? health?.url ?? "—")]);
+  }
+  if (health?.reachable) {
+    rows.push(["产品", health.product ?? "NyanDesk"]);
+    rows.push(["版本", mono(health.version ?? "—")]);
+    rows.push(["协议", health.protocol ?? "nd/1"]);
+    rows.push(["数据面", health.dataPlaneTransport ?? "websocket"]);
+    rows.push([
+      "QUIC",
+      health.quicSupported ? "可用" : health.quicReason ?? "不可用",
+    ]);
+    rows.push(["服务器时间", formatDateTime(health.serverTimeUtc)]);
+  } else if (health && !health.reachable) {
+    cardNode.appendChild(formError(health.error ?? "服务器不可达。"));
+  }
+  if (app.isHost) {
+    const fingerprint = certificate?.trustedAuthority?.sha256Fingerprint;
+    rows.push([
+      "信任 CA",
+      fingerprint
+        ? el("span", { class: "mono tiny", text: formatFingerprint(fingerprint) })
+        : el("span", { class: "muted", text: "未导入" }),
+    ]);
+    rows.push(["信任库", mono(certificate?.trustStorePath ?? "—")]);
+  }
+  if (rows.length > 0) {
+    cardNode.appendChild(kv(rows));
+  } else {
+    cardNode.appendChild(el("p", { class: "muted small empty-hint", text: "暂无服务器数据。" }));
+  }
+  return cardNode;
 }
 
 /* ------------------------------------------------------------------ host connection */
 
 function renderHostConnectionTab(app: App): HTMLElement {
-  const wrap = el("div", { class: "stack" });
+  const grid = el("div", { class: "settings-grid" });
+  const left = el("div", { class: "stack settings-col" });
+  left.appendChild(buildServerConnectionCard(app));
+  left.appendChild(buildWebRemoteCard(app));
+  const right = el("div", { class: "stack settings-col" });
+  right.appendChild(buildCertificateCard(app));
+  grid.append(left, right);
+  return grid;
+}
+
+function buildServerConnectionCard(app: App): HTMLElement {
   const status = app.state.hostStatus;
   const login = status?.login;
   const health = app.state.health;
@@ -106,13 +227,14 @@ function renderHostConnectionTab(app: App): HTMLElement {
         }),
       ]
     : [];
-  const server = card({
-    title: "服务器",
+  const container = card({
+    title: "服务器连接",
     badges: [login?.loggedIn ? badge("已登录", "success") : badge("未登录", "neutral")],
     actions: serverActions,
+    className: "settings-card",
   });
   if (app.state.hostLoading) {
-    server.classList.add("is-loading");
+    container.classList.add("is-loading");
   }
 
   const form = el("form", { class: "form" });
@@ -121,12 +243,13 @@ function renderHostConnectionTab(app: App): HTMLElement {
     attrs: {
       type: "url",
       inputmode: "url",
-      placeholder: "https://desk.example.com",
+      placeholder: "https://192.168.1.10:8443",
       autocomplete: "off",
       spellcheck: "false",
-      value: login?.serverUrl ?? "http://127.0.0.1:8787",
+      value: login?.serverUrl ?? app.state.health?.url ?? "http://127.0.0.1:8787",
     },
   });
+  urlInput.id = "host-server-url";
   const keyInput = el("input", {
     class: "input mono",
     attrs: {
@@ -137,6 +260,16 @@ function renderHostConnectionTab(app: App): HTMLElement {
       spellcheck: "false",
     },
   });
+  keyInput.id = "host-server-key";
+
+  const urlField = el("div", { class: "field" });
+  urlField.appendChild(el("label", { text: "服务器地址", attrs: { for: "host-server-url" } }));
+  urlField.appendChild(urlInput);
+  const keyField = el("div", { class: "field" });
+  keyField.appendChild(el("label", { text: "服务器密钥", attrs: { for: "host-server-key" } }));
+  keyField.appendChild(keyInput);
+  form.append(urlField, keyField);
+
   const errorSlot = el("div", { class: "stack" });
   const actions = el("div", { class: "row" });
   const loginButton = button(login?.loggedIn ? "更新登录" : "登录服务器", {
@@ -144,8 +277,10 @@ function renderHostConnectionTab(app: App): HTMLElement {
     icon: "lock",
     type: "submit",
   });
-  const checkButton = button("检查服务器", { variant: "secondary", icon: "server" });
+  const checkButton = button("检测连接", { variant: "secondary", icon: "server" });
   append(actions, loginButton, checkButton);
+  form.appendChild(actions);
+  form.appendChild(errorSlot);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -165,7 +300,7 @@ function renderHostConnectionTab(app: App): HTMLElement {
       .hostLogin(urlInput.value.trim(), keyInput.value)
       .then(() => {
         keyInput.value = "";
-        errorSlot.appendChild(formOk("已保存。"));
+        toast("已保存。", "ok");
       })
       .catch((error: unknown) => {
         errorSlot.appendChild(formError(describeError(error)));
@@ -190,75 +325,48 @@ function renderHostConnectionTab(app: App): HTMLElement {
       });
   });
 
-  const urlField = el("div", { class: "field" });
-  const urlId = "host-server-url";
-  urlInput.id = urlId;
-  urlField.appendChild(el("label", { text: "服务器地址", attrs: { for: urlId } }));
-  urlField.appendChild(urlInput);
-  urlField.appendChild(el("span", { class: "hint", text: "HTTPS；本机调试可用 http://127.0.0.1。" }));
-  form.appendChild(urlField);
+  container.appendChild(form);
 
-  const keyField = el("div", { class: "field" });
-  const keyId = "host-server-key";
-  keyInput.id = keyId;
-  keyField.appendChild(el("label", { text: "服务器密钥", attrs: { for: keyId } }));
-  keyField.appendChild(keyInput);
-  keyField.appendChild(el("span", { class: "hint", text: "114 位字符。" }));
-  form.appendChild(keyField);
-
-  form.appendChild(actions);
-  form.appendChild(errorSlot);
-  server.appendChild(form);
-
+  const rows: Array<[string, Child]> = [];
   if (login?.loggedIn) {
-    server.appendChild(el("hr", { class: "divider" }));
-    server.appendChild(
-      kv([
-        ["服务器地址", el("span", { class: "mono", text: login.serverUrl ?? "—" })],
-        ["密钥掩码", el("span", { class: "mono", text: login.keyMasked ?? "—" })],
-        ["密钥指纹", el("span", { class: "mono", text: shortenFingerprint(login.keyFingerprint) })],
-        ["登录时间", formatDateTime(login.updatedAtUtc)],
-      ]),
-    );
+    rows.push(["服务器地址", mono(login.serverUrl ?? "—")]);
+    rows.push(["密钥掩码", mono(login.keyMasked ?? "—")]);
+    rows.push(["密钥指纹", mono(shortenFingerprint(login.keyFingerprint))]);
+    rows.push(["登录时间", formatDateTime(login.updatedAtUtc)]);
   }
-
   if (health) {
-    server.appendChild(el("hr", { class: "divider" }));
     if (health.reachable) {
-      server.appendChild(
-        kv([
-          [
-            "健康状态",
-            statusPill("ok", `可达${health.version ? ` · ${health.version}` : ""}`),
-          ],
-          ["协议", health.protocol ?? "—"],
-          ["数据面", health.dataPlaneTransport ?? "websocket"],
-          ["服务器时间", formatDateTime(health.serverTimeUtc)],
-        ]),
-      );
+      rows.push([
+        "健康状态",
+        statusPill("ok", `可达${health.version ? ` · ${health.version}` : ""}`),
+      ]);
+      rows.push(["协议", mono(health.protocol ?? "—")]);
+      rows.push(["数据面", mono(health.dataPlaneTransport ?? "websocket")]);
+      rows.push(["服务器时间", formatDateTime(health.serverTimeUtc)]);
     } else {
-      server.appendChild(formError(health.error ?? "服务器不可达。"));
+      container.appendChild(formError(health.error ?? "服务器不可达。"));
     }
   }
-  wrap.appendChild(server);
-  wrap.appendChild(buildWebRemoteCard(app));
-  return wrap;
+  if (rows.length > 0) {
+    container.appendChild(el("hr", { class: "divider" }));
+    container.appendChild(kv(rows));
+  }
+  return container;
 }
 
 function buildWebRemoteCard(app: App): HTMLElement {
   const login = app.state.hostStatus?.login;
-  const initial = login?.serverUrl ?? "http://127.0.0.1:8787";
-
-  const container = card({ title: "Web 远程界面" });
+  const initial = login?.serverUrl ?? app.state.health?.url ?? "http://127.0.0.1:8787";
+  const container = card({ title: "Web 远程界面", className: "settings-card" });
 
   const input = el("input", {
     class: "input mono",
     attrs: {
       type: "url",
-      placeholder: "https://desk.example.com",
+      placeholder: "https://192.168.1.10:8443",
       autocomplete: "off",
       spellcheck: "false",
-      "aria-label": "服务器地址",
+      "aria-label": "Web 远程界面服务器地址",
       value: initial,
     },
   });
@@ -287,10 +395,11 @@ function buildWebRemoteCard(app: App): HTMLElement {
   };
 
   const actions = el("div", { class: "row" });
-  actions.appendChild(button("打开", { variant: "primary", icon: "globe", onClick: open }));
+  actions.appendChild(button("打开", { variant: "primary", small: true, icon: "globe", onClick: open }));
   actions.appendChild(
     button("复制链接", {
       variant: "secondary",
+      small: true,
       icon: "copy",
       onClick: () => {
         const target = buildWebRemoteUrl(input.value);
@@ -311,10 +420,368 @@ function buildWebRemoteCard(app: App): HTMLElement {
   return container;
 }
 
+/* ------------------------------------------------------------------ certificate card */
+
+function buildCertificateCard(app: App): HTMLElement {
+  const state = app.state.certificate;
+  const pendingBadge = badge("Windows 待验收", "warning");
+  pendingBadge.title = "Windows Root 证书存储安装已实现，待在 Windows 环境验收。";
+  const container = card({
+    title: "证书与 TLS",
+    badges: [
+      state?.hasTrustedAuthority ? badge("CA 已信任", "success") : badge("未导入 CA", "neutral"),
+      pendingBadge,
+    ],
+    className: "settings-card certificate-card",
+  });
+
+  if (app.state.certificateError) {
+    container.appendChild(formError(app.state.certificateError));
+  }
+  if (app.state.certificateNotice) {
+    const notice = app.state.certificateNotice;
+    container.appendChild(
+      notice.tone === "ok" ? formOk(notice.message) : formError(notice.message),
+    );
+  }
+
+  if (state?.trustedAuthority) {
+    container.appendChild(
+      buildFingerprintBlock("CA 指纹", state.trustedAuthority.sha256Fingerprint, app),
+    );
+    container.appendChild(
+      kv([
+        ["CA 主体", mono(state.trustedAuthority.subject)],
+        ["有效期至", formatDateTime(state.trustedAuthority.notAfterUtc)],
+        ["导入时间", formatDateTime(state.trustedAtUtc)],
+        ["导入来源", state.trustedSource ?? "—"],
+      ]),
+    );
+  } else if (state) {
+    container.appendChild(
+      el("div", { class: "cert-empty", text: "未导入服务器 CA 证书。可通过导入或服务端导出的 CA 文件添加。" }),
+    );
+  } else {
+    container.appendChild(el("div", { class: "cert-empty", text: "读取中…" }));
+  }
+
+  const panelHost = el("div", { class: "cert-panel-host" });
+  const actions = el("div", { class: "cert-actions" });
+  let activePanel: "generate" | "import" | null = null;
+
+  const showPanel = (panel: "generate" | "import" | null): void => {
+    activePanel = activePanel === panel ? null : panel;
+    clear(panelHost);
+    if (activePanel === "generate") {
+      panelHost.appendChild(buildGeneratePanel(app, () => showPanel(null)));
+    } else if (activePanel === "import") {
+      panelHost.appendChild(buildImportPanel(app, () => showPanel(null)));
+    }
+  };
+
+  const probeButton = button("查看指纹", {
+    variant: "secondary",
+    small: true,
+    icon: "search",
+    onClick: () => {
+      const urlInput = document.getElementById("host-server-url") as HTMLInputElement | null;
+      const url = urlInput?.value.trim() || app.state.hostStatus?.login?.serverUrl || "";
+      if (!url) {
+        app.setCertificateNotice("err", "请先填写服务器地址。");
+        return;
+      }
+      probeButton.disabled = true;
+      void app
+        .probeCertificate(url)
+        .catch((error: unknown) => app.setCertificateNotice("err", describeError(error)))
+        .finally(() => {
+          probeButton.disabled = false;
+        });
+    },
+  });
+
+  append(
+    actions,
+    button("生成", {
+      variant: "secondary",
+      small: true,
+      icon: "spark",
+      onClick: () => showPanel("generate"),
+    }),
+    button("导入", {
+      variant: "secondary",
+      small: true,
+      icon: "lock",
+      onClick: () => showPanel("import"),
+    }),
+    probeButton,
+    button("导出 CA", {
+      variant: "secondary",
+      small: true,
+      icon: "external",
+      onClick: () => {
+        void app
+          .exportCertificate()
+          .catch((error: unknown) => app.setCertificateNotice("err", describeError(error)));
+      },
+    }),
+    button("安装信任根", {
+      variant: "secondary",
+      small: true,
+      icon: "shield",
+      onClick: () => {
+        void app
+          .installSystemTrust()
+          .catch((error: unknown) => app.setCertificateNotice("err", describeError(error)));
+      },
+    }),
+  );
+  container.appendChild(actions);
+  container.appendChild(panelHost);
+
+  const probe = app.state.certificateProbe;
+  if (probe) {
+    container.appendChild(el("hr", { class: "divider" }));
+    if (probe.reachable && probe.serverCertificate) {
+      const server = probe.serverCertificate;
+      const head = el("div", { class: "cert-subhead" });
+      head.appendChild(el("span", { class: "cert-subtitle", text: "服务器证书" }));
+      head.appendChild(
+        badge(
+          probe.caMatches ? "与已导入 CA 匹配" : "系统信任或未匹配已导入 CA",
+          probe.caMatches ? "success" : "warning",
+        ),
+      );
+      container.appendChild(head);
+      container.appendChild(buildFingerprintBlock("服务器证书指纹", server.serverFingerprint, app));
+      container.appendChild(
+        kv([
+          ["CA 指纹", buildFingerprintInline(server.caFingerprint, app)],
+          ["SAN", el("span", { class: "mono tiny", text: formatSans(server.dnsNames, server.ipAddresses) })],
+          ["有效期至", formatDateTime(server.serverNotAfterUtc)],
+          ["CA 下载路径", mono(server.caDownloadPath)],
+        ]),
+      );
+    } else {
+      container.appendChild(formError(probe.error ?? "TLS 探测失败。"));
+      if (probe.presentedCertificate) {
+        container.appendChild(
+          buildFingerprintBlock(
+            "服务器证书指纹",
+            probe.presentedCertificate.sha256Fingerprint,
+            app,
+          ),
+        );
+      }
+    }
+  }
+
+  if (app.state.certificateExport) {
+    const exported = app.state.certificateExport;
+    container.appendChild(el("hr", { class: "divider" }));
+    container.appendChild(formOk(exported.message));
+    const pathRow = el("div", { class: "cert-path-row" });
+    append(pathRow, mono(exported.path));
+    pathRow.appendChild(
+      iconButton("copy", "复制导出路径", () => void app.copy(exported.path, "CA 导出路径")),
+    );
+    container.appendChild(pathRow);
+  }
+
+  if (app.state.certificateTrust) {
+    const trust = app.state.certificateTrust;
+    container.appendChild(el("hr", { class: "divider" }));
+    if (trust.installed) {
+      container.appendChild(
+        formOk(`${trust.message ?? "已安装系统信任根。"}${trust.method ? `（${trust.method}）` : ""}`),
+      );
+      if (trust.requiresElevation) {
+        container.appendChild(
+          el("div", { class: "hint", text: "如需全机信任，请以管理员 / root 身份重新安装。" }),
+        );
+      }
+    } else {
+      container.appendChild(formError(trust.message ?? "系统信任根安装未完成。"));
+      if (trust.commands.length > 0) {
+        container.appendChild(buildCommandList(app, trust.commands));
+      }
+    }
+  }
+
+  if (state?.generatedBundle) {
+    const bundle = state.generatedBundle;
+    container.appendChild(el("hr", { class: "divider" }));
+    container.appendChild(
+      el("div", { class: "cert-subtitle", text: "本地生成的证书包" }),
+    );
+    container.appendChild(
+      kv([
+        [
+          "CA 指纹",
+          buildFingerprintInline(bundle.authorityFingerprint, app),
+        ],
+        ["服务器证书指纹", mono(shortenCertificateFingerprint(bundle.serverFingerprint))],
+        ["签发 SAN", el("span", { class: "mono tiny", text: bundle.sans })],
+        ["输出目录", mono(state.generatedDirectory)],
+        ["CA 文件", mono(bundle.authorityCertificatePath)],
+        ["服务器证书", mono(bundle.serverCertificatePath)],
+        ["服务器私钥", mono(bundle.serverPrivateKeyPath)],
+      ]),
+    );
+  }
+
+  return container;
+}
+
+function buildGeneratePanel(app: App, close: () => void): HTMLElement {
+  const form = el("form", { class: "cert-inline-form" });
+  const input = el("input", {
+    class: "input mono",
+    attrs: {
+      type: "text",
+      placeholder: "主机名（可选，默认本机 IP 与 localhost）",
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-label": "证书主机名",
+    },
+  });
+  const submit = button("生成", { variant: "primary", small: true, icon: "spark", type: "submit" });
+  const cancel = button("取消", { variant: "ghost", small: true, onClick: close });
+  const row = el("div", { class: "cert-inline-row" });
+  append(row, input, submit, cancel);
+  form.appendChild(row);
+  form.appendChild(
+    el("span", { class: "hint", text: "生成到本地目录，不会自动替换已信任的 CA。" }),
+  );
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    void app
+      .generateCertificate(input.value.trim() || undefined)
+      .catch((error: unknown) => app.setCertificateNotice("err", describeError(error)))
+      .finally(() => {
+        submit.disabled = false;
+      });
+  });
+  return form;
+}
+
+function buildImportPanel(app: App, close: () => void): HTMLElement {
+  const form = el("form", { class: "cert-inline-form cert-import-form" });
+  const fileInput = el("input", {
+    class: "input cert-file-input",
+    attrs: {
+      type: "file",
+      accept: ".pem,.crt,.cer,.ca,.pfx,.p12",
+      "aria-label": "证书文件",
+    },
+  });
+  const passwordInput = el("input", {
+    class: "input mono",
+    attrs: {
+      type: "password",
+      placeholder: "PFX 口令",
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-label": "PFX 口令",
+    },
+  });
+  passwordInput.hidden = true;
+  fileInput.addEventListener("change", () => {
+    const fileName = fileInput.files?.[0]?.name ?? "";
+    const kind = detectCertificateKind(fileName);
+    passwordInput.hidden = kind !== "pfx";
+    if (kind !== "pfx") {
+      passwordInput.value = "";
+    }
+  });
+
+  const submit = button("导入", { variant: "primary", small: true, icon: "lock", type: "submit" });
+  const cancel = button("取消", { variant: "ghost", small: true, onClick: close });
+  const row = el("div", { class: "cert-inline-row" });
+  append(row, fileInput, passwordInput, submit, cancel);
+  form.appendChild(row);
+  form.appendChild(el("span", { class: "hint", text: "PFX 口令仅用于本次解析，不会写入日志或保存。" }));
+
+  const localError = el("div", { class: "stack" });
+  form.appendChild(localError);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clear(localError);
+    const file = fileInput.files?.[0];
+    if (!file) {
+      localError.appendChild(formError("请选择 PEM 或 PFX 证书文件。"));
+      return;
+    }
+    submit.disabled = true;
+    void (async () => {
+      try {
+        const contentBase64 = arrayBufferToBase64(await file.arrayBuffer());
+        const password =
+          detectCertificateKind(file.name) === "pfx" ? passwordInput.value : undefined;
+        await app.importCertificate(file.name, contentBase64, password);
+      } catch (error) {
+        app.setCertificateNotice("err", describeError(error));
+      } finally {
+        passwordInput.value = "";
+        submit.disabled = false;
+      }
+    })();
+  });
+  return form;
+}
+
+function buildCommandList(app: App, commands: readonly string[]): HTMLElement {
+  const container = el("div", { class: "cert-commands" });
+  const head = el("div", { class: "cert-command-head" });
+  head.appendChild(el("span", { class: "field-label", text: "手动安装命令" }));
+  head.appendChild(
+    iconButton("copy", "复制全部命令", () => void app.copy(commands.join("\n"), "安装命令")),
+  );
+  container.appendChild(head);
+  for (const command of commands) {
+    const row = el("div", { class: "cert-command-row" });
+    row.appendChild(el("code", { class: "cert-command", text: command }));
+    row.appendChild(
+      iconButton("copy", "复制命令", () => void app.copy(command, "命令")),
+    );
+    container.appendChild(row);
+  }
+  return container;
+}
+
+function buildFingerprintBlock(label: string, fingerprint: string, app: App): HTMLElement {
+  const block = el("div", { class: "fingerprint-block" });
+  const head = el("div", { class: "fingerprint-head" });
+  head.appendChild(el("span", { class: "field-label", text: label }));
+  head.appendChild(
+    iconButton("copy", `复制${label}`, () => void app.copy(formatFingerprint(fingerprint), label)),
+  );
+  block.appendChild(head);
+  block.appendChild(el("code", { class: "fingerprint-value", text: formatFingerprint(fingerprint) }));
+  return block;
+}
+
+function buildFingerprintInline(fingerprint: string, app: App): HTMLElement {
+  const wrap = el("span", { class: "fingerprint-inline" });
+  wrap.appendChild(
+    el("code", { class: "mono tiny", text: shortenCertificateFingerprint(fingerprint) }),
+  );
+  wrap.appendChild(
+    iconButton("copy", "复制指纹", () => void app.copy(formatFingerprint(fingerprint), "指纹")),
+  );
+  return wrap;
+}
+
+function mono(value: string): HTMLElement {
+  return el("span", { class: "mono tiny", text: value });
+}
+
 /* ------------------------------------------------------------------ remote connection */
 
 function renderRemoteConnectionTab(app: App): HTMLElement {
-  const wrap = el("div", { class: "stack" });
+  const grid = el("div", { class: "settings-grid diagnostics-grid" });
   const session = app.state.session;
   const health = app.state.health;
 
@@ -329,10 +796,11 @@ function renderRemoteConnectionTab(app: App): HTMLElement {
         onClick: () => void app.webLogout(),
       }),
     ],
+    className: "settings-card",
   });
   sessionCard.appendChild(
     kv([
-      ["设备名", session?.deviceName ?? "—"],
+      ["设备名", mono(session?.deviceName ?? "—")],
       [
         "剩余时间",
         el("span", {
@@ -342,10 +810,10 @@ function renderRemoteConnectionTab(app: App): HTMLElement {
         }),
       ],
       ["过期时间", formatDateTime(session?.expiresAtUtc)],
-      ["服务器版本", health?.version ?? session?.serverVersion ?? "—"],
+      ["服务器版本", mono(health?.version ?? session?.serverVersion ?? "—")],
     ]),
   );
-  wrap.appendChild(sessionCard);
+  grid.appendChild(sessionCard);
 
   const server = card({
     title: "服务器",
@@ -358,19 +826,20 @@ function renderRemoteConnectionTab(app: App): HTMLElement {
         onClick: () => void app.refreshHealth(),
       }),
     ],
+    className: "settings-card",
   });
   if (health?.reachable) {
     server.appendChild(
       kv([
-        ["版本", health.version ?? "—"],
-        ["协议", health.protocol ?? "nd/1"],
-        ["数据面", health.dataPlaneTransport ?? "websocket"],
+        ["版本", mono(health.version ?? "—")],
+        ["协议", mono(health.protocol ?? "nd/1")],
+        ["数据面", mono(health.dataPlaneTransport ?? "websocket")],
         ["服务器时间", formatDateTime(health.serverTimeUtc)],
       ]),
     );
   } else if (health && !health.reachable) {
     server.appendChild(formError(health.error ?? "服务器不可达。"));
   }
-  wrap.appendChild(server);
-  return wrap;
+  grid.appendChild(server);
+  return grid;
 }

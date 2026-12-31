@@ -85,6 +85,108 @@ public sealed record HostOpenExternalRequest(string? Url);
 /// <summary>Result of <c>POST /host/api/open-external</c>.</summary>
 public sealed record HostOpenExternalView(bool Opened);
 
+/// <summary>Sanitized public certificate fields shown in the settings certificate tab.</summary>
+public sealed record HostCertificateInfoView(
+    string Subject,
+    string Issuer,
+    string SerialNumber,
+    string Sha256Fingerprint,
+    DateTimeOffset NotBeforeUtc,
+    DateTimeOffset NotAfterUtc,
+    bool IsCertificateAuthority,
+    IReadOnlyList<string> DnsNames,
+    IReadOnlyList<string> IpAddresses,
+    string KeyAlgorithm);
+
+/// <summary>Paths and fingerprints of the locally generated certificate bundle.</summary>
+public sealed record HostCertificateBundleView(
+    string AuthorityCertificatePath,
+    string AuthorityKeyPath,
+    string ServerCertificatePath,
+    string ServerPrivateKeyPath,
+    string AuthorityFingerprint,
+    string ServerFingerprint,
+    string Subject,
+    string Sans);
+
+/// <summary>Client certificate state (trusted CA and generated bundle).</summary>
+public sealed record HostCertificateStateView(
+    bool HasTrustedAuthority,
+    HostCertificateInfoView? TrustedAuthority,
+    DateTimeOffset? TrustedAtUtc,
+    string? TrustedSource,
+    bool HasGeneratedBundle,
+    HostCertificateBundleView? GeneratedBundle,
+    string TrustStorePath,
+    string GeneratedDirectory,
+    string ExportDirectory,
+    string Platform,
+    bool WindowsVerificationPending);
+
+/// <summary>Request body of <c>POST /host/api/certificate/generate</c>.</summary>
+public sealed record HostCertificateGenerateRequest(string? Hostname, bool? Rotate);
+
+/// <summary>Request body of <c>POST /host/api/certificate/import</c>.</summary>
+public sealed record HostCertificateImportRequest(string? FileName, string? ContentBase64, string? Password);
+
+/// <summary>Result of a certificate generate/import action.</summary>
+public sealed record HostCertificateActionResultView(
+    HostCertificateStateView State,
+    string Message,
+    string? PreviousFingerprint,
+    bool Replaced);
+
+/// <summary>Request body of <c>POST /host/api/certificate/export</c>.</summary>
+public sealed record HostCertificateExportRequest(string? OutPath);
+
+/// <summary>Result of exporting the CA certificate.</summary>
+public sealed record HostCertificateExportView(
+    string Path,
+    string Fingerprint,
+    string Source,
+    string Pem,
+    string Message);
+
+/// <summary>Request body of <c>POST /host/api/certificate/probe</c>.</summary>
+public sealed record HostCertificateProbeRequest(string? Url);
+
+/// <summary>Server certificate metadata returned by the probe.</summary>
+public sealed record HostServerCertificateView(
+    string CaFingerprint,
+    string CaSubject,
+    string ServerFingerprint,
+    string ServerSubject,
+    string ServerIssuer,
+    DateTimeOffset ServerNotBeforeUtc,
+    DateTimeOffset ServerNotAfterUtc,
+    string SerialNumber,
+    IReadOnlyList<string> DnsNames,
+    IReadOnlyList<string> IpAddresses,
+    string CaDownloadPath);
+
+/// <summary>Result of probing a server's TLS certificate through the trusted CA.</summary>
+public sealed record HostCertificateProbeView(
+    string Url,
+    bool Reachable,
+    bool Trusted,
+    bool CaMatches,
+    HostServerCertificateView? ServerCertificate,
+    HostCertificateInfoView? PresentedCertificate,
+    string? TrustedCaFingerprint,
+    string? ServerCaFingerprint,
+    string? Error);
+
+/// <summary>Result of installing the CA into the system trust store.</summary>
+public sealed record HostTrustInstallView(
+    bool Installed,
+    bool RequiresElevation,
+    string Platform,
+    string Scope,
+    string? Method,
+    string? Message,
+    IReadOnlyList<string> Commands,
+    string? TargetPath);
+
 /// <summary>Source-generated JSON for the loopback bridge.</summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -99,6 +201,15 @@ public sealed record HostOpenExternalView(bool Opened);
 [JsonSerializable(typeof(HostLoginRequest))]
 [JsonSerializable(typeof(HostOpenExternalRequest))]
 [JsonSerializable(typeof(HostOpenExternalView))]
+[JsonSerializable(typeof(HostCertificateStateView))]
+[JsonSerializable(typeof(HostCertificateGenerateRequest))]
+[JsonSerializable(typeof(HostCertificateImportRequest))]
+[JsonSerializable(typeof(HostCertificateActionResultView))]
+[JsonSerializable(typeof(HostCertificateExportRequest))]
+[JsonSerializable(typeof(HostCertificateExportView))]
+[JsonSerializable(typeof(HostCertificateProbeRequest))]
+[JsonSerializable(typeof(HostCertificateProbeView))]
+[JsonSerializable(typeof(HostTrustInstallView))]
 public partial class HostBridgeJsonContext : JsonSerializerContext
 {
 }

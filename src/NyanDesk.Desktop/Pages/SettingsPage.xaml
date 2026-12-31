@@ -82,6 +82,85 @@
                 BorderThickness="1"
                 CornerRadius="12">
                 <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Settings_CertHeader" Style="{StaticResource SectionTitleTextStyle}" />
+
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Uid="Settings_CertStatusLabel" Opacity="0.7" />
+                        <TextBlock x:Name="CertStatusValue" Grid.Column="1" TextWrapping="Wrap" />
+
+                        <TextBlock
+                            x:Uid="Settings_CertFingerprintLabel"
+                            Grid.Row="1"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="CertFingerprintValue"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            FontFamily="Consolas"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+
+                        <TextBlock
+                            x:Uid="Settings_CertPathLabel"
+                            Grid.Row="2"
+                            Opacity="0.7" />
+                        <TextBlock
+                            x:Name="CertPathValue"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox
+                            x:Name="CertHostBox"
+                            x:Uid="Settings_CertHostBox"
+                            Width="220" />
+                        <Button x:Name="CertGenerateButton" x:Uid="Settings_CertGenerateButton" Click="OnCertGenerateClick" />
+                        <Button x:Name="CertViewButton" x:Uid="Settings_CertViewButton" Click="OnCertViewClick" />
+                        <Button x:Name="CertExportButton" x:Uid="Settings_CertExportButton" Click="OnCertExportClick" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox
+                            x:Name="CertImportPathBox"
+                            x:Uid="Settings_CertImportPathBox"
+                            Width="300" />
+                        <PasswordBox
+                            x:Name="CertImportPasswordBox"
+                            x:Uid="Settings_CertImportPasswordBox"
+                            Width="160" />
+                        <Button x:Name="CertImportButton" x:Uid="Settings_CertImportButton" Click="OnCertImportClick" />
+                        <Button x:Name="CertTrustButton" x:Uid="Settings_CertTrustButton" Click="OnCertTrustClick" />
+                    </StackPanel>
+
+                    <TextBlock
+                        x:Name="CertMessage"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+
+                    <TextBlock x:Uid="Settings_CertWindowsNote" Style="{StaticResource CaptionTextStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <StackPanel Spacing="12">
                     <TextBlock x:Uid="Settings_AppearanceHeader" Style="{StaticResource SectionTitleTextStyle}" />
                     <Grid ColumnSpacing="16" RowSpacing="8">
                         <Grid.ColumnDefinitions>

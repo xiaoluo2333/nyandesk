@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using NyanDesk.Client;
+using NyanDesk.Core.Certificates;
 using NyanDesk.Core.Devices;
 using NyanDesk.Core.Servers;
 using NyanDesk.Ipc;
@@ -58,6 +59,7 @@ public sealed class HostBridge : IAsyncDisposable
     public const string TokenHeader = "X-NyanDesk-Host-Token";
 
     private const int MaxBodyBytes = 8 * 1024;
+    private const int MaxCertificateBodyBytes = 64 * 1024;
     private const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
         "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
@@ -70,6 +72,8 @@ public sealed class HostBridge : IAsyncDisposable
     private readonly string _token;
     private readonly byte[] _tokenBytes;
     private readonly string _indexHtml;
+    private readonly string _dataDirectory;
+    private readonly ClientCertificateStore _certificateStore;
 
     private string _authority = string.Empty;
 
@@ -81,6 +85,8 @@ public sealed class HostBridge : IAsyncDisposable
         _logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("NyanDesk.Host");
         _token = token;
         _tokenBytes = Encoding.UTF8.GetBytes(token);
+        _dataDirectory = options.DataDirectory ?? ShellPaths.ResolveDataDirectory();
+        _certificateStore = new ClientCertificateStore(_dataDirectory);
         _indexHtml = InjectBootstrap(
             File.ReadAllText(Path.Combine(options.WebRoot, "index.html")),
             $"{ApiBase}/bootstrap.js");
@@ -218,6 +224,12 @@ public sealed class HostBridge : IAsyncDisposable
         _app.MapPost($"{ApiBase}/logout", (Delegate)HandleLogoutAsync);
         _app.MapGet($"{ApiBase}/logs", (Delegate)HandleLogsAsync);
         _app.MapPost($"{ApiBase}/open-external", (Delegate)HandleOpenExternalAsync);
+        _app.MapGet($"{ApiBase}/certificate", (Delegate)HandleCertificateStateAsync);
+        _app.MapPost($"{ApiBase}/certificate/generate", (Delegate)HandleCertificateGenerateAsync);
+        _app.MapPost($"{ApiBase}/certificate/import", (Delegate)HandleCertificateImportAsync);
+        _app.MapPost($"{ApiBase}/certificate/export", (Delegate)HandleCertificateExportAsync);
+        _app.MapPost($"{ApiBase}/certificate/probe", (Delegate)HandleCertificateProbeAsync);
+        _app.MapPost($"{ApiBase}/certificate/trust/install", (Delegate)HandleCertificateTrustInstallAsync);
     }
 
     private static string InjectBootstrap(string html, string scriptPath)
@@ -332,26 +344,12 @@ public sealed class HostBridge : IAsyncDisposable
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
 
+        TlsTrustContext trust;
         try
         {
-            using var identity = new DeviceIdentityService(new EphemeralIdentityStore());
-            await using var client = new NyanDeskServerClient(endpoint, identity);
-            ServerHealth health = await client.GetHealthAsync(timeout.Token).ConfigureAwait(false);
-            return Json(new HostHealthView(
-                endpoint.ToString(),
-                true,
-                health.Product,
-                health.Version,
-                health.Protocol,
-                health.ServerTimeUtc,
-                health.DataPlaneTransport,
-                health.QuicSupported,
-                health.DataPlane?.QuicReason,
-                null),
-                HostBridgeJsonContext.Default.HostHealthView);
+            trust = _certificateStore.CreateTrustContext();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException
-            or ServerRequestException or JsonException)
+        catch (CertificateException ex)
         {
             return Json(new HostHealthView(
                 endpoint.ToString(),
@@ -363,8 +361,49 @@ public sealed class HostBridge : IAsyncDisposable
                 null,
                 null,
                 null,
-                DescribeProbeFailure(ex)),
+                ex.Message),
                 HostBridgeJsonContext.Default.HostHealthView);
+        }
+
+        using (trust)
+        {
+            try
+            {
+                using var identity = new DeviceIdentityService(new EphemeralIdentityStore());
+                await using var client = new NyanDeskServerClient(endpoint, identity, httpClient: null, trust);
+                ServerHealth health = await client.GetHealthAsync(timeout.Token).ConfigureAwait(false);
+                return Json(new HostHealthView(
+                    endpoint.ToString(),
+                    true,
+                    health.Product,
+                    health.Version,
+                    health.Protocol,
+                    health.ServerTimeUtc,
+                    health.DataPlaneTransport,
+                    health.QuicSupported,
+                    health.DataPlane?.QuicReason,
+                    null),
+                    HostBridgeJsonContext.Default.HostHealthView);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException
+                or ServerRequestException or JsonException)
+            {
+                string message = trust.HasTrustFailure
+                    ? trust.LastFailureReason!
+                    : DescribeProbeFailure(ex);
+                return Json(new HostHealthView(
+                    endpoint.ToString(),
+                    false,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    message),
+                    HostBridgeJsonContext.Default.HostHealthView);
+            }
         }
     }
 
@@ -496,21 +535,357 @@ public sealed class HostBridge : IAsyncDisposable
         return Json(new HostOpenExternalView(true), HostBridgeJsonContext.Default.HostOpenExternalView);
     }
 
-    private async Task<byte[]> ReadRawBodyAsync(HttpContext context)
+    private IResult HandleCertificateStateAsync(HttpContext context)
     {
-        if (context.Request.ContentLength is > MaxBodyBytes)
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        try
+        {
+            return Json(BuildCertificateState(), HostBridgeJsonContext.Default.HostCertificateStateView);
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+    }
+
+    private async Task<IResult> HandleCertificateGenerateAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostCertificateGenerateRequest? body = await ReadBodyAsync(
+            context,
+            HostBridgeJsonContext.Default.HostCertificateGenerateRequest,
+            MaxCertificateBodyBytes).ConfigureAwait(false);
+        string? hostname = body?.Hostname?.Trim();
+        var options = new CertificateGenerationOptions
+        {
+            HostNames = string.IsNullOrWhiteSpace(hostname) ? [] : [hostname],
+            IncludeLocalAddresses = true,
+            Rotate = body?.Rotate ?? true,
+        };
+
+        try
+        {
+            await _certificateStore.GenerateAsync(options, context.RequestAborted).ConfigureAwait(false);
+            HostCertificateStateView view = BuildCertificateState();
+            _logger.LogInformation(
+                "Certificate bundle generated: CA SHA-256 {CaFingerprint}; server SHA-256 {ServerFingerprint}.",
+                view.GeneratedBundle?.AuthorityFingerprint,
+                view.GeneratedBundle?.ServerFingerprint);
+            return Json(
+                new HostCertificateActionResultView(view, "已生成本地 CA 与服务器证书。", null, false),
+                HostBridgeJsonContext.Default.HostCertificateActionResultView);
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+    }
+
+    private async Task<IResult> HandleCertificateImportAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostCertificateImportRequest? body = await ReadBodyAsync(
+            context,
+            HostBridgeJsonContext.Default.HostCertificateImportRequest,
+            MaxCertificateBodyBytes).ConfigureAwait(false);
+        if (body?.ContentBase64 is null || string.IsNullOrWhiteSpace(body.ContentBase64))
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "请选择 PEM 或 PFX 证书文件。");
+        }
+
+        byte[] data;
+        try
+        {
+            data = Convert.FromBase64String(body.ContentBase64);
+        }
+        catch (FormatException)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "证书文件内容无效。");
+        }
+
+        try
+        {
+            TrustImportResult result = await _certificateStore
+                .ImportAsync(data, body.FileName ?? "certificate.pem", body.Password, context.RequestAborted)
+                .ConfigureAwait(false);
+            HostCertificateStateView view = BuildCertificateState();
+            string message = result.Replaced
+                ? $"已替换信任根（旧 CA {ShortFingerprint(result.PreviousAuthorityFingerprint)} → 新 CA {ShortFingerprint(result.Authority.Sha256Fingerprint)}）。"
+                : "已导入服务器 CA。";
+            _logger.LogInformation(
+                "Client certificate imported: CA SHA-256 {CaFingerprint}; replaced {Replaced}.",
+                result.Authority.Sha256Fingerprint,
+                result.Replaced);
+            return Json(
+                new HostCertificateActionResultView(view, message, result.PreviousAuthorityFingerprint, result.Replaced),
+                HostBridgeJsonContext.Default.HostCertificateActionResultView);
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+    }
+
+    private async Task<IResult> HandleCertificateExportAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostCertificateExportRequest? body = await ReadBodyAsync(
+            context,
+            HostBridgeJsonContext.Default.HostCertificateExportRequest,
+            MaxCertificateBodyBytes).ConfigureAwait(false);
+        try
+        {
+            TrustedCertificateExport export = await _certificateStore
+                .ExportAuthorityAsync(body?.OutPath, context.RequestAborted)
+                .ConfigureAwait(false);
+            _logger.LogInformation(
+                "CA certificate exported: source {Source}; SHA-256 {Fingerprint}; path {Path}.",
+                export.Source,
+                export.Fingerprint,
+                export.Path);
+            string message = string.Equals(export.Source, "generated", StringComparison.Ordinal)
+                ? "尚未导入信任根，已导出本地生成的 CA。"
+                : "已导出受信任的 CA 证书。";
+            return Json(
+                new HostCertificateExportView(export.Path, export.Fingerprint, export.Source, export.Pem, message),
+                HostBridgeJsonContext.Default.HostCertificateExportView);
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+    }
+
+    private async Task<IResult> HandleCertificateProbeAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        HostCertificateProbeRequest? body = await ReadBodyAsync(
+            context,
+            HostBridgeJsonContext.Default.HostCertificateProbeRequest,
+            MaxCertificateBodyBytes).ConfigureAwait(false);
+        if (body?.Url is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "缺少服务器地址。");
+        }
+
+        ServerEndpointError endpointError = ServerEndpoint.Validate(body.Url, out Uri? endpoint);
+        if (endpointError != ServerEndpointError.None || endpoint is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_url", DescribeEndpointError(endpointError));
+        }
+
+        TlsTrustContext trust;
+        try
+        {
+            trust = _certificateStore.CreateTrustContext();
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+
+        using (trust)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                using var identity = new DeviceIdentityService(new EphemeralIdentityStore());
+                await using var client = new NyanDeskServerClient(endpoint, identity, httpClient: null, trust);
+                ServerCertificateInfo info = await client.GetCertificateInfoAsync(timeout.Token).ConfigureAwait(false);
+                bool caMatches = trust.TrustedAuthority is not null &&
+                    string.Equals(
+                        trust.TrustedAuthority.Sha256Fingerprint,
+                        info.CaFingerprint,
+                        StringComparison.Ordinal);
+                return Json(
+                    new HostCertificateProbeView(
+                        endpoint.ToString(),
+                        true,
+                        true,
+                        caMatches,
+                        new HostServerCertificateView(
+                            info.CaFingerprint,
+                            info.CaSubject,
+                            info.ServerFingerprint,
+                            info.ServerSubject,
+                            info.ServerIssuer,
+                            info.ServerNotBeforeUtc,
+                            info.ServerNotAfterUtc,
+                            info.SerialNumber,
+                            info.DnsNames,
+                            info.IpAddresses,
+                            info.CaDownloadPath),
+                        trust.LastPresentedCertificate is null ? null : MapCertificateInfo(trust.LastPresentedCertificate),
+                        trust.TrustedAuthority?.Sha256Fingerprint,
+                        info.CaFingerprint,
+                        null),
+                    HostBridgeJsonContext.Default.HostCertificateProbeView);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException
+                or ServerRequestException or JsonException)
+            {
+                string error = trust.HasTrustFailure ? trust.LastFailureReason! : DescribeProbeFailure(ex);
+                return Json(
+                    new HostCertificateProbeView(
+                        endpoint.ToString(),
+                        false,
+                        false,
+                        false,
+                        null,
+                        trust.LastPresentedCertificate is null ? null : MapCertificateInfo(trust.LastPresentedCertificate),
+                        trust.TrustedAuthority?.Sha256Fingerprint,
+                        null,
+                        error),
+                    HostBridgeJsonContext.Default.HostCertificateProbeView);
+            }
+        }
+    }
+
+    private async Task<IResult> HandleCertificateTrustInstallAsync(HttpContext context)
+    {
+        if (RejectUntrusted(context, requireToken: true) is { } rejection)
+        {
+            return rejection;
+        }
+
+        try
+        {
+            TrustedCertificateExport export = await _certificateStore
+                .ExportAuthorityAsync(null, context.RequestAborted)
+                .ConfigureAwait(false);
+            SystemTrustResult result = await SystemTrustInstaller
+                .InstallAsync(export.Pem, export.Fingerprint, export.Path, context.RequestAborted)
+                .ConfigureAwait(false);
+            _logger.LogInformation(
+                "System trust install requested: installed {Installed}; scope {Scope}; method {Method}.",
+                result.Installed,
+                result.Scope,
+                result.Method ?? "none");
+            return Json(
+                new HostTrustInstallView(
+                    result.Installed,
+                    result.RequiresElevation,
+                    result.Platform,
+                    result.Scope,
+                    result.Method,
+                    result.Message,
+                    result.Commands,
+                    result.TargetPath),
+                HostBridgeJsonContext.Default.HostTrustInstallView);
+        }
+        catch (CertificateException ex)
+        {
+            return Error(StatusCodes.Status400BadRequest, "certificate_error", ex.Message);
+        }
+    }
+
+    private HostCertificateStateView BuildCertificateState()
+    {
+        ClientCertificateState state = _certificateStore.GetState();
+        HostCertificateBundleView? bundle = null;
+        if (state.GeneratedBundle is not null)
+        {
+            CertificateSubjectInfo server = state.GeneratedBundle.Server;
+            bundle = new HostCertificateBundleView(
+                Path.Combine(_certificateStore.GeneratedDirectory, ServerCertificateStore.AuthorityCertificateFileName),
+                Path.Combine(_certificateStore.GeneratedDirectory, ServerCertificateStore.AuthorityKeyFileName),
+                Path.Combine(_certificateStore.GeneratedDirectory, ServerCertificateStore.ServerCertificateFileName),
+                Path.Combine(_certificateStore.GeneratedDirectory, ServerCertificateStore.ServerKeyFileName),
+                state.GeneratedBundle.Authority.Sha256Fingerprint,
+                server.Sha256Fingerprint,
+                server.Subject,
+                FormatSans(server));
+        }
+
+        return new HostCertificateStateView(
+            state.TrustedAuthority is not null,
+            state.TrustedAuthority is null ? null : MapCertificateInfo(state.TrustedAuthority),
+            state.TrustedAtUtc,
+            state.TrustedSource,
+            bundle is not null,
+            bundle,
+            state.TrustStorePath,
+            state.GeneratedDirectory,
+            state.ExportDirectory,
+            OperatingSystem.IsWindows() ? "windows" : "linux",
+            true);
+    }
+
+    private static HostCertificateInfoView MapCertificateInfo(CertificateSubjectInfo info) =>
+        new(
+            info.Subject,
+            info.Issuer,
+            info.SerialNumber,
+            info.Sha256Fingerprint,
+            info.NotBeforeUtc,
+            info.NotAfterUtc,
+            info.IsCertificateAuthority,
+            info.DnsNames,
+            info.IpAddresses,
+            info.KeyAlgorithm);
+
+    private static string FormatSans(CertificateSubjectInfo info)
+    {
+        var parts = new List<string>(info.DnsNames.Count + info.IpAddresses.Count);
+        parts.AddRange(info.DnsNames.Select(static name => "DNS:" + name));
+        parts.AddRange(info.IpAddresses.Select(static ip => ip.Contains(':') ? "IP:[" + ip + "]" : "IP:" + ip));
+        return parts.Count == 0 ? "无" : string.Join(", ", parts);
+    }
+
+    private static string ShortFingerprint(string? fingerprint)
+    {
+        if (string.IsNullOrWhiteSpace(fingerprint))
+        {
+            return "—";
+        }
+
+        return fingerprint.Length <= 16 ? fingerprint.ToLowerInvariant() : fingerprint[..16].ToLowerInvariant();
+    }
+
+    private async Task<byte[]> ReadRawBodyAsync(HttpContext context, int maxBytes = MaxBodyBytes)
+    {
+        if (context.Request.ContentLength is > MaxBodyBytes && maxBytes == MaxBodyBytes)
+        {
+            return [];
+        }
+
+        if (context.Request.ContentLength is > MaxCertificateBodyBytes)
         {
             return [];
         }
 
         using var buffer = new MemoryStream();
         await context.Request.Body.CopyToAsync(buffer, context.RequestAborted).ConfigureAwait(false);
-        return buffer.Length > MaxBodyBytes ? [] : buffer.ToArray();
+        return buffer.Length > maxBytes ? [] : buffer.ToArray();
     }
 
-    private async Task<T?> ReadBodyAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
+    private async Task<T?> ReadBodyAsync<T>(
+        HttpContext context,
+        JsonTypeInfo<T> typeInfo,
+        int maxBytes = MaxBodyBytes)
     {
-        byte[] raw = await ReadRawBodyAsync(context).ConfigureAwait(false);
+        byte[] raw = await ReadRawBodyAsync(context, maxBytes).ConfigureAwait(false);
         if (raw.Length == 0)
         {
             return default;

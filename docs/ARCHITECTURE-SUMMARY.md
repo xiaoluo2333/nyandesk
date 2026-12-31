@@ -38,7 +38,7 @@
 
 | 项目 | TFM | 跨平台 | 说明 |
 |---|---|---|---|
-| `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象 |
+| `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象、自签证书生成/导入、私有 CA 信任库、TLS 信任上下文与系统信任根安装 |
 | `NyanDesk.Protocol` | net10.0 | 是 | nd/1 帧头、控制消息、错误码、Ed25519 请求签名 |
 | `NyanDesk.Ipc` | net10.0 | 是 | 帧格式、HMAC 握手、消息编解码、命名管道（Windows）/ Unix 域套接字（Linux） |
 | `NyanDesk.Client` | net10.0 | 是 | 控制面客户端：签名请求、服务器密钥登录、信令 WebSocket |
@@ -49,7 +49,7 @@
 | `NyanDesk.Agent` / `SecureHelper` | net10.0-windows | 占位 | 仅 `--describe` |
 | `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举与单帧捕获探针 |
 
-测试：`NyanDesk.Core.Tests`（100）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（56）、`NyanDesk.Integration.Tests`（8，真实 HTTP/WebSocket）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（19），合计 291。
+测试：`NyanDesk.Core.Tests`（113）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（61）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（22），合计 313；前端 `vitest` 52 项。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -61,12 +61,21 @@
 |---|---|---|---|
 | 密钥保护 | `IDeviceIdentityStore` / `IServerLoginStateStore` + `IEncryptionKeyProvider` | DPAPI（`Dpapi*Store`） | AES-256-GCM 文件 + 主密钥文件（`Encrypted*Store`、`FileMasterKeyProvider`，0600/0700） |
 | 存储选择 | `SecretStoreFactory` | DPAPI | 加密文件 |
+| 私有 CA 与 TLS 信任 | `CertificateGenerator` / `ClientCertificateStore` / `TlsTrustContext` | 共用 Core；Root 存储通过 crypt32 `CertAddCertificateContextToStore`（待 Windows 验收） | 共用 Core；系统信任根走 `/usr/local/share/ca-certificates` + `update-ca-certificates`（回退 `trust anchor`） |
 | 本地 IPC | `IpcServerEndpoint` + 传输实现 | 命名管道 + ACL + `GetImpersonationUserName` | Unix 域套接字 + 文件权限 + `SO_PEERCRED` |
 | 服务宿主 | `IHost` 生命周期 | `AddWindowsService()` | 控制台宿主 + systemd unit（`Type=simple`） |
 | 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
 | 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
 | 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | GTK3 + WebKit2GTK + 共享 `web/dist`（`NyanDesk.Shell.Linux`，见 ADR-0006） |
 | 屏幕采集 | `NyanDesk.Capture` | DXGI/WGC/GDI | 未实现；PipeWire/X11 方案需单独立项 |
+
+### 自签证书与私有 CA（2026-12-31）
+
+- `NyanDesk.Core.Certificates`：自签 CA（RSA-3072/10 年）与服务器证书（RSA-2048/90 天，SAN 覆盖回环、本机 IP、主机名与自定义主机名/IP）；PEM/PFX 导入、私钥/目录 0600/0700（Windows 受限 DACL）、原子落盘。
+- 服务端：`NyanDesk.Server cert generate/rotate/import/show/export-ca/install-trust`；`https://` 监听自动加载 `<data>/certs` 并仅允许 TLS 1.3，缺证书启动失败并提示先生成；公开端点 `GET /api/v1/certificate` 与 `GET /api/v1/certificate/ca`（仅公开信息与 CA，不含私钥）；轮换归档到 `certs/archive/<时间戳>/`。
+- 客户端：Linux 宿主桥接 `/host/api/certificate*` 提供生成/导入/查看指纹/导出 CA/安装信任根；Windows 设置页直接复用 `ClientCertificateStore` 与 `SystemTrustInstaller`（Root 路径已编码，待 Windows 验收）；PFX 口令只在请求内使用，不落盘、不写日志。
+- .NET TLS：`TlsTrustContext` 在保留系统校验与主机名匹配的前提下，用 `X509ChainTrustMode.CustomRootTrust` 信任已导入私有 CA；HTTP 与 WebSocket（`/signal`、`/data`、`/relay`）及宿主健康检查/证书探测统一使用，不提供关闭校验路径；旧 CA 场景返回含服务器/CA 指纹的轮换提示。
+- 系统信任根：Linux 无权限或命令失败返回 `requiresElevation` 与可复制命令；Windows 先尝试 `LocalMachine\Root`，失败回退 `CurrentUser\Root` 并提示提权，均失败返回 `certutil` 命令。详见 [自签证书体系](CERTIFICATES.md)。
 
 ### 共享 Web 前端与传输边界（2026-12-21）
 

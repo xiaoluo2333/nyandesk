@@ -43,8 +43,9 @@
 | S7 `.xlkey` | 已完成 | `XlKeyTests`：往返、篡改、0600、指纹、reset；`secret reset` 子命令 |
 | S8 文档/CI/产物 | 已完成 | Windows + Linux 双平台 CI（含 PostgreSQL 容器）、`v*` 标签发布 Release、`dist_server/<version>` 与 `dist_linux/<version>` 版本化产物 |
 | S9 Web 控制台会话链路 | 已完成（浏览器侧；真机 NAT 穿透与画面质量待人工验收） | `WebSessionChainTests`、`browserKernelSession.test.ts`、`browserKernelCrypto.test.ts`：Cookie 建会话/信令路由/中继密文/关闭、HELLO/PING/PONG、WebRTC 直连优先、直连失败回落零知识中继、ND-HS/2 与 AES-256-GCM 浏览器侧互通 |
+| S10 自签证书与私有 CA | 已完成（Linux 全链路实测；Windows Root 安装待 Windows 验收） | `CertificateTests`、`CertificateEndpointsTests`、`CertificateBridgeTests`、`CertificateTrustIntegrationTests`、`certificate.test.ts`：CA/服务器证书生成与 SAN、0600 私钥、PEM/PFX 导入与口令脱敏、HTTPS/TLS 1.3 与 WSS 校验、IP 直连、CA 轮换与旧 CA 提示、系统信任根引导；[自签证书体系](CERTIFICATES.md) |
 
-待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、真实双机 NAT 穿透与画面编码质量、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉。
+待人工验收（自动化无法覆盖，UI 中标注且不禁用）：SAS 六位码人工比对、真实双机 NAT 穿透与画面编码质量、Wayland 注入与窗口置顶、托盘常驻、Linux 采集预览、MSI 安装/卸载与托盘视觉、Windows Root 证书存储安装（`CertAddCertificateContextToStore`，含提权提示与设置页证书操作）。
 
 ## 交付物（v0.3.8-alpha-7f4cd5）
 
@@ -54,6 +55,12 @@
 - 云桌面本地版本化产物：`dist_server/0.3.8-alpha-7f4cd5/`、`dist_linux/0.3.8-alpha-7f4cd5/`（各含 `provenance.json` 与 `sha256sums.txt`）。
 - 云桌面实测截图：`/workspace/nyandesk-assets/m3/linux-shell-m3.png`（Xvfb + 发布版服务器 + 发布版服务）：设备码 785-854-727、服务器 `0.3.8-alpha-7f4cd5` 可用、服务器密钥登录成功（掩码回显）、日志显示「数据面 websocket · QUIC 不可用（libmsquic 不可用）」、底部「需人工验收」提示。
 - CI：Windows（构建/测试/许可证门禁）与 Linux（构建/测试/PostgreSQL 17 服务容器/产物打包）均通过。
+
+## 自签证书切片（0.4.8-alpha）
+
+- 云桌面实测：发布版服务端 CLI `cert generate` → 客户端设置页导入 CA → 以 `https://127.0.0.1:<port>`（域名无关 IP 直连）通过健康检查与证书指纹探测；截图位于 `/workspace/nyandesk-assets/m6/cert-ip-tls-settings.png`。
+- 发布产物：`dist_server/0.4.8-alpha-<hash>/` 与 `dist_linux/0.4.8-alpha-<hash>/`，`provenance.json` 的 `gitDirty=false`，`sha256sums.txt` 随附。
+- 待 Windows 验收：Windows Root 证书存储安装（`CertAddCertificateContextToStore`，含提权回退与命令提示）及 Windows 桌面设置页证书操作；相关代码已实现并编入共享 Core / Desktop，自动化无法在云端覆盖。
 
 ## 人工验收与后续工作项
 

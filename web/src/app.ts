@@ -1,11 +1,16 @@
 import type {
   ActivityEntry,
+  CertificateActionResult,
+  CertificateExportResult,
+  CertificateProbeResult,
+  CertificateState,
   DeviceList,
   HostStatus,
   NyanDeskTransport,
   RemoteSessionSnapshot,
   ServerHealth,
   TransportStatus,
+  TrustInstallResult,
 } from "./types";
 import { ApiError, type WebSession } from "./types";
 import { uiVersion } from "./lib/version";
@@ -49,6 +54,12 @@ export interface AppState {
   devicesError: string | null;
   health: ServerHealth | null;
   healthLoading: boolean;
+  certificate: CertificateState | null;
+  certificateError: string | null;
+  certificateProbe: CertificateProbeResult | null;
+  certificateNotice: { tone: "ok" | "err" | "info"; message: string } | null;
+  certificateExport: CertificateExportResult | null;
+  certificateTrust: TrustInstallResult | null;
   remoteSession: RemoteSessionSnapshot | null;
   activity: ActivityEntry[];
 }
@@ -85,6 +96,12 @@ export class App {
       devicesError: null,
       health: null,
       healthLoading: false,
+      certificate: null,
+      certificateError: null,
+      certificateProbe: null,
+      certificateNotice: null,
+      certificateExport: null,
+      certificateTrust: null,
       remoteSession: null,
       activity: [],
     };
@@ -109,6 +126,7 @@ export class App {
     if (this.isHost) {
       this.record("info", "已连接本地宿主桥接。");
       await this.refreshHost(true);
+      await this.refreshCertificate(true);
       const login = this.state.hostStatus?.login;
       if (login?.loggedIn && login.serverUrl) {
         await this.checkHealth(login.serverUrl);
@@ -193,6 +211,99 @@ export class App {
     const status = await this.transport.logout();
     this.applyTransportStatus(status);
     this.record("info", "已退出服务器登录。");
+    this.render();
+  }
+
+  async refreshCertificate(silent = true): Promise<void> {
+    if (!this.isHost || !this.transport.getCertificateState) {
+      return;
+    }
+    try {
+      this.state.certificate = await this.transport.getCertificateState();
+      this.state.certificateError = null;
+    } catch (error) {
+      this.state.certificateError = describeError(error);
+      if (!silent) {
+        this.record("err", this.state.certificateError);
+      }
+    } finally {
+      this.render();
+    }
+  }
+
+  async generateCertificate(hostname?: string): Promise<CertificateActionResult> {
+    if (!this.transport.generateCertificate) {
+      throw new Error("当前部署不支持证书生成。");
+    }
+    const result = await this.transport.generateCertificate(hostname);
+    this.state.certificate = result.state;
+    this.state.certificateNotice = { tone: "ok", message: result.message };
+    this.record("ok", result.message);
+    this.render();
+    return result;
+  }
+
+  async importCertificate(
+    fileName: string,
+    contentBase64: string,
+    password?: string,
+  ): Promise<CertificateActionResult> {
+    if (!this.transport.importCertificate) {
+      throw new Error("当前部署不支持证书导入。");
+    }
+    const result = await this.transport.importCertificate({ fileName, contentBase64, password });
+    this.state.certificate = result.state;
+    this.state.certificateProbe = null;
+    this.state.certificateNotice = { tone: "ok", message: result.message };
+    this.record("ok", result.message);
+    this.render();
+    return result;
+  }
+
+  async exportCertificate(): Promise<CertificateExportResult> {
+    if (!this.transport.exportCertificate) {
+      throw new Error("当前部署不支持证书导出。");
+    }
+    const result = await this.transport.exportCertificate();
+    this.state.certificateExport = result;
+    this.record("info", `CA 已导出：${result.path}`);
+    this.render();
+    return result;
+  }
+
+  async probeCertificate(serverUrl: string): Promise<CertificateProbeResult> {
+    if (!this.transport.probeCertificate) {
+      throw new Error("当前部署不支持证书探测。");
+    }
+    const result = await this.transport.probeCertificate(serverUrl);
+    this.state.certificateProbe = result;
+    this.record(
+      result.reachable ? "ok" : "warn",
+      result.reachable
+        ? `TLS 校验通过（服务器证书 ${result.serverCertificate?.serverFingerprint.slice(0, 16) ?? "—"}…）。`
+        : `TLS 校验失败：${result.error ?? "未知原因"}`,
+    );
+    this.render();
+    return result;
+  }
+
+  async installSystemTrust(): Promise<TrustInstallResult> {
+    if (!this.transport.installSystemTrust) {
+      throw new Error("当前部署不支持安装系统信任根。");
+    }
+    const result = await this.transport.installSystemTrust();
+    this.state.certificateTrust = result;
+    this.record(
+      result.installed ? "ok" : "warn",
+      result.message ?? (result.installed ? "已安装系统信任根。" : "系统信任根安装未完成。"),
+    );
+    this.render();
+    return result;
+  }
+
+  setCertificateNotice(tone: "ok" | "err" | "info", message: string): void {
+    this.state.certificateNotice = { tone, message };
+    this.record(tone === "err" ? "err" : "info", message);
     this.render();
   }
 

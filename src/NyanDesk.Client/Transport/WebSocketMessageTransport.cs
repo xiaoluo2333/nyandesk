@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using NyanDesk.Core.Certificates;
 using NyanDesk.Protocol;
 using NyanDesk.Protocol.Transport;
 
@@ -31,10 +32,16 @@ public sealed class WebSocketMessageTransport : IMessageTransport
     public static async Task<WebSocketMessageTransport> ConnectAsync(
         Uri uri,
         string kind = "websocket",
+        TlsTrustContext? trust = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(uri);
         var socket = new ClientWebSocket();
+        if (trust is not null)
+        {
+            socket.Options.RemoteCertificateValidationCallback = trust.Validate;
+        }
+
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
         try
         {

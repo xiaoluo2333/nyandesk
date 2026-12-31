@@ -70,6 +70,96 @@ export interface HostStatus {
   health: ServerHealth | null;
 }
 
+export interface CertificateInfoView {
+  subject: string;
+  issuer: string;
+  serialNumber: string;
+  sha256Fingerprint: string;
+  notBeforeUtc: string;
+  notAfterUtc: string;
+  isCertificateAuthority: boolean;
+  dnsNames: string[];
+  ipAddresses: string[];
+  keyAlgorithm: string;
+}
+
+export interface CertificateBundleView {
+  authorityCertificatePath: string;
+  authorityKeyPath: string;
+  serverCertificatePath: string;
+  serverPrivateKeyPath: string;
+  authorityFingerprint: string;
+  serverFingerprint: string;
+  subject: string;
+  sans: string;
+}
+
+export interface CertificateState {
+  hasTrustedAuthority: boolean;
+  trustedAuthority?: CertificateInfoView;
+  trustedAtUtc?: string;
+  trustedSource?: string;
+  hasGeneratedBundle: boolean;
+  generatedBundle?: CertificateBundleView;
+  trustStorePath: string;
+  generatedDirectory: string;
+  exportDirectory: string;
+  platform: string;
+  windowsVerificationPending: boolean;
+}
+
+export interface CertificateActionResult {
+  state: CertificateState;
+  message: string;
+  previousFingerprint?: string;
+  replaced: boolean;
+}
+
+export interface CertificateExportResult {
+  path: string;
+  fingerprint: string;
+  source: string;
+  pem: string;
+  message: string;
+}
+
+export interface ServerCertificateView {
+  caFingerprint: string;
+  caSubject: string;
+  serverFingerprint: string;
+  serverSubject: string;
+  serverIssuer: string;
+  serverNotBeforeUtc: string;
+  serverNotAfterUtc: string;
+  serialNumber: string;
+  dnsNames: string[];
+  ipAddresses: string[];
+  caDownloadPath: string;
+}
+
+export interface CertificateProbeResult {
+  url: string;
+  reachable: boolean;
+  trusted: boolean;
+  caMatches: boolean;
+  serverCertificate?: ServerCertificateView;
+  presentedCertificate?: CertificateInfoView;
+  trustedCaFingerprint?: string;
+  serverCaFingerprint?: string;
+  error?: string;
+}
+
+export interface TrustInstallResult {
+  installed: boolean;
+  requiresElevation: boolean;
+  platform: string;
+  scope: string;
+  method?: string;
+  message?: string;
+  commands: string[];
+  targetPath?: string;
+}
+
 export interface DeviceSummary {
   deviceCode: string;
   deviceCodeDisplay: string;
@@ -220,4 +310,20 @@ export interface NyanDeskTransport {
   startRemoteSession?(hostDeviceCode: string, permission?: string): Promise<void>;
   /** Hangs up the active browser-kernel session (pure Web only). */
   hangupRemoteSession?(reason?: string): Promise<void>;
+  /** Reads local certificate trust state (local host only). */
+  getCertificateState?(): Promise<CertificateState>;
+  /** Generates a local CA and server certificate bundle (local host only). */
+  generateCertificate?(hostname?: string): Promise<CertificateActionResult>;
+  /** Imports a CA certificate from PEM or PFX (local host only). */
+  importCertificate?(request: {
+    fileName: string;
+    contentBase64: string;
+    password?: string;
+  }): Promise<CertificateActionResult>;
+  /** Exports the trusted (or generated) CA certificate to a file (local host only). */
+  exportCertificate?(): Promise<CertificateExportResult>;
+  /** Probes a server certificate using the imported private CA (local host only). */
+  probeCertificate?(serverUrl: string): Promise<CertificateProbeResult>;
+  /** Installs the trusted CA into the OS trust store (local host only). */
+  installSystemTrust?(): Promise<TrustInstallResult>;
 }

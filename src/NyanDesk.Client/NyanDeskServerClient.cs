@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using NyanDesk.Core.Certificates;
 using NyanDesk.Core.Devices;
 using NyanDesk.Protocol;
 
@@ -31,23 +32,33 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
     /// <summary>Relative path of relay token issuance.</summary>
     public const string RelayTokenPath = "/api/v1/relay/token";
 
+    /// <summary>Relative path of public certificate metadata.</summary>
+    public const string CertificateInfoPath = "/api/v1/certificate";
+
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
     private readonly DeviceIdentityService _identity;
+    private readonly TlsTrustContext? _trust;
     private bool _disposed;
 
     /// <summary>Creates a client for <paramref name="baseAddress"/>.</summary>
     /// <param name="baseAddress">Server base address, e.g. <c>https://desk.example.com</c>.</param>
     /// <param name="identity">Device identity used to sign requests.</param>
     /// <param name="httpClient">Optional client; when omitted the instance owns it.</param>
-    public NyanDeskServerClient(Uri baseAddress, DeviceIdentityService identity, HttpClient? httpClient = null)
+    /// <param name="trust">Optional private CA trust context used for TLS validation.</param>
+    public NyanDeskServerClient(
+        Uri baseAddress,
+        DeviceIdentityService identity,
+        HttpClient? httpClient = null,
+        TlsTrustContext? trust = null)
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
         ArgumentNullException.ThrowIfNull(identity);
         BaseAddress = baseAddress;
         _identity = identity;
+        _trust = trust;
         _ownsHttpClient = httpClient is null;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _http = httpClient ?? CreateDefaultHttpClient(trust);
         if (_http.BaseAddress is null)
         {
             _http.BaseAddress = baseAddress;
@@ -74,6 +85,17 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
                 payload.Protocol,
                 payload.ServerTimeUtc,
                 payload.DataPlane);
+    }
+
+    /// <summary>Fetches public CA and server certificate metadata.</summary>
+    public async Task<ServerCertificateInfo> GetCertificateInfoAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, CertificateInfoPath);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await ReadJsonAsync<ServerCertificateInfo>(response, cancellationToken).ConfigureAwait(false)
+            ?? throw new ServerRequestException(ProtocolErrorCode.Internal, "Certificate response was empty.");
     }
 
     /// <summary>
@@ -260,7 +282,7 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionToken);
 
         Uri uri = BuildWebSocketUri("/data", $"access_token={Uri.EscapeDataString(sessionToken)}&sessionId={Uri.EscapeDataString(sessionId)}");
-        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/data", cancellationToken);
+        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/data", _trust, cancellationToken);
     }
 
     /// <summary>Opens the zero-knowledge relay transport with a short-lived relay token.</summary>
@@ -272,7 +294,7 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(relayToken);
 
         Uri uri = BuildWebSocketUri("/relay", $"token={Uri.EscapeDataString(relayToken)}");
-        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/relay", cancellationToken);
+        return Transport.WebSocketMessageTransport.ConnectAsync(uri, "websocket/relay", _trust, cancellationToken);
     }
 
     /// <summary>Opens the signaling channel and completes the HELLO handshake.</summary>
@@ -292,6 +314,11 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
 
         DeviceIdentityInfo identity = await _identity.GetOrCreateAsync(cancellationToken).ConfigureAwait(false);
         var socket = new ClientWebSocket();
+        if (_trust is not null)
+        {
+            socket.Options.RemoteCertificateValidationCallback = _trust.Validate;
+        }
+
         socket.Options.SetRequestHeader("Authorization", "Bearer " + session.Token);
 
         Uri signalUri = BuildSignalUri();
@@ -336,6 +363,19 @@ public sealed class NyanDeskServerClient : IAsyncDisposable
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private static HttpClient CreateDefaultHttpClient(TlsTrustContext? trust)
+    {
+        if (trust is null)
+        {
+            return new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        }
+
+        return new HttpClient(trust.CreateHandler(), disposeHandler: true)
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+        };
     }
 
     private Uri BuildSignalUri()
