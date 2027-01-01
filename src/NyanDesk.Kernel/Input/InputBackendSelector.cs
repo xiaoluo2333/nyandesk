@@ -203,7 +203,7 @@ public static class InputBackendCatalog
             InputReasonText.DescribeKind(InputBackendKind.SendInput),
             available: false,
             InputFailureReason.PlatformUnsupported,
-            "仅 Windows 支持 SendInput（Windows 实现已编写，待 Windows 验收）"),
+            "仅 Windows 支持 SendInput"),
         new AdapterInputBackend(
             InputBackendKind.VirtualHidDriver,
             "virtual-hid",

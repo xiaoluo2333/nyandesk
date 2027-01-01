@@ -43,6 +43,22 @@
       SkipUnchangedFiles="true"
       Condition="Exists('$(TargetDir)$(TargetName).pri')" />
   </Target>
+
+  <Target Name="CopyNativeCaptureToOutput" AfterTargets="Build">
+    <Copy
+      SourceFiles="$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\$(Configuration)\NyanDesk.Capture.dll"
+      DestinationFolder="$(TargetDir)"
+      SkipUnchangedFiles="true"
+      Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\$(Configuration)\NyanDesk.Capture.dll')" />
+  </Target>
+
+  <Target Name="CopyNativeCaptureToPublishDirectory" AfterTargets="Publish">
+    <Copy
+      SourceFiles="$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\$(Configuration)\NyanDesk.Capture.dll"
+      DestinationFolder="$(PublishDir)"
+      SkipUnchangedFiles="true"
+      Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\$(Configuration)\NyanDesk.Capture.dll')" />
+  </Target>
 </Project>
 
 

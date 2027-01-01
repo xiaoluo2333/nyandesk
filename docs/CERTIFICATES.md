@@ -1,7 +1,7 @@
 # 证书双轨与私有 CA 信任体系
 
-- 状态：已实现（自签私有 CA、Web 公开证书导入/热加载、80/443 分层与 80 跳转策略；Linux 全链路自动化与云桌面实测通过；Windows Root 证书存储路径已编码，待 Windows 环境验收）
-- 相关：Spec §26.8、§27.3；`NyanDesk.Core/Certificates/*`、`NyanDesk.Server/CertificateCli.cs`、`NyanDesk.Server/Endpoints/CertificateEndpoints.cs`、`NyanDesk.Server/Endpoints/TlsSettingsEndpoints.cs`、`NyanDesk.Server/Tls/*`、`NyanDesk.Shell.Linux/HostBridge.cs`
+- 状态：已实现（自签私有 CA、Web 与 WinUI 公开证书导入/热加载、80/443 分层与 80 跳转策略；Linux 全链路自动化与云桌面实测通过；Windows Root 证书存储路径、WinUI 设置页证书操作与公开证书导入校验已在 Windows 真机验收通过，见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)）
+- 相关：Spec §26.8、§27.3；`NyanDesk.Core/Certificates/*`、`NyanDesk.Server/CertificateCli.cs`、`NyanDesk.Server/Endpoints/CertificateEndpoints.cs`、`NyanDesk.Server/Endpoints/TlsSettingsEndpoints.cs`、`NyanDesk.Server/Endpoints/TlsControlEndpoints.cs`、`NyanDesk.Server/Tls/*`、`NyanDesk.Shell.Linux/HostBridge.cs`、`NyanDesk.Desktop/Pages/SettingsPage.xaml(.cs)`、`NyanDesk.Desktop/Services/CertificateProbeService.cs`
 - 约束：Apache-2.0；零内核驱动；不引入 GPL/AGPL；不新增第三方依赖；TLS 校验始终开启，不得为连通而关闭校验。
 
 ## 0. 证书双轨与监听分层
@@ -73,6 +73,15 @@ Web 端点（均需 Web 会话 Cookie，写操作需 `X-NyanDesk-Web: 1` 且同�
 | POST | `/api/v1/web/tls/mode` | 切回自签证书（公开证书通过导入切换） |
 | POST | `/api/v1/web/tls/port80` | 设置 80 端口策略（`redirect` / `off`） |
 
+WinUI 设置页「连接」标签页已同步上述能力：证书类型三选一（自签 / 公开证书导入 IP 版 / 公开证书导入域名版）、公开证书导入校验与热加载回滚、当前服务器证书指纹/颁发者/SAN/证书链/有效期展示、80 端口策略（只跳转（301 → 443）/ 关闭，默认只跳转）。桌面端经本地服务 IPC `ServerTls` 调用服务端控制端点（`X-NyanDesk-Server-Key` 鉴权 + 限流，不依赖 Web 会话）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/tls` | 返回当前证书类型、服务器证书公开信息与链、80 策略、最近热加载时间/错误 |
+| POST | `/api/v1/tls/import` | 导入公开证书（`mode=public_ip/public_domain`，PEM 证书链 + 私钥或 PFX），校验通过后热加载 |
+| POST | `/api/v1/tls/mode` | 切回自签证书（`mode=self_signed`） |
+| POST | `/api/v1/tls/port80` | 设置 80 端口策略（`redirect` / `off`） |
+
 ## 3. 服务端公开端点
 
 | 方法 | 路径 | 说明 |
@@ -87,11 +96,12 @@ Web 端点（均需 Web 会话 Cookie，写操作需 `X-NyanDesk-Web: 1` 且同�
 - **Linux**（`SystemTrustInstaller`）：
   - 有权限时写入 `/usr/local/share/ca-certificates/nyandesk-ca-<指纹前8位>.crt`，执行 `update-ca-certificates`；失败则回退尝试 `trust anchor --store <路径>`。
   - 无权限或两条命令均失败时返回 `installed=false`、`requiresElevation=true` 与可直接复制的命令（`sudo install`、`sudo update-ca-certificates`、`sudo trust anchor --store`），不会静默成功或静默失败。
-- **Windows**（已实现，待 Windows 验收）：
+- **Windows**（已实现，Windows 真机验收通过，见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)）：
   - 通过 crypt32 `CertOpenStore(CERT_STORE_PROV_SYSTEM_W, Root)` + `CertCreateCertificateContext` + `CertAddCertificateContextToStore` 写入 Root 存储；
-  - 先尝试 `LocalMachine\Root`（需要管理员）；访问被拒绝时回退 `CurrentUser\Root` 并提示「如需全机信任请以管理员身份重新安装」；
+  - 先尝试 `LocalMachine\Root`（需要管理员）；访问被拒绝（Win32 5/1223 或安全提示被拒绝）时回退 `CurrentUser\Root` 并明确提示「已安装到当前用户 Root 证书存储，并已通过证书存储枚举确认；如需全机信任，请以管理员身份重新安装」，不静默失败；
+  - 安装后以 `X509Store(Root, CurrentUser/LocalMachine)` 枚举确认证书指纹，并在界面显示存储枚举结果（LocalMachine\Root / CurrentUser\Root 命中情况）；
   - 均失败时返回 `certutil -addstore -f Root "<CA文件路径>"` 等可执行命令；
-  - 界面用「Windows 待验收」徽标与说明标注，不隐藏或禁用相关操作。
+  - 界面标题常驻「Windows 已验证」徽标，操作保持可用，不隐藏或禁用。
 
 ## 5. 客户端（设置页与 .NET TLS）
 
@@ -101,8 +111,8 @@ Web 端点（均需 Web 会话 Cookie，写操作需 `X-NyanDesk-Web: 1` 且同�
 - **导入**：支持 PEM（`.pem/.crt/.cer/.ca`）与 PFX（`.pfx/.p12`，需口令输入）。导入只保存 CA 公钥证书与元数据，不保存 PFX 中的私钥；口令只用于本次解析，不落盘、不进日志、导入后立即清空输入框。重复导入相同 CA 显示未替换；导入不同 CA 显示旧→新指纹并提示已替换信任根。
 - **查看指纹**：通过当前信任库对填写的服务器地址执行真实 TLS 校验（`GET /api/v1/certificate`），展示服务器证书指纹、CA 指纹、是否与已导入 CA 匹配、SAN 与有效期；失败时显示原因与 TLS 握手实际呈现的服务器证书指纹。旧 CA 场景会明确提示证书可能已轮换。
 - **导出 CA**：把受信任 CA（或尚未导入信任根时的本地生成 CA）导出到 `<data>/certificates/exports/nyandesk-ca-<指纹前8位>.crt`，并显示路径与指纹。
-- **安装信任根**：调用 §4 的系统信任安装；失败时在卡片内列出可复制命令。
-- **Windows 待验收** 徽标常驻卡片标题，说明 Windows Root 安装路径待 Windows 环境验收。
+- **安装信任根**：调用 §4 的系统信任安装；失败时在卡片内列出可复制命令，成功时给出存储枚举确认结果与回退范围提示。
+- **Windows 已验证** 徽标常驻卡片标题；WinUI 设置页在 Windows 真机验收中已实测：导入 CA → 安装 Root（LocalMachine 被拒 → CurrentUser 回退 → 存储枚举与 certutil 确认指纹）→ IP 直连 8443 私有 CA TLS 校验通过（主机名与链校验保持开启，不为连通关闭校验）→ 服务器证书类型三选一与公开证书导入校验（错私钥、域名版用 IP 访问被拒绝；合法链热加载）→ 80 端口策略切换并持久化。
 
 .NET 侧 TLS 校验（`TlsTrustContext`）：
 
@@ -122,3 +132,4 @@ Web 端点（均需 Web 会话 Cookie，写操作需 `X-NyanDesk-Web: 1` 且同�
 - `NyanDesk.Integration.Tests/CertificateTrustIntegrationTests.cs`：真实 HTTPS/WSS 链路（健康检查、注册、登录、信令 Ping）、无 CA 拒绝、CA 轮换后旧客户端明确报错、重新导入新 CA 后恢复。
 - `web/tests/certificate.test.ts`：指纹格式化/缩写、文件类型识别、SAN 展示、Base64 导入、IP HTTPS 地址校验。
 - `web/tests/tls.test.ts` 与 `browserKernelSession.test.ts`：证书类型三选一文案、证书链信任描述、远程传输 CSRF/端点、浏览器内核强制 HTTPS + WSS（拒绝非回环 `http://`/`ws://`）。
+- Windows 真机验收修复：`CertificateLoader.LoadPkcs12` 增加 `X509KeyStorageFlags.Exportable`（修复 PFX 导入后再导出/重打包在 Windows 上失败）；`SystemTrustInstaller` 写入 Root 后调用 `VerifyCertificateInWindowsRoot` 以 `X509Store` 枚举确认指纹，未枚举到即判定安装未生效并给出失败原因与 `certutil` 命令（不静默失败）。

@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // C ABI consumed by NyanDesk.Kernel.Windows (NativeCaptureLibrary.cs).
-// Windows-only; built by build/native_build.ps1. Pending Windows verification.
+// Windows-only; built by build/native_build.ps1. Verified on Windows.
 
 #if defined(_WIN32)
 #define NYANDESK_CAPTURE_API __declspec(dllexport)

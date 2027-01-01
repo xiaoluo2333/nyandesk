@@ -126,9 +126,29 @@ public sealed class ServiceIdentityClient
         }
     }
 
+    /// <summary>Executes a server TLS management operation through the service.</summary>
+    public async Task<ServerTlsResultPayload> ServerTlsAsync(
+        ServerTlsRequestPayload request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using IpcClientConnection client = await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            return await client.ServerTlsAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IpcRemoteException ex)
+        {
+            throw new ServiceLoginException(ex.Code, ex.Message, ex);
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            throw new ServiceUnavailableException("The NyanDesk service is unavailable.", ex);
+        }
+    }
+
     private static async Task<IpcClientConnection> ConnectAsync(CancellationToken cancellationToken) =>
         await IpcClientConnection.ConnectAsync(
-            IpcConstants.ServicePipeName,
+            IpcServerEndpoint.Resolve(),
             ConnectTimeout,
             cancellationToken).ConfigureAwait(false);
 

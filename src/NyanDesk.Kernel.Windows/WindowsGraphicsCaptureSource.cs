@@ -89,7 +89,7 @@ public sealed class WindowsGraphicsCaptureSource : ICaptureSource
                 Id,
                 Label,
                 monitors.Select(static monitor => monitor.Display).ToList(),
-                "Windows.Graphics.Capture（待 Windows 验收）");
+                "Windows.Graphics.Capture（Windows 已验证）");
         }
         catch (Exception ex)
         {

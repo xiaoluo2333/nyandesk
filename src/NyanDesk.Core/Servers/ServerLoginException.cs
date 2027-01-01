@@ -7,6 +7,7 @@ public enum ServerLoginError
     InvalidServerKey,
     IdentityUnavailable,
     StoreFailure,
+    NotLoggedIn,
 }
 
 /// <summary>A server-key login request was rejected or could not be persisted.</summary>

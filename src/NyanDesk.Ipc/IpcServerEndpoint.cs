@@ -36,9 +36,13 @@ public sealed record IpcServerEndpoint
     public static IpcServerEndpoint Resolve(string name = IpcConstants.ServicePipeName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return OperatingSystem.IsWindows()
-            ? ForNamedPipe(name)
-            : ForUnixSocket(GetDefaultUnixSocketPath(name));
+        if (OperatingSystem.IsWindows())
+        {
+            string? configuredPipe = Environment.GetEnvironmentVariable("NYANDESK_IPC_PIPE");
+            return ForNamedPipe(string.IsNullOrWhiteSpace(configuredPipe) ? name : configuredPipe.Trim());
+        }
+
+        return ForUnixSocket(GetDefaultUnixSocketPath(name));
     }
 
     /// <summary>

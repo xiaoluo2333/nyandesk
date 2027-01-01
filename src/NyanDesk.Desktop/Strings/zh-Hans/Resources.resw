@@ -250,7 +250,7 @@
     <value>安装信任根</value>
   </data>
   <data name="Settings_CertWindowsNote.Text" xml:space="preserve">
-    <value>Windows Root 证书存储安装已实现，待在 Windows 环境验收；PFX 口令仅用于本次解析，不写入日志。</value>
+    <value>Windows Root 证书存储安装已在 Windows 真机验收通过（LocalMachine 被拒回退 CurrentUser 并以存储枚举确认）；PFX 口令仅用于本次解析，不写入日志。</value>
   </data>
 
   <data name="About_Title.Text" xml:space="preserve">

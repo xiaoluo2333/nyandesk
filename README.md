@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/xiaoluo2333/nyandesk>
 - 规格书：[spec_agent/NyanDesk-SPEC.md](spec_agent/NyanDesk-SPEC.md)（Spec v2.2）
-- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地，并完成采集源/输入后端可插拔接口预留与无显示器降级（DXGI/WGC/SendInput 与可选驱动适配为 Windows 专属实现，待 Windows 验收）；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥；证书双轨已落地——私有链路默认自签 CA 证书（服务端生成/导入/轮换、客户端设置页证书操作、系统信任根安装与 .NET TLS 私有 CA 校验，Windows Root 路径待 Windows 验收），Web 控制台使用公开证书导入（IP 版/域名版）并支持 SAN/证书链/私钥配对真实校验与热加载回滚，80/443 与 WSS 分层、80 端口默认仅 301 跳转或关闭、ACME 字段仅预留说明。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)、[证书双轨与私有 CA](docs/CERTIFICATES.md) 与 [控制面协议](docs/PROTOCOL-SLICE.md)。
+- 当前状态：M0 文档与合规基线完成；M1 代码已收口（自动化验证通过，MSI 安装/卸载、标题栏视觉与托盘待人工验收）；M2 原生采集首个切片已落地，并完成采集源/输入后端可插拔接口预留与无显示器降级（DXGI/WGC/SendInput 与可选驱动适配为 Windows 专属实现，已在 Windows 真机验收通过，见 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)）；M3 服务端数据面已完成——ND-HS/2 握手与 AES-256-GCM 帧、输入/视频编解码、会话信令、零知识中继、`/data` 与 `/relay` 端到端加密会话、PostgreSQL 17 存储（含 JSON 回退）与 `.xlkey` 加密服务器密钥；证书双轨已落地——私有链路默认自签 CA 证书（服务端生成/导入/轮换、客户端设置页证书操作、系统信任根安装与 .NET TLS 私有 CA 校验，Windows Root 路径已在 Windows 真机验收通过，见 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)），Web 控制台与 WinUI 设置页均支持公开证书导入（IP 版/域名版）与 SAN/证书链/私钥配对真实校验、热加载回滚，80/443 与 WSS 分层、80 端口默认仅 301 跳转或关闭、ACME 字段仅预留说明。Linux 服务宿主、IPC、桌面宿主（.NET + GTK/WebKitGTK + 共享 TypeScript 前端）与 nd/1 控制面协议（客户端/服务端）已完成；纯 Web 控制台已接入浏览器会话链路（`/signal` 信令状态机、WebRTC 直连优先、零知识中继兜底、浏览器侧 ND-HS/2 端到端加密）。Windows WinUI 设置页已同步证书三选一、公开证书导入校验、80 端口策略、独立日志/诊断标签页与外观三选一（浅色/深色/跟随系统，默认浅色，复用已完成 WinUI 浅色皮肤资源）。详见 [M1 验收记录](docs/M1-ACCEPTANCE.md)、[M3 计划与验收](docs/M3-PLAN.md)、[架构摘要](docs/ARCHITECTURE-SUMMARY.md)、[Linux 平台计划](docs/LINUX-PLATFORM-PLAN.md)、[证书双轨与私有 CA](docs/CERTIFICATES.md)、[控制面协议](docs/PROTOCOL-SLICE.md) 与 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)。
 
 ## 平台
 
@@ -23,11 +23,11 @@
 | 语言/工具链 | 是否使用 | 实际位置与职责 |
 |---|---|---|
 | C# / .NET 10 | 是 | `NyanDesk.Core`（设备身份、9 位设备码、服务器密钥策略/DPAPI 存储）、`NyanDesk.Kernel` / `NyanDesk.Kernel.Windows`（采集源、输入后端与可选驱动适配点）、`NyanDesk.Ipc`（命名管道/HMAC/ACL）、`NyanDesk.Service`（Windows 服务）、`NyanDesk.Desktop`（WinUI 3 壳、首页/设备/设置、托盘、单实例、协议激活）、测试项目 |
-| C++20 / MSVC | 是（M2-1） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、C ABI 导出与 `NyanDesk.CaptureProbe` CLI；尚未接入 MSI/桌面预览 |
+| C++20 / MSVC | 是（M2-1） | `src/native/NyanDesk.Capture`：DXGI 显示器枚举、单帧 BGRA 捕获、C ABI 导出与 `NyanDesk.CaptureProbe` CLI；Windows 真机验收通过，已编入桌面发布输出并接入首页预览与设置页诊断（见 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)） |
 | TypeScript | 是（`web/`） | 共享 Web UI（TypeScript + Vite）：Linux 宿主内嵌与纯 Web 远程控制台共用同一份构建产物；通过统一传输接口访问后端 |
 | 纯 C / MFC / ATL / C++/CLI | 否 | 未使用；Windows API 通过 C# P/Invoke 与 C++/Win32/COM 调用，UI 为 WinUI 3 而非 MFC |
 
-`NyanDesk.Agent` 目前仅提供 `--describe` / `--probe-kernel` 内核探测输出（不启动采集循环、不安装驱动）；`NyanDesk.SecureHelper` 仍为占位进程。
+`NyanDesk.Agent` 目前提供 `--describe` / `--probe-kernel`（`details` 输出逐源结构化原因）以及 Windows 真机验收探针 `--capture <dxgi|wgc> <索引> <bmp>`、`--input-probe`（不启动采集循环、不安装驱动）；`NyanDesk.SecureHelper` 仍为占位进程。
 
 ## 里程碑
 
@@ -83,6 +83,8 @@ dist_windows/<version>/
 ├─ build-provenance.json
 └─ sha256sums.txt
 ```
+
+`win_build.ps1` 先调用 `native_build.ps1 -SkipProbe` 构建原生采集库并检查产物（`NyanDesk.Capture.dll` 必须出现在桌面发布输出中），再发布托管项目；`build-provenance.json` 含 `schemaVersion: 1` 与 `gitDirty`（由 `git status --porcelain --untracked-files=no` 计算，正式产物必须为 `false`，构建前请保持工作树干净）。
 
 安装（需要管理员）：
 
@@ -152,7 +154,7 @@ dotnet run --project src/NyanDesk.Server -- --urls http://127.0.0.1:5080
 - 首次启动生成 114 字符服务器密钥，以 AES-256-GCM 加密写入 `.xlkey`（0600）并只打印一次；主密钥在 `master.key`，并混入机器指纹绑定。
 - 换机或丢失主密钥时执行 `NyanDesk.Server secret reset [--data-dir <路径>]`：删除 `.xlkey` 与旧版 `admin-key.json`，生成新密钥并仅打印一次。
 - 自签证书（无域名私有连接）：`NyanDesk.Server cert generate [--hostname <主机名>]... [--ip <IP>]...` 生成自签 CA 与服务器证书（SAN 覆盖本机 IP、回环与可配置主机名，私钥 0600/受限 ACL，绝不打印私钥），并输出 CA 导出路径与下载路径 `/api/v1/certificate/ca`；`cert import` 支持 PEM/PFX（PFX 口令仅从环境变量或文件读取），`cert rotate` 轮换并归档旧证书，`cert show` 查看指纹，`cert export-ca` 导出 CA，`cert install-trust` 安装系统信任根。`--urls https://…` 加载 `<data>/certs` 并强制 TLS 1.3；缺少证书时启动失败并提示先生成。公开证书端点：`GET /api/v1/certificate`、`GET /api/v1/certificate/ca`。
-- 证书双轨与 80/443：Web 设置页「证书与 TLS」支持自签（默认，私有链路用）、公开证书导入（IP 版/域名版）三选一，导入时真实校验 SAN 覆盖当前访问主机或 IP、证书链完整性与私钥配对，成功后热加载且失败保留原证书回滚；IP 版仅导入校验（Let's Encrypt 不签 IP），域名版 ACME 自动签发仅预留 `<data>/tls-settings.json` 的 `acme` 字段与文档（不实现、不引入依赖）。配置 443 时 443 为 Web 轨道、其他 HTTPS 监听继续使用自签证书作为私有轨道；80 端口策略默认「只跳转」（仅 301 到 HTTPS，不处理业务）或关闭。Web 设置页同时给出私有 CA 浏览器信任指引与 CA 下载。浏览器侧强制 HTTPS + WSS；Linux 宿主/Windows/Android 继续私有协议（详见 [证书双轨与私有 CA](docs/CERTIFICATES.md)）。
+- 证书双轨与 80/443：Web 设置页「证书与 TLS」支持自签（默认，私有链路用）、公开证书导入（IP 版/域名版）三选一，导入时真实校验 SAN 覆盖当前访问主机或 IP、证书链完整性与私钥配对，成功后热加载且失败保留原证书回滚；IP 版仅导入校验（Let's Encrypt 不签 IP），域名版 ACME 自动签发仅预留 `<data>/tls-settings.json` 的 `acme` 字段与文档（不实现、不引入依赖）。配置 443 时 443 为 Web 轨道、其他 HTTPS 监听继续使用自签证书作为私有轨道；80 端口策略默认「只跳转」（仅 301 到 HTTPS，不处理业务）或关闭。Web 设置页同时给出私有 CA 浏览器信任指引与 CA 下载。Windows WinUI 设置页「连接」标签页已同步同一组能力（证书类型三选一、公开证书导入校验与热加载、服务器证书指纹/SAN/链/有效期查看、导出 CA、安装信任根指引、80 端口策略），经服务 IPC 调用服务端控制端点 `GET /api/v1/tls`、`POST /api/v1/tls/import|mode|port80`（`X-NyanDesk-Server-Key` 鉴权 + 限流）。浏览器侧强制 HTTPS + WSS；Linux 宿主/Windows/Android 继续私有协议（详见 [证书双轨与私有 CA](docs/CERTIFICATES.md)）。
 - 设置 `NYANDESK_POSTGRES=<连接串>` 切换到 PostgreSQL 17 存储（启动时自动迁移）；未设置时使用 `devices.json` 与 `audit.jsonl`。
 - 端点：`GET /api/v1/health`、`POST /api/v1/devices/register`、`POST /api/v1/auth/server-key`、`GET /api/v1/certificate`、`GET /api/v1/certificate/ca`、`WebSocket /signal`、`WebSocket /data`（同会话密文直转）、`WebSocket /relay`（零知识中继，短时令牌 + 配额）、`GET /api/v1/web/tls`、`POST /api/v1/web/tls/import`、`POST /api/v1/web/tls/mode`、`POST /api/v1/web/tls/port80`（Web 会话 Cookie + `X-NyanDesk-Web: 1`）。契约与实现差异见 [控制面协议](docs/PROTOCOL-SLICE.md)。
 - 纯 Web 控制台：`GET /app/` 托管与 Linux 宿主相同的 `web/dist`；`GET /api/v1/web/session`、`POST /api/v1/auth/web-login`、`POST /api/v1/auth/web-logout`、`GET /api/v1/devices` 使用 HttpOnly、SameSite=Strict、4 小时绝对过期 Cookie（5 次/分钟/IP，失败不区分设备名/密钥；无设备时接受兜底设备名 `xiaoluo114514QAQ`）。
@@ -173,7 +175,7 @@ dotnet run --project src/NyanDesk.Shell.Linux
 ```
 
 - 宿主在 `127.0.0.1` 随机端口启动 Kestrel，只提供打包的 `web/` 前端并注入一次性 bootstrap 令牌；桥接 API 复用 `NyanDesk.Core` / `NyanDesk.Ipc` / `NyanDesk.Client`，不读取私钥，服务器密钥只交给本地服务。设置内日志标签页通过 `GET /host/api/logs` 读取 `<data>/host.log`（4 MB 轮转），不依赖 IPC 推送；`--debug` 将宿主日志等级降到 ALL（含 Debug/Trace）。
-- 设置页「连接」标签页的「证书与 TLS」卡片通过 `/host/api/certificate*` 提供生成（本地证书包）、导入（PEM/PFX，PFX 口令不落日志不保存）、查看指纹（真实 TLS 探测并展示服务器/CA 指纹）、导出 CA、安装系统信任根（Linux `update-ca-certificates`/`trust anchor`，失败给出可复制命令；Windows Root 证书存储路径已实现并标注待 Windows 验收）。宿主健康检查与探测使用 `TlsTrustContext` 信任已导入私有 CA 并保持主机名校验，不关闭证书校验；旧 CA 场景给出轮换提示与指纹对照。
+- 设置页「连接」标签页的「证书与 TLS」卡片通过 `/host/api/certificate*` 提供生成（本地证书包）、导入（PEM/PFX，PFX 口令不落日志不保存）、查看指纹（真实 TLS 探测并展示服务器/CA 指纹）、导出 CA、安装系统信任根（Linux `update-ca-certificates`/`trust anchor`，失败给出可复制命令；Windows Root 证书存储路径已在 Windows 真机验收通过：先尝试 LocalMachine，被拒回退 CurrentUser 并以存储枚举确认，见 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)）。宿主健康检查与探测使用 `TlsTrustContext` 信任已导入私有 CA 并保持主机名校验，不关闭证书校验；旧 CA 场景给出轮换提示与指纹对照。
 - 前端与纯 Web 版共用同一份 `web/dist`，通过 `web/src/api/transport.ts` 的统一传输接口选择适配器：Linux 宿主走本地桥接，纯 Web 走同源 HTTP。主界面包不包含远程内核逻辑；纯 Web 版进入时先按版本下载/缓存“代码包”（`web/src/kernel/webKernel.ts`，Cache API，版本变化自动失效），Linux 版跳过该步骤。
 - 会话连接路径固定为「直连优先、中继兜底」：纯 Web 的浏览器内核（`web/src/kernel/browser/`，构建为 `web-kernel/kernel.js`）在浏览器本地执行 `/signal` 信令、WebRTC data channel 直连、`/relay` 零知识中继与 ND-HS/2 端到端加解密；中继只转发密文不解密。Linux 继续由 .NET 宿主调用内核（Linux 宿主不加载 Web 内核）。云端只承担发现/信令与中继兜底，不承载业务逻辑。
 - 界面文案只保留字段标签、操作提示与空状态；纯 Web 的远程会话面板保留一条真机双端人工验收提示（真实 NAT 穿透与画面质量），功能保持启用。
@@ -191,7 +193,7 @@ pwsh ./build/native_build.ps1
 - 采集源统一为可插拔 `ICaptureSource`（位置、分辨率枚举、帧输出、显式失败原因）：DXGI 桌面复制、Windows.Graphics.Capture、可选虚拟显示器适配、Headless 合成器；输入注入统一为可插拔 `IInputInjectionBackend`（SendInput、可选虚拟 HID 驱动、未来特权服务）。上层只依赖接口，不感知具体实现。
 - 启动时按顺序探测并选择可用采集源；探测异常转换为 `initialization_failed` 等显式原因，不向 UI 抛出裸异常。无显示器时界面如实显示「无显示器，仅画面」（使用软件 Headless 合成器）或「无可用画面」及原因；设置 → 诊断提供「采集与输入」卡片列出全部采集源、输入后端与失败原因。可用 `NYANDESK_HEADLESS=off` 关闭软件合成回退以查看「无可用画面」状态。
 - 主安装包继续零内核驱动：仅预留可选驱动适配点（`IOptionalDriverAdapter` / `IVirtualDisplayDriverAdapter` / `IVirtualInputDriverAdapter`），驱动一律作为可选组件由用户自行安装；只接入 MIT/BSD/Apache-2.0 等宽松许可组件，GPL/AGPL（如 Sunshine）仅参考思路，不复制代码。
-- Windows 侧实现（DXGI 桌面复制 / Windows.Graphics.Capture / SendInput / 驱动适配）已在本轮编写并编入 `NyanDesk.Kernel.Windows`，云端无法运行，UI 与产物均标注「待 Windows 验收」，未禁用或隐藏。
+- Windows 侧实现（DXGI 桌面复制 / Windows.Graphics.Capture / SendInput / 驱动适配）已编入 `NyanDesk.Kernel.Windows`，并在 Windows 真机验收通过：DXGI/WGC 首帧 2560×1600 与显示器枚举一致、SendInput 可逆注入通过，设置页诊断与采集源标签标注「Windows 已验证」（失败时显示结构化原因并保留功能），见 [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)。
 - 无显示器解决方式：硬件可使用 HDMI/DP 假负载（dummy plug / 欺骗器）；Windows 可配合 EDID 覆盖维持输出；Linux 可使用 `vkms` 内核模块或 headless 合成器 / 合成输出；涉及第三方驱动的方案均由用户自行安装并遵守其许可，不随本安装包分发。
 
 服务诊断（无需管理员）：
@@ -203,7 +205,7 @@ pwsh ./build/native_build.ps1
 ./dist_windows/<version>/service/NyanDesk.Service.exe --console --data-dir <临时目录>
 ```
 
-桌面调试：`NyanDesk.Desktop.exe --debug` 显示 Debug 徽标与调试页；协议激活 `nyandesk://` 只唤起并聚焦应用。首次启动的桌面实例会转发给已运行实例并退出。首页使用服务器地址 + 服务器密钥登录；设备码仍用于远程连接定位。
+桌面调试：`NyanDesk.Desktop.exe --debug` 显示 Debug 徽标与调试页；`--background` 以 `WS_EX_NOACTIVATE` 后台显示（不抢焦点、不置顶、保留任务栏图标）；`--debugcli [page=settings|logs|diagnostics] [snapshot=<png>] [log=<count>]` 强制日志等级 ALL 并启用自检输出。协议激活 `nyandesk://` 只唤起并聚焦应用。首次启动的桌面实例会转发给已运行实例并退出。首页使用服务器地址 + 服务器密钥登录；设备码仍用于远程连接定位。设置页「外观」提供浅色 / 深色 / 跟随系统三选一，使用 WinUI 原生 `RequestedTheme`（`ElementTheme.Default` 跟随系统并实时响应系统主题变化），默认浅色；选择持久化到 `%LOCALAPPDATA%\NyanDesk\appearance.txt` 并在启动时应用；浅色基线复用已完成 WinUI 桌面皮肤的令牌、控件模板与字体资源。
 
 ## 文档
 
@@ -220,6 +222,7 @@ pwsh ./build/native_build.ps1
 - [Linux 平台适配计划](docs/LINUX-PLATFORM-PLAN.md)
 - [控制面协议切片（nd/1）](docs/PROTOCOL-SLICE.md)
 - [M1 验收记录](docs/M1-ACCEPTANCE.md)
+- [Windows 真机验收](docs/WINDOWS-ACCEPTANCE.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)
 - [SBOM](docs/sbom/README.md)

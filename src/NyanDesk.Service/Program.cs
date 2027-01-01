@@ -171,6 +171,9 @@ public static class Program
         RegisterSecretStores(builder.Services, root);
         builder.Services.AddSingleton<DeviceIdentityService>();
         builder.Services.AddSingleton<ServerLoginService>();
+        builder.Services.AddSingleton(serviceProvider => new ServiceServerTlsClient(
+            root,
+            serviceProvider.GetRequiredService<ServerLoginService>()));
         builder.Services.AddSingleton<IIpcRequestHandler, ServiceIpcHandler>();
         builder.Services.AddSingleton(serviceProvider =>
         {

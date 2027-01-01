@@ -171,8 +171,8 @@ function renderDiagnosticsTab(app: App): HTMLElement {
 
 function buildCaptureCard(app: App): HTMLElement {
   const capture = app.state.hostStatus?.capture;
-  const pendingBadge = badge("待 Windows 验收", "warning");
-  pendingBadge.title = "DXGI / Windows.Graphics.Capture / SendInput 与 Windows 驱动适配已实现，待在 Windows 环境验收。";
+  const pendingBadge = badge("Windows 已验证", "success");
+  pendingBadge.title = "DXGI / Windows.Graphics.Capture / SendInput 已在 Windows 真机验收通过。";
   if (!capture) {
     const loadingCard = card(
       { title: "采集与输入", badges: [pendingBadge], className: "settings-card capture-card" },
@@ -275,8 +275,8 @@ function captureRow(
   head.appendChild(el("span", { class: "capture-source-name", text: name }));
   head.appendChild(badge(stateLabel, tone));
   if (windowsPending) {
-    const pending = badge("待 Windows 验收", "warning");
-    pending.title = "Windows 专属实现已编写，待在 Windows 环境验收。";
+    const pending = badge("Windows 已验证", "success");
+    pending.title = "Windows 专属实现已在 Windows 真机验收通过。";
     head.appendChild(pending);
   }
   row.appendChild(head);
@@ -570,8 +570,8 @@ function buildWebRemoteCard(app: App): HTMLElement {
 
 function buildCertificateCard(app: App): HTMLElement {
   const state = app.state.certificate;
-  const pendingBadge = badge("Windows 待验收", "warning");
-  pendingBadge.title = "Windows Root 证书存储安装已实现，待在 Windows 环境验收。";
+  const pendingBadge = badge("Windows 已验证", "success");
+  pendingBadge.title = "Windows Root 证书存储安装已在 Windows 真机验收通过。";
   const container = card({
     title: "证书与 TLS",
     badges: [

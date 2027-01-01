@@ -6,6 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>NyanDesk.Agent</RootNamespace>
     <AssemblyName>NyanDesk.Agent</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Description>Placeholder user-session agent with Windows capture/input kernel probes (drivers are never bundled).</Description>
   </PropertyGroup>
 
@@ -13,4 +14,12 @@
     <ProjectReference Include="..\NyanDesk.Kernel\NyanDesk.Kernel.csproj" />
     <ProjectReference Include="..\NyanDesk.Kernel.Windows\NyanDesk.Kernel.Windows.csproj" />
   </ItemGroup>
+
+  <Target Name="CopyNativeCaptureToOutput" AfterTargets="Build">
+    <Copy
+      SourceFiles="$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\Release\NyanDesk.Capture.dll"
+      DestinationFolder="$(TargetDir)"
+      SkipUnchangedFiles="true"
+      Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\native\NyanDesk.Capture\Release\NyanDesk.Capture.dll')" />
+  </Target>
 </Project>

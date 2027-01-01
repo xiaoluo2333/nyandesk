@@ -169,7 +169,7 @@ internal sealed class NativeCaptureLibrary
                 DxgiDesktopDuplicationCaptureSource.StableId,
                 DxgiDesktopDuplicationCaptureSource.StableLabel,
                 displays,
-                "DXGI Desktop Duplication（待 Windows 验收）");
+                "DXGI Desktop Duplication（Windows 已验证）");
         }
         finally
         {

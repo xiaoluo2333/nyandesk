@@ -11,6 +11,8 @@ internal static class Win32DisplayEnumerator
 {
     private const uint MonitorInfoPrimary = 0x00000001;
 
+    private static readonly IntPtr PerMonitorAwareV2 = new(-4);
+
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumDisplayMonitors(
@@ -18,6 +20,9 @@ internal static class Win32DisplayEnumerator
         IntPtr clip,
         MonitorEnumProc callback,
         IntPtr data);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, EntryPoint = "GetMonitorInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -83,37 +88,58 @@ internal static class Win32DisplayEnumerator
         }
 
         var records = new List<MonitorRecord>();
-        var callback = new MonitorEnumProc((monitor, _, _, _) =>
+        // Win32 monitor coordinates are virtualized in DPI-unaware processes; force
+        // physical pixels for this thread so enumerated geometry matches the desktop.
+        IntPtr previousDpiContext = IntPtr.Zero;
+        try
         {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return false;
-            }
+            previousDpiContext = SetThreadDpiAwarenessContext(PerMonitorAwareV2);
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
 
-            MonitorInfoEx info = new() { Size = Marshal.SizeOf<MonitorInfoEx>() };
-            if (!GetMonitorInfo(monitor, ref info))
+        try
+        {
+            var callback = new MonitorEnumProc((monitor, _, _, _) =>
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                MonitorInfoEx info = new() { Size = Marshal.SizeOf<MonitorInfoEx>() };
+                if (!GetMonitorInfo(monitor, ref info))
+                {
+                    return true;
+                }
+
+                string outputName = string.IsNullOrWhiteSpace(info.DeviceName) ? $"display-{records.Count}" : info.DeviceName;
+                string adapterName = ResolveAdapterName(outputName);
+                DisplayDescriptor display = new(
+                    Index: (uint)records.Count,
+                    OutputName: outputName,
+                    AdapterName: adapterName,
+                    Width: Math.Max(0, info.Monitor.Right - info.Monitor.Left),
+                    Height: Math.Max(0, info.Monitor.Bottom - info.Monitor.Top),
+                    Left: info.Monitor.Left,
+                    Top: info.Monitor.Top,
+                    IsPrimary: (info.Flags & MonitorInfoPrimary) != 0,
+                    IsVirtual: false);
+                records.Add(new MonitorRecord(monitor, display));
                 return true;
+            });
+
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
+            GC.KeepAlive(callback);
+        }
+        finally
+        {
+            if (previousDpiContext != IntPtr.Zero)
+            {
+                _ = SetThreadDpiAwarenessContext(previousDpiContext);
             }
-
-            string outputName = string.IsNullOrWhiteSpace(info.DeviceName) ? $"display-{records.Count}" : info.DeviceName;
-            string adapterName = ResolveAdapterName(outputName);
-            DisplayDescriptor display = new(
-                Index: (uint)records.Count,
-                OutputName: outputName,
-                AdapterName: adapterName,
-                Width: Math.Max(0, info.Monitor.Right - info.Monitor.Left),
-                Height: Math.Max(0, info.Monitor.Bottom - info.Monitor.Top),
-                Left: info.Monitor.Left,
-                Top: info.Monitor.Top,
-                IsPrimary: (info.Flags & MonitorInfoPrimary) != 0,
-                IsVirtual: false);
-            records.Add(new MonitorRecord(monitor, display));
-            return true;
-        });
-
-        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
-        GC.KeepAlive(callback);
+        }
 
         // Re-index after sorting so callers can address displays deterministically.
         List<MonitorRecord> ordered = records

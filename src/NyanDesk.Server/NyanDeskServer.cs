@@ -194,6 +194,7 @@ public static class NyanDeskServer
         AdminEndpoints.Map(app, options, adminEntry);
         WebEndpoints.Map(app, options);
         TlsSettingsEndpoints.Map(app);
+        TlsControlEndpoints.Map(app);
         CertificateEndpoints.Map(app, options);
 
         return app;

@@ -177,7 +177,7 @@ public static class SystemTrustInstaller
         string machineStore = "LocalMachine\\Root";
         string userStore = "CurrentUser\\Root";
         bool machineAdded = TryAddCertificateToWindowsRoot(raw, localMachine: true, out int machineError);
-        if (machineAdded)
+        if (machineAdded && VerifyCertificateInWindowsRoot(raw, localMachine: true))
         {
             return new SystemTrustResult(
                 Installed: true,
@@ -185,13 +185,13 @@ public static class SystemTrustInstaller
                 Platform: "windows",
                 Scope: "local-machine",
                 Method: $"CertAddCertificateContextToStore ({machineStore})",
-                Message: "已安装到本机 Root 证书存储（Windows 路径待 Windows 环境验收）。",
+                Message: "已安装到本机 Root 证书存储，并已通过证书存储枚举确认。",
                 Commands: [],
                 TargetPath: exported.Length == 0 ? null : exported);
         }
 
         bool userAdded = TryAddCertificateToWindowsRoot(raw, localMachine: false, out int userError);
-        if (userAdded)
+        if (userAdded && VerifyCertificateInWindowsRoot(raw, localMachine: false))
         {
             return new SystemTrustResult(
                 Installed: true,
@@ -199,20 +199,44 @@ public static class SystemTrustInstaller
                 Platform: "windows",
                 Scope: "current-user",
                 Method: $"CertAddCertificateContextToStore ({userStore})",
-                Message: "已安装到当前用户 Root 证书存储；如需全机信任，请以管理员身份重新安装（Windows 路径待 Windows 环境验收）。",
+                Message: "已安装到当前用户 Root 证书存储，并已通过证书存储枚举确认；如需全机信任，请以管理员身份重新安装。",
                 Commands: [command],
                 TargetPath: exported.Length == 0 ? null : exported);
         }
 
+        string verification = machineAdded || userAdded
+            ? "写入后未在证书存储中枚举到该 CA，安装未生效。"
+            : "写入 Windows Root 证书存储失败。";
         return new SystemTrustResult(
             Installed: false,
             RequiresElevation: true,
             Platform: "windows",
             Scope: "root",
             Method: null,
-            Message: $"写入 Windows Root 证书存储失败（Win32 错误 {machineError}/{userError}）。请以管理员身份运行，或手动执行下方命令。",
+            Message: $"{verification}（Win32 错误 {machineError}/{userError}）。请以管理员身份运行，或手动执行下方命令。",
             Commands: [command],
             TargetPath: exported.Length == 0 ? null : exported);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool VerifyCertificateInWindowsRoot(byte[] rawCertificate, bool localMachine)
+    {
+        try
+        {
+            using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(rawCertificate);
+            using var store = new X509Store(
+                StoreName.Root,
+                localMachine ? StoreLocation.LocalMachine : StoreLocation.CurrentUser);
+            store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+            return store.Certificates.Find(
+                X509FindType.FindByThumbprint,
+                certificate.Thumbprint,
+                validOnly: false).Count > 0;
+        }
+        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 
     [SupportedOSPlatform("windows")]

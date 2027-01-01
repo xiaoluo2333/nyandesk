@@ -141,6 +141,13 @@ $installerOutput = Join-Path $versionRoot 'installer'
 
 Write-Host "Publishing NyanDesk $Version to $versionRoot" -ForegroundColor Cyan
 
+Write-Host "Building native capture library ($Configuration)..." -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot 'native_build.ps1') -Configuration $Configuration -SkipProbe
+$nativeLibrary = Join-Path $root "artifacts/native/NyanDesk.Capture/$Configuration/NyanDesk.Capture.dll"
+if (-not (Test-Path $nativeLibrary)) {
+    throw "Native capture library was not produced: $nativeLibrary"
+}
+
 & $Dotnet publish (Join-Path $root 'src/NyanDesk.Service/NyanDesk.Service.csproj') `
     -c $Configuration `
     -f 'net10.0-windows' `
@@ -159,6 +166,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Service publish failed.' }
     -p:PublishSingleFile=false `
     -o $desktopOutput
 if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }
+
+$publishedNative = Join-Path $desktopOutput 'NyanDesk.Capture.dll'
+if (-not (Test-Path $publishedNative)) {
+    throw "Desktop publish output is missing the native capture library: $publishedNative"
+}
 
 Remove-PublishNoise -Directory $serviceOutput
 Remove-PublishNoise -Directory $desktopOutput
@@ -195,8 +207,11 @@ $commit = (& git -C $root rev-parse --short=6 HEAD 2>$null)
 $branch = (& git -C $root rev-parse --abbrev-ref HEAD 2>$null)
 if (-not $commit) { $commit = 'unknown' }
 if (-not $branch) { $branch = 'unknown' }
+$dirtyLines = & git -C $root status --porcelain --untracked-files=no 2>$null
+$gitDirty = -not [string]::IsNullOrWhiteSpace(($dirtyLines | Out-String))
 
 $provenance = [ordered]@{
+    schemaVersion = 1
     product = 'NyanDesk'
     version = $Version
     configuration = $Configuration
@@ -205,6 +220,7 @@ $provenance = [ordered]@{
     dotnetSdk = $sdkVersion
     gitCommit = $commit
     gitBranch = $branch
+    gitDirty = $gitDirty
     builtAtUtc = (Get-Date).ToUniversalTime().ToString('o')
     builder = [System.Environment]::UserName
     installer = $msiName

@@ -7,7 +7,7 @@ namespace NyanDesk.Kernel.Windows;
 /// <summary>
 /// Existing Win32 SendInput input backend. It maps protocol input events to
 /// mouse/keyboard INPUT records; unsupported event kinds return an explicit
-/// failure instead of being silently dropped. Pending Windows verification.
+/// failure instead of being silently dropped. Verified on Windows.
 /// </summary>
 public sealed class SendInputInjectionBackend : IInputInjectionBackend
 {
@@ -60,7 +60,7 @@ public sealed class SendInputInjectionBackend : IInputInjectionBackend
                 "仅 Windows 支持 SendInput");
         }
 
-        return InputBackendProbe.Ready(Kind, Id, Label, "Win32 SendInput（待 Windows 验收）");
+        return InputBackendProbe.Ready(Kind, Id, Label, "Win32 SendInput（Windows 已验证）");
     }
 
     /// <inheritdoc />

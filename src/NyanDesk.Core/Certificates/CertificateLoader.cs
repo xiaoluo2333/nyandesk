@@ -73,7 +73,7 @@ public static class CertificateLoader
             X509Certificate2Collection collection = X509CertificateLoader.LoadPkcs12Collection(
                 pfx,
                 password,
-                X509KeyStorageFlags.EphemeralKeySet);
+                X509KeyStorageFlags.EphemeralKeySet | X509KeyStorageFlags.Exportable);
             if (collection.Count == 0)
             {
                 throw new CertificateException(CertificateError.InvalidPfx, "PFX 文件中没有证书。");

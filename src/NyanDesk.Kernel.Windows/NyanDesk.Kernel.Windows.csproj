@@ -5,7 +5,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>NyanDesk.Kernel.Windows</RootNamespace>
     <AssemblyName>NyanDesk.Kernel.Windows</AssemblyName>
-    <Description>NyanDesk Windows kernel implementations: DXGI/WGC capture sources, SendInput backend and optional driver adapters (pending Windows verification).</Description>
+    <Description>NyanDesk Windows kernel implementations: DXGI/WGC capture sources, SendInput backend and optional driver adapters (verified on Windows).</Description>
   </PropertyGroup>
 
   <ItemGroup>

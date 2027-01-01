@@ -187,6 +187,49 @@ public sealed class IpcClientConnection : IAsyncDisposable
     public Task<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken = default) =>
         SendServerLoginAsync(IpcMessageType.ServerLogout, ReadOnlyMemory<byte>.Empty, cancellationToken);
 
+    /// <summary>Executes a server TLS management operation through the service.</summary>
+    public async Task<ServerTlsResultPayload> ServerTlsAsync(
+        ServerTlsRequestPayload request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(
+            request,
+            IpcJsonContext.Default.ServerTlsRequestPayload);
+        IpcMessage response = await SendAsync(
+            IpcMessageType.ServerTlsRequest,
+            payload,
+            cancellationToken).ConfigureAwait(false);
+        if (response.Type == IpcMessageType.Error)
+        {
+            throw CreateRemoteException(response.Payload);
+        }
+
+        if (response.Type != IpcMessageType.ServerTlsResult)
+        {
+            throw new IpcProtocolException(
+                IpcProtocolError.UnexpectedResponse,
+                "Service returned an unexpected server TLS response.");
+        }
+
+        ServerTlsResultPayload? result;
+        try
+        {
+            result = JsonSerializer.Deserialize(response.Payload, IpcJsonContext.Default.ServerTlsResultPayload);
+        }
+        catch (JsonException ex)
+        {
+            throw new IpcProtocolException(
+                IpcProtocolError.UnexpectedResponse,
+                "Server TLS result payload is malformed.",
+                ex);
+        }
+
+        return result ?? throw new IpcProtocolException(
+            IpcProtocolError.UnexpectedResponse,
+            "Server TLS result payload is empty.");
+    }
+
     /// <summary>Sends a Ping and expects Pong.</summary>
     public async Task PingAsync(CancellationToken cancellationToken = default)
     {

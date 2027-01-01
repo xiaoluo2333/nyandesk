@@ -109,8 +109,8 @@ M2 退出以 Spec §22.3 为准：1080p60 本地预览 30 分钟稳定；1440p12
 ### 采集源 / 输入后端接口预留与无显示器降级（0.4.9-alpha）
 
 - 新增 `NyanDesk.Kernel`：`ICaptureSource`（DXGI 桌面复制、Windows.Graphics.Capture、虚拟显示器、Headless 合成器）、`IInputInjectionBackend`（SendInput、虚拟 HID 驱动、特权服务）、`IOptionalDriverAdapter` 及薄适配接口；按序探测并输出统一位置/分辨率/帧/显式失败原因。
-- 新增 `NyanDesk.Kernel.Windows`：DXGI（经 `NyanDesk.Capture` C ABI 桥接）、Windows.Graphics.Capture、SendInput 与 Windows 组合根；Agent `--describe` / `--probe-kernel` 可输出探测结果。上述 Windows 专属实现已编写并在 UI/产物标注「待 Windows 验收」。
+- 新增 `NyanDesk.Kernel.Windows`：DXGI（经 `NyanDesk.Capture` C ABI 桥接）、Windows.Graphics.Capture、SendInput 与 Windows 组合根；Agent `--describe` / `--probe-kernel` 可输出探测结果。上述 Windows 专属实现已在 Windows 真机验收通过：DXGI 与 Windows.Graphics.Capture 首帧均为 2560×1600、显示器枚举与系统一致、SendInput 可逆注入通过；UI 与采集源标签标注「Windows 已验证」，失败时保留功能并显示结构化原因（见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)）。
 - 无显示器降级：启动时按序探测，失败原因结构化（不抛裸异常）；仅 Headless 合成器可用时 UI 显示「无显示器，仅画面」，无可用画面源时显示「无可用画面」及逐源原因；`NYANDESK_HEADLESS=off` 可关闭软件合成回退。HostBridge `/host/api/status` 新增 `capture` 状态，设置 → 诊断新增「采集与输入」卡片，首页预览显示降级原因。
 - 驱动策略：主安装包零内核驱动，驱动一律作为可选组件由用户自行安装；仅接入宽松许可（MIT/BSD/Apache-2.0），GPL/AGPL（Sunshine 等）只参考思路不复制代码。
 - 无显示器解决方式：HDMI/DP 假负载、Windows EDID 覆盖、Linux `vkms` 或 headless 合成器；详见 [架构摘要](ARCHITECTURE-SUMMARY.md) 与 README。
-- 测试：`NyanDesk.Kernel.Tests` 12 项、`CaptureBridgeTests` 4 项、前端 `capture.test.ts` 5 项；Windows 侧编译通过但运行仍需 Windows 验收。
+- 测试：`NyanDesk.Kernel.Tests` 12 项、`CaptureBridgeTests` 4 项、前端 `capture.test.ts` 5 项；Windows 侧运行已在 Windows 真机验收通过（DXGI/WGC 首帧、显示器枚举、SendInput 可逆注入、结构化失败原因），证据与脚本见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)。

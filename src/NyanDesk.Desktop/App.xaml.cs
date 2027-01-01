@@ -25,31 +25,109 @@ public partial class App : Application
     /// <summary>Client used to query the local service.</summary>
     public static ServiceIdentityClient IdentityClient { get; } = new();
 
+    /// <summary>Server key entered on the home page for the current process lifetime only.</summary>
+    public static string? SessionServerKey { get; set; }
+
+    /// <summary>Main shell window once it has been created.</summary>
+    public static MainWindow? Shell => (Application.Current as App)?._window as MainWindow;
+
     /// <inheritdoc />
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Environment = AppEnvironment.Parse(System.Environment.GetCommandLineArgs().Skip(1).ToArray());
+        string[] rawArguments = System.Environment.GetCommandLineArgs().Skip(1).ToArray();
+        Environment = AppEnvironment.Parse(rawArguments);
+        FileLog.Configure(Environment.HasDebugCli);
+        FileLog.Info(
+            $"启动 mode={(Environment.HasDebugCli ? "debugcli" : Environment.Background ? "background" : "normal")} " +
+            $"args={string.Join(' ', rawArguments)}");
 
-        SingleInstanceService? singleInstance = SingleInstanceService.TryAcquire();
-        if (singleInstance is null)
+        if (!Environment.NoSingleInstance)
         {
-            SingleInstanceService.SignalExisting(Environment.ActivationArgument);
-            // The activation request has been forwarded; this process must not keep running.
-            System.Environment.Exit(0);
-            return;
-        }
+            SingleInstanceService? singleInstance = SingleInstanceService.TryAcquire();
+            if (singleInstance is null)
+            {
+                SingleInstanceService.SignalExisting(Environment.ActivationArgument);
+                // The activation request has been forwarded; this process must not keep running.
+                System.Environment.Exit(0);
+                return;
+            }
 
-        _singleInstance = singleInstance;
-        singleInstance.ActivationReceived += OnActivationReceived;
-        singleInstance.Start();
+            _singleInstance = singleInstance;
+            singleInstance.ActivationReceived += OnActivationReceived;
+            singleInstance.Start();
+        }
 
         var window = new MainWindow();
         _window = window;
-        window.Activate();
+        if (Environment.Background)
+        {
+            // Unattended debug launch: never activate, never steal focus, never minimize.
+            window.ShowInBackground();
+        }
+        else
+        {
+            window.Activate();
+        }
 
-        if (Environment.StartMinimized && window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        if (Environment.StartMinimized && !Environment.Background &&
+            window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
             presenter.Minimize();
+        }
+
+        _ = RunDebugAutomationAsync(window);
+    }
+
+    private async Task RunDebugAutomationAsync(MainWindow window)
+    {
+        if (Environment.DebugLogBurst > 0)
+        {
+            int count = Environment.DebugLogBurst;
+            _ = Task.Run(() =>
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    LogLevel level = (LogLevel)(i % 5);
+                    FileLog.Write(level, $"debugcli burst line {i + 1}/{count}");
+                }
+            });
+        }
+
+        if (Environment.HasDebugCli)
+        {
+            await Task.Delay(500);
+            LogWindowSelfCheck(window);
+        }
+
+        if (Environment.DebugSnapshotPath is { } snapshotPath)
+        {
+            await Task.Delay(1800);
+            byte[]? png = await window.CaptureDebugSnapshotAsync();
+            if (png is { Length: > 0 })
+            {
+                try
+                {
+                    string fullPath = Path.GetFullPath(snapshotPath);
+                    string? directory = Path.GetDirectoryName(fullPath);
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
+
+                    await File.WriteAllBytesAsync(fullPath, png);
+                    FileLog.Info("snapshot saved " + fullPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    FileLog.Warn("snapshot write failed: " + ex.Message);
+                }
+            }
+            else
+            {
+                FileLog.Warn("snapshot capture failed");
+            }
+
+            Exit();
         }
     }
 
@@ -66,6 +144,23 @@ public partial class App : Application
                 _window?.Activate();
             }
         });
+    }
+
+    /// <summary>
+    /// Per-launch acceptance check: logs GWL_EXSTYLE, asserts WS_EX_TOPMOST is absent,
+    /// prints GetWindowRect and whether the window equals GetForegroundWindow.
+    /// </summary>
+    private static void LogWindowSelfCheck(MainWindow window)
+    {
+        WindowSelfCheck check = WindowInterop.Inspect(window.Handle);
+        string line = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"selfcheck exstyle=0x{check.ExStyle:X8} ws_ex_noactivate={check.HasNoActivate} ws_ex_toolwindow={check.HasToolWindow} " +
+            $"ws_ex_topmost={check.IsTopMost} topmost_assert={(check.IsTopMost ? "FAIL" : "OK")} " +
+            $"rect={check.Left},{check.Top},{check.Right},{check.Bottom} foreground_equals_window={check.IsForeground} " +
+            $"iconic={check.IsIconic} visible={check.IsVisible}");
+        FileLog.Info(line);
+        Console.WriteLine(line);
     }
 
     /// <summary>Writes a diagnostic exception to the local crash log (no secrets).</summary>

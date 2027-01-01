@@ -16,4 +16,9 @@ public interface IIpcRequestHandler
 
     /// <summary>Removes the stored server key.</summary>
     ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken);
+
+    /// <summary>Executes a server TLS management operation with the stored server credential.</summary>
+    ValueTask<ServerTlsResultPayload> ServerTlsAsync(
+        ServerTlsRequestPayload request,
+        CancellationToken cancellationToken);
 }

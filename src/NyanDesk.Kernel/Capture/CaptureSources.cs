@@ -307,13 +307,13 @@ public static class CaptureSourceCatalog
             "dxgi",
             CaptureReasonText.DescribeKind(CaptureSourceKind.DxgiDesktopDuplication),
             CaptureFailureReason.PlatformUnsupported,
-            "仅 Windows 支持 DXGI 桌面复制（Windows 实现已编写，待 Windows 验收）"),
+            "仅 Windows 支持 DXGI 桌面复制"),
         StaticCaptureSource.Unavailable(
             CaptureSourceKind.WindowsGraphicsCapture,
             "wgc",
             CaptureReasonText.DescribeKind(CaptureSourceKind.WindowsGraphicsCapture),
             CaptureFailureReason.PlatformUnsupported,
-            "仅 Windows 支持 Windows.Graphics.Capture（Windows 实现已编写，待 Windows 验收）"),
+            "仅 Windows 支持 Windows.Graphics.Capture"),
         new VirtualDisplayCaptureSource(),
         new HeadlessCompositorCaptureSource(new HeadlessCompositorOptions { Enabled = enableHeadless }),
     ];

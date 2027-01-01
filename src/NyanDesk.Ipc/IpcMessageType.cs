@@ -33,6 +33,12 @@ public enum IpcMessageType : byte
     /// <summary>Remove the stored server key.</summary>
     ServerLogout = 0x23,
 
+    /// <summary>Server TLS management request (JSON payload, authenticated local pipe).</summary>
+    ServerTlsRequest = 0x30,
+
+    /// <summary>Server TLS management result (JSON payload).</summary>
+    ServerTlsResult = 0x31,
+
     /// <summary>Error response (JSON payload).</summary>
     Error = 0x7F,
 }

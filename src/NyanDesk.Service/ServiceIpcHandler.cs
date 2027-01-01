@@ -9,13 +9,19 @@ public sealed class ServiceIpcHandler : IIpcRequestHandler
 {
     private readonly DeviceIdentityService _identityService;
     private readonly ServerLoginService _loginService;
+    private readonly ServiceServerTlsClient _serverTlsClient;
 
-    public ServiceIpcHandler(DeviceIdentityService identityService, ServerLoginService loginService)
+    public ServiceIpcHandler(
+        DeviceIdentityService identityService,
+        ServerLoginService loginService,
+        ServiceServerTlsClient serverTlsClient)
     {
         ArgumentNullException.ThrowIfNull(identityService);
         ArgumentNullException.ThrowIfNull(loginService);
+        ArgumentNullException.ThrowIfNull(serverTlsClient);
         _identityService = identityService;
         _loginService = loginService;
+        _serverTlsClient = serverTlsClient;
     }
 
     /// <inheritdoc />
@@ -75,6 +81,12 @@ public sealed class ServiceIpcHandler : IIpcRequestHandler
         }
     }
 
+    /// <inheritdoc />
+    public ValueTask<ServerTlsResultPayload> ServerTlsAsync(
+        ServerTlsRequestPayload request,
+        CancellationToken cancellationToken) =>
+        new(_serverTlsClient.ExecuteAsync(request, cancellationToken));
+
     private static ServerLoginStatePayload ToPayload(ServerLoginState state) =>
         new(
             state.IsLoggedIn,
@@ -92,6 +104,7 @@ public sealed class ServiceIpcHandler : IIpcRequestHandler
                 ServerLoginError.InvalidServerUrl => IpcErrorCodes.ServerUrlInvalid,
                 ServerLoginError.InvalidServerKey => IpcErrorCodes.ServerKeyInvalid,
                 ServerLoginError.IdentityUnavailable => IpcErrorCodes.IdentityUnavailable,
+                ServerLoginError.NotLoggedIn => IpcErrorCodes.ServerLoginUnavailable,
                 _ => IpcErrorCodes.ServerLoginUnavailable,
             },
             ex.Message);

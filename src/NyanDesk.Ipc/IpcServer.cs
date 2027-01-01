@@ -286,6 +286,11 @@ public sealed class IpcServer : IAsyncDisposable
                 await HandleServerLogoutAsync(stream, sessionKey, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case IpcMessageType.ServerTlsRequest:
+                await HandleServerTlsAsync(stream, sessionKey, message.Payload, cancellationToken)
+                    .ConfigureAwait(false);
+                break;
+
             case IpcMessageType.Ping:
                 await IpcMessageCodec.WriteAsync(
                     stream,
@@ -453,6 +458,83 @@ public sealed class IpcServer : IAsyncDisposable
             stream,
             IpcMessageType.ServerLoginState,
             IpcPayloads.CreateServerLoginState(payload),
+            sessionKey,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleServerTlsAsync(
+        Stream stream,
+        byte[] sessionKey,
+        byte[] requestPayload,
+        CancellationToken cancellationToken)
+    {
+        ServerTlsRequestPayload? request;
+        try
+        {
+            request = JsonSerializer.Deserialize(
+                requestPayload,
+                IpcJsonContext.Default.ServerTlsRequestPayload);
+        }
+        catch (JsonException)
+        {
+            await WriteErrorAsync(
+                stream,
+                sessionKey,
+                IpcErrorCodes.InvalidRequest,
+                "Server TLS request is malformed.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (request is null || string.IsNullOrWhiteSpace(request.Operation))
+        {
+            await WriteErrorAsync(
+                stream,
+                sessionKey,
+                IpcErrorCodes.InvalidRequest,
+                "Server TLS request is empty.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        ServerTlsResultPayload result;
+        try
+        {
+            result = await _handler.ServerTlsAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (IpcRemoteException ex)
+        {
+            _log?.Invoke($"ipc.server_tls.{ex.Code}");
+            await WriteErrorAsync(
+                stream,
+                sessionKey,
+                ex.Code,
+                ex.Message,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+#pragma warning disable CA1031 // The service must answer with a safe error instead of dropping the channel.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            _log?.Invoke("ipc.server_tls.unavailable");
+            await WriteErrorAsync(
+                stream,
+                sessionKey,
+                IpcErrorCodes.ServerLoginUnavailable,
+                "Server TLS operation is unavailable.",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await IpcMessageCodec.WriteAsync(
+            stream,
+            IpcMessageType.ServerTlsResult,
+            IpcPayloads.CreateServerTlsResult(result),
             sessionKey,
             cancellationToken).ConfigureAwait(false);
     }

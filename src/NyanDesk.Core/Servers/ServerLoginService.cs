@@ -88,6 +88,37 @@ public sealed class ServerLoginService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="operation"/> with the stored server endpoint and key without
+    /// exposing the key outside this service. Throws <see cref="ServerLoginException"/>
+    /// with <see cref="ServerLoginError.NotLoggedIn"/> when no credential is stored.
+    /// </summary>
+    public async Task<T> WithCredentialAsync<T>(
+        Func<Uri, string, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ServerLoginRecord? record = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (record is null)
+            {
+                throw new ServerLoginException(
+                    ServerLoginError.NotLoggedIn,
+                    "尚未登录服务器，请先在首页使用服务器密钥登录。");
+            }
+
+            return await operation(record.ServerUrl, record.ServerKey, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Removes the stored server key and returns the logged-out state.</summary>
     public async Task<ServerLoginState> LogoutAsync(CancellationToken cancellationToken = default)
     {

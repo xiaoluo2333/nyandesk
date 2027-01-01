@@ -40,7 +40,7 @@
 |---|---|---|---|
 | `NyanDesk.Core` | net10.0 | 是 | Ed25519 设备身份、9 位设备码、服务器 URL/密钥策略、登录状态序列化与存储抽象、自签证书生成/导入、私有 CA 信任库、TLS 信任上下文与系统信任根安装 |
 | `NyanDesk.Kernel` | net10.0 | 是 | 采集源/输入后端抽象与按序选择、无显示器降级（Headless 合成器）、可选驱动适配点与许可证策略 |
-| `NyanDesk.Kernel.Windows` | net10.0-windows10.0.19041.0 | 否（Windows，待 Windows 验收） | DXGI 桌面复制（原生库桥接）、Windows.Graphics.Capture、SendInput 后端与 Windows 组合根 |
+| `NyanDesk.Kernel.Windows` | net10.0-windows10.0.19041.0 | 否（Windows，已真机验收） | DXGI 桌面复制（原生库桥接）、Windows.Graphics.Capture、SendInput 后端与 Windows 组合根 |
 | `NyanDesk.Protocol` | net10.0 | 是 | nd/1 帧头、控制消息、错误码、Ed25519 请求签名 |
 | `NyanDesk.Ipc` | net10.0 | 是 | 帧格式、HMAC 握手、消息编解码、命名管道（Windows）/ Unix 域套接字（Linux） |
 | `NyanDesk.Client` | net10.0 | 是 | 控制面客户端：签名请求、服务器密钥登录、信令 WebSocket |
@@ -48,10 +48,10 @@
 | `NyanDesk.Service` | net10.0;net10.0-windows | 是 | 服务宿主、数据目录、IPC 服务端、诊断 CLI |
 | `NyanDesk.Shell.Linux` | net10.0 | 是（GTK3/WebKit2GTK + Web 前端） | Linux 桌面宿主：回环 Kestrel 桥接 + 原生 WebView，复用 Core/IPC/Client |
 | `NyanDesk.Desktop` | net10.0-windows10.0.19041.0 | 否（WinUI 3） | 壳、导航、托盘、单实例、协议激活 |
-| `NyanDesk.Agent` / `SecureHelper` | net10.0-windows10.0.19041.0 / net10.0-windows | 占位 | Agent 提供内核探测输出（`--describe` / `--probe-kernel`），SecureHelper 仅 `--describe` |
-| `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举、单帧捕获、C ABI 导出与 `NyanDesk.CaptureProbe` 探针 |
+| `NyanDesk.Agent` / `SecureHelper` | net10.0-windows10.0.19041.0 / net10.0-windows | 占位 | Agent 提供内核探测输出（`--describe` / `--probe-kernel [details]`）与真机验收探针（`--capture <dxgi|wgc> <索引> <bmp>`、`--input-probe`），SecureHelper 仅 `--describe` |
+| `NyanDesk.Capture` | C++20 / MSVC | 否 | DXGI 枚举、单帧捕获、C ABI 导出与 `NyanDesk.CaptureProbe` 探针；Windows 真机验收通过并编入桌面发布输出 |
 
-测试：`NyanDesk.Core.Tests`（119）、`NyanDesk.Kernel.Tests`（12）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（67）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（14）、`NyanDesk.Shell.Tests`（26），合计 341；前端 `vitest` 61 项。
+测试：`NyanDesk.Core.Tests`（119）、`NyanDesk.Kernel.Tests`（12）、`NyanDesk.Ipc.Tests`（32）、`NyanDesk.Protocol.Tests`（55）、`NyanDesk.Client.Tests`（7）、`NyanDesk.Server.Tests`（67）、`NyanDesk.Integration.Tests`（9，真实 HTTP/WebSocket/HTTPS）、`NyanDesk.Service.Tests`（15）、`NyanDesk.Shell.Tests`（26），合计 342；前端 `vitest` 61 项。
 
 协议/安全基线（M1 已实现的部分）：设备私钥、服务器密钥均落盘加密；IPC 只返回密钥掩码与指纹；命名管道 ACL 限制本机用户；帧级 HMAC-SHA256。
 
@@ -63,14 +63,14 @@
 |---|---|---|---|
 | 密钥保护 | `IDeviceIdentityStore` / `IServerLoginStateStore` + `IEncryptionKeyProvider` | DPAPI（`Dpapi*Store`） | AES-256-GCM 文件 + 主密钥文件（`Encrypted*Store`、`FileMasterKeyProvider`，0600/0700） |
 | 存储选择 | `SecretStoreFactory` | DPAPI | 加密文件 |
-| 私有 CA 与 TLS 信任 | `CertificateGenerator` / `ClientCertificateStore` / `TlsTrustContext` | 共用 Core；Root 存储通过 crypt32 `CertAddCertificateContextToStore`（待 Windows 验收） | 共用 Core；系统信任根走 `/usr/local/share/ca-certificates` + `update-ca-certificates`（回退 `trust anchor`） |
+| 私有 CA 与 TLS 信任 | `CertificateGenerator` / `ClientCertificateStore` / `TlsTrustContext` | 共用 Core；Root 存储通过 crypt32 `CertAddCertificateContextToStore`（Windows 已验证：LocalMachine 被拒回退 CurrentUser 并以枚举确认） | 共用 Core；系统信任根走 `/usr/local/share/ca-certificates` + `update-ca-certificates`（回退 `trust anchor`） |
 | 本地 IPC | `IpcServerEndpoint` + 传输实现 | 命名管道 + ACL + `GetImpersonationUserName` | Unix 域套接字 + 文件权限 + `SO_PEERCRED` |
 | 服务宿主 | `IHost` 生命周期 | `AddWindowsService()` | 控制台宿主 + systemd unit（`Type=simple`） |
 | 数据目录 | 路径布局类型 | `%ProgramData%\NyanDesk` | `/var/lib/nyandesk`（服务）/ `$XDG_DATA_HOME/nyandesk`（用户态） |
 | 运行时目录 | IPC 套接字路径 | 管道名 | `/run/nyandesk/*.sock`，回退 `$XDG_RUNTIME_DIR` |
 | 托盘/桌面壳 | 壳层自身 | WinUI 3 + H.NotifyIcon | GTK3 + WebKit2GTK + 共享 `web/dist`（`NyanDesk.Shell.Linux`，见 ADR-0006） |
-| 屏幕采集 | `ICaptureSource`（统一位置/分辨率/帧/失败原因） | DXGI 桌面复制（原生 C ABI 桥接）、Windows.Graphics.Capture（待 Windows 验收） | 平台专用实现未接入；启动探测返回明确原因并按序降级到可选虚拟显示器适配 / Headless 合成器 |
-| 输入注入 | `IInputInjectionBackend` | SendInput（待 Windows 验收） | 占位后端返回平台不支持原因；接口可替换为驱动/特权服务后端 |
+| 屏幕采集 | `ICaptureSource`（统一位置/分辨率/帧/失败原因） | DXGI 桌面复制（原生 C ABI 桥接）、Windows.Graphics.Capture（均已真机验收） | 平台专用实现未接入；启动探测返回明确原因并按序降级到可选虚拟显示器适配 / Headless 合成器 |
+| 输入注入 | `IInputInjectionBackend` | SendInput（已真机验收） | 占位后端返回平台不支持原因；接口可替换为驱动/特权服务后端 |
 | 可选驱动适配 | `IOptionalDriverAdapter` / `IVirtualDisplayDriverAdapter` / `IVirtualInputDriverAdapter` | 虚拟显示 / 虚拟输入适配点（不随安装包分发，用户自行安装） | 同左；未安装时返回 `driver_not_installed` 及可选组件说明 |
 
 ### 采集源 / 输入后端预留与无显示器降级（2027-01-01）
@@ -78,9 +78,16 @@
 - `NyanDesk.Kernel`：`ICaptureSource` 统一输出 `DisplayDescriptor`（索引、输出名、适配器、宽高、坐标、主屏、是否虚拟）与 `CapturedFrame`（BGRA8、stride、像素、时间），失败一律返回 `CaptureFailureReason`（`no_displays` / `platform_unsupported` / `driver_not_installed` / `component_unavailable` / `initialization_failed` 等），不向调用方抛出裸异常。
 - 启动时按顺序探测：DXGI 桌面复制 → Windows.Graphics.Capture → 可选虚拟显示器 → Headless 合成器；`CaptureSourceSelector` 记录所有探测结果与拒绝原因，上层只消费 `CaptureSelection`。无物理显示器但有 Headless 合成器时状态为 `headless_frames`（UI 文案「无显示器，仅画面」+ 原因）；没有任何可用画面源时为 `no_frames`（「无可用画面」+ 全部源原因）；`NYANDESK_HEADLESS=off` 可禁用软件合成回退。
 - `IInputInjectionBackend`：SendInput、可选虚拟 HID 驱动、未来特权服务三个实现按序探测，接口不变即可替换；`AdapterInputBackend` 作为薄适配层接入未来后端。
-- 驱动适配点只提供接口与探测：`DriverPolicy.BundledInInstaller=false`、`RequiresUserInstall=true`；主安装包不包含任何内核驱动，宽松许可可接，GPL/AGPL（Sunshine 等）只参考思路不复制代码。Windows 专属实现（DXGI/WGC/SendInput）已编写并标注「待 Windows 验收」，不因未验证而隐藏或禁用。
+- 驱动适配点只提供接口与探测：`DriverPolicy.BundledInInstaller=false`、`RequiresUserInstall=true`；主安装包不包含任何内核驱动，宽松许可可接，GPL/AGPL（Sunshine 等）只参考思路不复制代码。Windows 专属实现（DXGI/WGC/SendInput）已在 Windows 真机验收通过，UI 标注「Windows 已验证」（失败时保留功能并显示结构化失败原因），见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)。
 - 无显示器硬件/系统解决方式：HDMI/DP 假负载（dummy plug）、Windows EDID 覆盖、Linux `vkms` 或 headless 合成器 / 合成输出；第三方驱动均由用户自行安装。
 - Linux 宿主 `HostBridge` 在启动时探测并将 `capture` 状态写入 `/host/api/status`（含采集源列表、输入后端、驱动适配、`windowsVerificationPending`），设置 → 诊断「采集与输入」卡片与首页预览卡显示降级文案和原因；Linux 端不新增 UI 代码，界面全部来自共享 `web/dist`。
+
+### Windows 真机验收与 WinUI 设置页同步（2027-01-01）
+
+- Windows 真机验收（Win11 / .NET 10.0.404 / Windows App SDK 2.7.0 / 2560×1600@150%）全部通过：WinUI 后台启动（`WS_EX_NOACTIVATE`、非置顶、任务栏图标正常）；服务端 CLI 生成自签 CA 与服务端证书；设置页导入 CA 并安装 Root（LocalMachine 被拒回退 CurrentUser，存储枚举与 certutil 确认指纹）；IP 直连 8443 私有 CA 的 TLS 校验通过；DXGI 与 Windows.Graphics.Capture 首帧均为 2560×1600 且显示器枚举一致；SendInput 可逆注入通过；公开证书导入校验（错私钥、域名版用 IP 访问均被拒绝，合法链热加载成功）；80 端口策略切换持久化；日志标签页读文件且 debugcli 强制 ALL。详见 [Windows 真机验收](WINDOWS-ACCEPTANCE.md)。
+- Web/Desktop 共享控制端点：`TlsControlEndpoints` 新增 `GET /api/v1/tls`、`POST /api/v1/tls/import|mode|port80`（`X-NyanDesk-Server-Key` 鉴权与限流），IPC 新增 `ServerTls` 请求/响应，服务端 `ServiceServerTlsClient` 使用已保存的服务器密钥调用；WinUI 设置页通过同一链路完成证书类型三选一、公开证书导入校验与热加载、指纹/SAN/链查看、导出 CA 与 80 端口策略。
+- WinUI 设置页与主窗口皮肤：从已完成桌面分支找回并复用浅色皮肤资源（`App.xaml` 调色板令牌 `BgBrush/SurfaceBrush/LineBrush/TextBrush/AccentBrush` 等、`FieldTextBoxStyle`/`FieldPasswordBoxStyle`/`NyanButtonStyle` 控件模板、`UiFontFamily`/`MonoFontFamily`），以同名 `ThemeDictionaries` 提供深色令牌；主窗口恢复 204 px 白色侧栏 + 48 px 标题栏 + 画布布局。外观三选一（浅色/深色/跟随系统）使用 WinUI 原生 `RequestedTheme`，默认浅色并持久化到 `%LOCALAPPDATA%\NyanDesk\appearance.txt`；`ElementTheme.Default` 跟随系统主题并实时响应系统切换。
+- 构建脚本：`native_build.ps1` 增加 `-SkipProbe` 与原生库存在/大小校验；`win_build.ps1` 先构建原生再发布托管项目，校验 `NyanDesk.Capture.dll` 在桌面发布输出中，provenance 增加 `schemaVersion: 1` 与 `gitDirty`（`git status --porcelain --untracked-files=no`）。
 
 ### 加密核对结论（2027-01-01，本片只核对不改结构）
 
@@ -111,7 +118,7 @@
 
 - `NyanDesk.Core.Certificates`：自签 CA（RSA-3072/10 年）与服务器证书（RSA-2048/90 天，SAN 覆盖回环、本机 IP、主机名与自定义主机名/IP）；PEM/PFX 导入、私钥/目录 0600/0700（Windows 受限 DACL）、原子落盘。
 - 服务端：`NyanDesk.Server cert generate/rotate/import/show/export-ca/install-trust`；`https://` 监听自动加载 `<data>/certs` 并仅允许 TLS 1.3，缺证书启动失败并提示先生成；公开端点 `GET /api/v1/certificate` 与 `GET /api/v1/certificate/ca`（仅公开信息与 CA，不含私钥）；轮换归档到 `certs/archive/<时间戳>/`。
-- 客户端：Linux 宿主桥接 `/host/api/certificate*` 提供生成/导入/查看指纹/导出 CA/安装信任根；Windows 设置页直接复用 `ClientCertificateStore` 与 `SystemTrustInstaller`（Root 路径已编码，待 Windows 验收）；PFX 口令只在请求内使用，不落盘、不写日志。
+- 客户端：Linux 宿主桥接 `/host/api/certificate*` 提供生成/导入/查看指纹/导出 CA/安装信任根；Windows 设置页直接复用 `ClientCertificateStore` 与 `SystemTrustInstaller`（Root 路径已在 Windows 真机验收通过：LocalMachine 被拒回退 CurrentUser 并以存储枚举确认）；PFX 口令只在请求内使用，不落盘、不写日志。
 - .NET TLS：`TlsTrustContext` 在保留系统校验与主机名匹配的前提下，用 `X509ChainTrustMode.CustomRootTrust` 信任已导入私有 CA；HTTP 与 WebSocket（`/signal`、`/data`、`/relay`）及宿主健康检查/证书探测统一使用，不提供关闭校验路径；旧 CA 场景返回含服务器/CA 指纹的轮换提示。
 - 系统信任根：Linux 无权限或命令失败返回 `requiresElevation` 与可复制命令；Windows 先尝试 `LocalMachine\Root`，失败回退 `CurrentUser\Root` 并提示提权，均失败返回 `certutil` 命令。详见 [自签证书体系](CERTIFICATES.md)。
 

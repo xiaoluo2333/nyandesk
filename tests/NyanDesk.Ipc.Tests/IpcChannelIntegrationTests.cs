@@ -65,6 +65,16 @@ public sealed class IpcChannelIntegrationTests
 
         public ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken) =>
             ValueTask.FromResult(LoggedOut());
+
+        public ValueTask<ServerTlsResultPayload> ServerTlsAsync(
+            ServerTlsRequestPayload request,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ServerTlsResultPayload(
+                true,
+                200,
+                "{\"mode\":\"self_signed\",\"port80Policy\":\"redirect\"}",
+                null,
+                null));
     }
 
     private sealed class ThrowingHandler : IIpcRequestHandler
@@ -82,6 +92,11 @@ public sealed class IpcChannelIntegrationTests
 
         public ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken) =>
             throw new InvalidOperationException("server login store is unavailable");
+
+        public ValueTask<ServerTlsResultPayload> ServerTlsAsync(
+            ServerTlsRequestPayload request,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("server TLS is unavailable");
     }
 
     [Fact]

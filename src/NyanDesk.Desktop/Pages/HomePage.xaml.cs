@@ -1,20 +1,32 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using NyanDesk.Core.Devices;
 using NyanDesk.Core.Servers;
 using NyanDesk.Desktop.Services;
+using NyanDesk.Kernel.Capture;
+using NyanDesk.Kernel.Windows;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Imaging;
+using Windows.Security.Cryptography;
+using Windows.Storage.Streams;
 
 namespace NyanDesk.Desktop.Pages;
 
-/// <summary>Home page: device code, server-key login and service status.</summary>
+/// <summary>Home page: device preview at the actual display resolution, device code and server-key login.</summary>
 public sealed partial class HomePage : Page
 {
     private readonly DispatcherQueueTimer _feedbackTimer;
+    private readonly DeviceDisplayService _displayService = new();
     private DeviceIdentityInfo? _identity;
+    private DeviceDisplayInfo _display = DeviceDisplayInfo.Unknown;
+    private IReadOnlyList<DisplayMode> _modes = [];
+    private DisplayMode? _selectedMode;
     private bool _isLoading;
     private bool _isLoginBusy;
+    private bool _previewBusy;
+    private bool _initializedPreview;
 
     public HomePage()
     {
@@ -31,12 +43,203 @@ public sealed partial class HomePage : Page
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (!_initializedPreview)
+        {
+            _initializedPreview = true;
+            InitializePreview();
+        }
+
         await RefreshAsync();
+        if (PreviewImage.Source is null && !_previewBusy)
+        {
+            await RefreshPreviewAsync();
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _feedbackTimer.Stop();
+    }
+
+    private void InitializePreview()
+    {
+        _display = _displayService.Query();
+        _modes = _display.Modes;
+        DisplayInfoText.Text = _display is { Known: true, Current: { } current }
+            ? $"当前 {current.Label} · 缩放 {_display.ScalePercent}%"
+            : "分辨率未知";
+
+        ResolutionBox.Items.Clear();
+        if (!_display.Known)
+        {
+            ResolutionBox.IsEnabled = false;
+            UpdatePreviewLayout();
+            return;
+        }
+
+        int selectedIndex = 0;
+        for (int index = 0; index < _modes.Count; index++)
+        {
+            DisplayMode mode = _modes[index];
+            string suffix = _display.Current is { } currentMode && currentMode == mode ? "（当前）" : string.Empty;
+            var item = new ComboBoxItem { Content = mode.Label + suffix, Tag = mode };
+            ResolutionBox.Items.Add(item);
+            if (mode == _display.Current)
+            {
+                selectedIndex = index;
+            }
+        }
+
+        if (App.Environment.DebugResolution is { } debugResolution)
+        {
+            for (int index = 0; index < _modes.Count; index++)
+            {
+                if (_modes[index].Width == debugResolution.Width && _modes[index].Height == debugResolution.Height)
+                {
+                    selectedIndex = index;
+                    break;
+                }
+            }
+        }
+
+        if (_modes.Count > 0)
+        {
+            ResolutionBox.SelectedIndex = selectedIndex;
+            _selectedMode = _modes[selectedIndex];
+        }
+
+        UpdatePreviewLayout();
+    }
+
+    private void OnResolutionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ResolutionBox.SelectedItem is ComboBoxItem { Tag: DisplayMode mode })
+        {
+            _selectedMode = mode;
+            UpdatePreviewLayout();
+        }
+    }
+
+    private void UpdatePreviewLayout()
+    {
+        double aspect = _selectedMode?.AspectRatio ?? 0;
+        if (aspect <= 0)
+        {
+            PreviewFrame.Width = 480;
+            PreviewFrame.Height = 300;
+            return;
+        }
+
+        const double maxHeight = 320;
+        const double maxWidth = 760;
+        double height = maxHeight;
+        double width = height * aspect;
+        if (width > maxWidth)
+        {
+            width = maxWidth;
+            height = width / aspect;
+        }
+
+        PreviewFrame.Width = width;
+        PreviewFrame.Height = height;
+    }
+
+    private async void OnPreviewRefreshClick(object sender, RoutedEventArgs e)
+    {
+        await RefreshPreviewAsync();
+    }
+
+    private async Task RefreshPreviewAsync()
+    {
+        if (_previewBusy)
+        {
+            return;
+        }
+
+        _previewBusy = true;
+        PreviewRefreshButton.IsEnabled = false;
+        PreviewStatusText.Text = "采集中…";
+        try
+        {
+            bool headlessEnabled = CaptureSourceCatalog.IsHeadlessEnabled(
+                Environment.GetEnvironmentVariable(CaptureSourceCatalog.HeadlessEnvironmentVariable));
+            IReadOnlyList<ICaptureSource> sources = WindowsKernelCatalog.CreateCaptureSources(headlessEnabled);
+            CaptureSelection selection = CaptureSourceSelector.Select(sources);
+            CaptureProbeResult? selectedProbe = selection.Selected;
+            ICaptureSource? selectedSource = selectedProbe is null
+                ? null
+                : sources.FirstOrDefault(source =>
+                    string.Equals(source.Id, selectedProbe.SourceId, StringComparison.Ordinal));
+            if (selectedProbe is null || selectedSource is null)
+            {
+                PreviewPlaceholder.Text = selection.StatusDetail ?? selection.StatusLabel;
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+                PreviewStatusText.Text = selection.StatusLabel;
+                FileLog.Warn("预览不可用：" + selection.StatusLabel);
+                return;
+            }
+
+            CaptureFrameResult result = selectedSource.CaptureFrame(0);
+            if (!result.Success || result.Frame is null)
+            {
+                string reason = CaptureReasonText.Describe(result.Reason);
+                string detail = string.IsNullOrWhiteSpace(result.Detail) ? reason : $"{reason}：{result.Detail}";
+                PreviewPlaceholder.Text = $"{selectedProbe.Label}：{detail}";
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+                PreviewImage.Source = null;
+                PreviewStatusText.Text = reason;
+                FileLog.Warn($"预览失败：{selectedProbe.SourceId} {reason} {result.Detail}");
+                return;
+            }
+
+            CapturedFrame frame = result.Frame;
+            PreviewImage.Source = await CreateImageAsync(frame);
+            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+            PreviewStatusText.Text = $"{selectedProbe.Label} · {frame.Width} × {frame.Height}";
+            FileLog.Info($"已获取桌面预览：{selectedProbe.SourceId} {frame.Width}x{frame.Height} bytes={frame.Pixels.Length}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PreviewPlaceholder.Text = "采集失败：" + ex.GetType().Name;
+            PreviewPlaceholder.Visibility = Visibility.Visible;
+            PreviewStatusText.Text = "采集失败";
+            FileLog.Warn($"预览异常：{ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            _previewBusy = false;
+            PreviewRefreshButton.IsEnabled = true;
+        }
+    }
+
+    private static async Task<BitmapImage> CreateImageAsync(CapturedFrame frame)
+    {
+        int width = frame.Width;
+        int height = frame.Height;
+        int rowBytes = width * 4;
+        byte[] pixels = frame.Pixels.ToArray();
+        if (frame.Stride != rowBytes)
+        {
+            byte[] packed = new byte[rowBytes * height];
+            for (int row = 0; row < height; row++)
+            {
+                System.Buffer.BlockCopy(pixels, row * frame.Stride, packed, row * rowBytes, rowBytes);
+            }
+
+            pixels = packed;
+        }
+
+        IBuffer buffer = CryptographicBuffer.CreateFromByteArray(pixels);
+        using var softwareBitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, width, height, BitmapAlphaMode.Premultiplied);
+        softwareBitmap.CopyFromBuffer(buffer);
+        using var stream = new InMemoryRandomAccessStream();
+        BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetSoftwareBitmap(softwareBitmap);
+        await encoder.FlushAsync();
+        stream.Seek(0);
+        var image = new BitmapImage();
+        await image.SetSourceAsync(stream);
+        return image;
     }
 
     private async Task RefreshAsync()
@@ -191,8 +394,10 @@ public sealed partial class HomePage : Page
         try
         {
             ServerLoginState state = await App.IdentityClient.LoginAsync(serverUrl, serverKey);
+            App.SessionServerKey = serverKey;
             ServerKeyBox.Password = string.Empty;
             ApplyLoginState(state);
+            FileLog.Info("服务器密钥登录已保存。");
         }
         catch (ServiceLoginException ex)
         {
@@ -236,7 +441,9 @@ public sealed partial class HomePage : Page
         try
         {
             ServerLoginState state = await App.IdentityClient.LogoutAsync();
+            App.SessionServerKey = null;
             ApplyLoginState(state);
+            FileLog.Info("已退出服务器登录。");
         }
         catch (ServiceLoginException ex)
         {

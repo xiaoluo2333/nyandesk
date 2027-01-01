@@ -4,270 +4,661 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer>
-        <StackPanel
-            MaxWidth="1000"
-            Padding="28,20,28,36"
-            HorizontalAlignment="Left"
-            Spacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock x:Uid="Settings_Title" Style="{StaticResource PageTitleTextStyle}" />
-                <TextBlock x:Uid="Settings_Subtitle" Style="{StaticResource PageSubtitleTextStyle}" />
-            </StackPanel>
+    <Page.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
+        </Style>
+    </Page.Resources>
 
-            <Border
-                Padding="20"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Uid="Settings_ServerHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                    <Grid ColumnSpacing="16" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+    <Grid RowSpacing="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                        <TextBlock x:Uid="Settings_ServerStatusLabel" Opacity="0.7" />
-                        <TextBlock x:Name="ServerStatusValue" Grid.Column="1" />
-
-                        <TextBlock
-                            x:Uid="Settings_ServerHostLabel"
-                            Grid.Row="1"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="ServerHostValue"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-
-                        <TextBlock
-                            x:Uid="Settings_ServerKeyLabel"
-                            Grid.Row="2"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="ServerKeyValue"
-                            Grid.Row="2"
-                            Grid.Column="1"
-                            IsTextSelectionEnabled="True" />
-
-                        <TextBlock
-                            x:Uid="Settings_ServerFingerprintLabel"
-                            Grid.Row="3"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="ServerFingerprintValue"
-                            Grid.Row="3"
-                            Grid.Column="1"
-                           
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-                    </Grid>
-                    <TextBlock x:Uid="Settings_ServerNote" Style="{StaticResource CaptionTextStyle}" />
-                </StackPanel>
-            </Border>
-
-            <Border
-                Padding="20"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Uid="Settings_CertHeader" Style="{StaticResource SectionTitleTextStyle}" />
-
-                    <Grid ColumnSpacing="16" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock x:Uid="Settings_CertStatusLabel" Opacity="0.7" />
-                        <TextBlock x:Name="CertStatusValue" Grid.Column="1" TextWrapping="Wrap" />
-
-                        <TextBlock
-                            x:Uid="Settings_CertFingerprintLabel"
-                            Grid.Row="1"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="CertFingerprintValue"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            FontFamily="Consolas"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-
-                        <TextBlock
-                            x:Uid="Settings_CertPathLabel"
-                            Grid.Row="2"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="CertPathValue"
-                            Grid.Row="2"
-                            Grid.Column="1"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox
-                            x:Name="CertHostBox"
-                            x:Uid="Settings_CertHostBox"
-                            Width="220" />
-                        <Button x:Name="CertGenerateButton" x:Uid="Settings_CertGenerateButton" Click="OnCertGenerateClick" />
-                        <Button x:Name="CertViewButton" x:Uid="Settings_CertViewButton" Click="OnCertViewClick" />
-                        <Button x:Name="CertExportButton" x:Uid="Settings_CertExportButton" Click="OnCertExportClick" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox
-                            x:Name="CertImportPathBox"
-                            x:Uid="Settings_CertImportPathBox"
-                            Width="300" />
-                        <PasswordBox
-                            x:Name="CertImportPasswordBox"
-                            x:Uid="Settings_CertImportPasswordBox"
-                            Width="160" />
-                        <Button x:Name="CertImportButton" x:Uid="Settings_CertImportButton" Click="OnCertImportClick" />
-                        <Button x:Name="CertTrustButton" x:Uid="Settings_CertTrustButton" Click="OnCertTrustClick" />
-                    </StackPanel>
-
-                    <TextBlock
-                        x:Name="CertMessage"
-                        TextWrapping="Wrap"
-                        Visibility="Collapsed" />
-
-                    <TextBlock x:Uid="Settings_CertWindowsNote" Style="{StaticResource CaptionTextStyle}" />
-                </StackPanel>
-            </Border>
-
-            <Border
-                Padding="20"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Uid="Settings_AppearanceHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                    <Grid ColumnSpacing="16" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock x:Uid="Settings_ThemeLabel" Opacity="0.7" />
-                        <TextBlock x:Uid="Settings_ThemeValue" Grid.Column="1" />
-                        <TextBlock
-                            x:Uid="Settings_ThemeNote"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Style="{StaticResource CaptionTextStyle}" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border
-                Padding="20"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Uid="Settings_SecurityHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                    <Grid ColumnSpacing="16" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock x:Uid="Settings_PrivateKeyLabel" Opacity="0.7" />
-                        <TextBlock
-                            x:Uid="Settings_PrivateKeyValue"
-                            Grid.Column="1"
-                            TextWrapping="Wrap" />
-
-                        <TextBlock
-                            x:Uid="Settings_RemoteTargetLabel"
-                            Grid.Row="1"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Uid="Settings_RemoteTargetValue"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            TextWrapping="Wrap" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border
-                Padding="20"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Uid="Settings_ServiceHeader" Style="{StaticResource SectionTitleTextStyle}" />
-                    <Grid ColumnSpacing="16" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock x:Uid="Settings_ServiceStatusLabel" Opacity="0.7" />
-                        <TextBlock x:Name="ServiceStatusValue" Grid.Column="1" />
-
-                        <TextBlock
-                            x:Uid="Settings_PipeLabel"
-                            Grid.Row="1"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Name="PipeValue"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            IsTextSelectionEnabled="True" />
-
-                        <TextBlock
-                            x:Uid="Settings_DataDirLabel"
-                            Grid.Row="2"
-                            Opacity="0.7" />
-                        <TextBlock
-                            x:Uid="Settings_DataDirValue"
-                            Grid.Row="2"
-                            Grid.Column="1"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <TextBlock x:Uid="Settings_NotImplemented" Style="{StaticResource CaptionTextStyle}" />
+        <StackPanel Padding="28,20,28,8" Spacing="4">
+            <TextBlock x:Uid="Settings_Title" Style="{StaticResource PageTitleTextStyle}" />
         </StackPanel>
-    </ScrollViewer>
-</Page>
 
+        <StackPanel
+            Grid.Row="1"
+            Padding="28,0,28,8"
+            Orientation="Horizontal"
+            Spacing="4">
+            <Button
+                x:Name="ConnectionTabButton"
+                Style="{StaticResource NyanGhostButtonStyle}"
+                Content="连接"
+                Click="OnConnectionTabClick"
+                AutomationProperties.Name="连接标签页" />
+            <Button
+                x:Name="LogsTabButton"
+                Style="{StaticResource NyanGhostButtonStyle}"
+                Content="日志"
+                Click="OnLogsTabClick"
+                AutomationProperties.Name="日志标签页" />
+            <Button
+                x:Name="DiagnosticsTabButton"
+                Style="{StaticResource NyanGhostButtonStyle}"
+                Content="诊断"
+                Click="OnDiagnosticsTabClick"
+                AutomationProperties.Name="诊断标签页" />
+            <Border
+                x:Name="DebugBadge"
+                Margin="8,0,0,0"
+                Padding="6,1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource DebugBadgeBrush}"
+                CornerRadius="4"
+                Visibility="Collapsed">
+                <TextBlock
+                    FontFamily="{StaticResource UiFontFamily}"
+                    FontSize="9"
+                    FontWeight="Bold"
+                    Foreground="{ThemeResource OnAccentBrush}"
+                    Text="DEBUG" />
+            </Border>
+        </StackPanel>
+
+        <!-- 连接 -->
+        <ScrollViewer x:Name="ConnectionPanel" Grid.Row="2">
+            <StackPanel
+                MaxWidth="1000"
+                Padding="28,8,28,36"
+                HorizontalAlignment="Left"
+                Spacing="16">
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Uid="Settings_ServerHeader" Style="{StaticResource SectionTitleTextStyle}" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="Settings_ServerStatusLabel" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="ServerStatusValue" Grid.Column="1" />
+
+                            <TextBlock
+                                x:Uid="Settings_ServerHostLabel"
+                                Grid.Row="1"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="ServerHostValue"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Settings_ServerKeyLabel"
+                                Grid.Row="2"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="ServerKeyValue"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True" />
+
+                            <TextBlock
+                                x:Uid="Settings_ServerFingerprintLabel"
+                                Grid.Row="3"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="ServerFingerprintValue"
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="证书与 TLS" Style="{StaticResource SectionTitleTextStyle}" />
+                            <TextBlock
+                                x:Name="CertVerifyBadge"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource SuccessTextBrush}"
+                                Text="Windows 已验证" />
+                        </Grid>
+
+                        <TextBlock Text="客户端信任根" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="Settings_CertStatusLabel" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="CertStatusValue" Grid.Column="1" TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Settings_CertFingerprintLabel"
+                                Grid.Row="1"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="CertFingerprintValue"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                FontFamily="{ThemeResource MonoFontFamily}"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                x:Uid="Settings_CertPathLabel"
+                                Grid.Row="2"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="CertPathValue"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                Grid.Row="3"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12"
+                                Text="信任指引" />
+                            <TextBlock
+                                x:Name="CertTrustGuideText"
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock
+                                Grid.Row="4"
+                                Foreground="{ThemeResource MutedBrush}" FontSize="12"
+                                Text="信任安装结果" />
+                            <TextBlock
+                                x:Name="CertTrustResultText"
+                                Grid.Row="4"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox
+                                x:Name="CertHostBox"
+                                x:Uid="Settings_CertHostBox"
+                                Style="{StaticResource FieldTextBoxStyle}"
+                                Width="180" />
+                            <Button x:Name="CertGenerateButton" x:Uid="Settings_CertGenerateButton" Style="{StaticResource NyanButtonStyle}" Click="OnCertGenerateClick" />
+                            <Button x:Name="CertViewButton" x:Uid="Settings_CertViewButton" Style="{StaticResource NyanButtonStyle}" Click="OnCertViewClick" />
+                            <Button x:Name="CertExportButton" x:Uid="Settings_CertExportButton" Style="{StaticResource NyanButtonStyle}" Click="OnCertExportClick" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox
+                                x:Name="CertImportPathBox"
+                                x:Uid="Settings_CertImportPathBox"
+                                Style="{StaticResource FieldTextBoxStyle}"
+                                Width="260" />
+                            <PasswordBox
+                                x:Name="CertImportPasswordBox"
+                                x:Uid="Settings_CertImportPasswordBox"
+                                Style="{StaticResource FieldPasswordBoxStyle}"
+                                Width="140" />
+                            <Button x:Name="CertImportButton" x:Uid="Settings_CertImportButton" Style="{StaticResource NyanButtonStyle}" Click="OnCertImportClick" />
+                            <Button x:Name="CertTrustButton" x:Uid="Settings_CertTrustButton" Style="{StaticResource NyanButtonStyle}" Click="OnCertTrustClick" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox
+                                x:Name="CertProbeUrlBox"
+                                Style="{StaticResource FieldTextBoxStyle}"
+                                Width="300"
+                                PlaceholderText="https://127.0.0.1:8443" />
+                            <Button x:Name="CertProbeButton" Style="{StaticResource NyanButtonStyle}" Content="探测服务器证书" Click="OnCertProbeClick" />
+                        </StackPanel>
+
+                        <TextBlock
+                            x:Name="CertMessage"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+
+                        <Border
+                            Padding="12"
+                            Background="{ThemeResource BgBrush}"
+                            BorderBrush="{ThemeResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="服务器证书探测" FontWeight="SemiBold" />
+                                <TextBlock x:Name="CertProbeResultText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border
+                            Padding="12"
+                            Background="{ThemeResource BgBrush}"
+                            BorderBrush="{ThemeResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="服务器证书类型" FontWeight="SemiBold" />
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <RadioButton
+                                        x:Name="CertModeSelfSigned"
+                                        Content="自签（默认，私有链路用）"
+                                        GroupName="ServerCertMode"
+                                        Checked="OnServerCertModeChecked" />
+                                    <RadioButton
+                                        x:Name="CertModePublicIp"
+                                        Content="公开证书导入（IP 版）"
+                                        GroupName="ServerCertMode"
+                                        Checked="OnServerCertModeChecked" />
+                                    <RadioButton
+                                        x:Name="CertModePublicDomain"
+                                        Content="公开证书导入（域名版）"
+                                        GroupName="ServerCertMode"
+                                        Checked="OnServerCertModeChecked" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="PublicImportPanel" Spacing="8" Visibility="Collapsed">
+                                    <TextBlock x:Name="PublicImportHint" TextWrapping="Wrap" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox
+                                            x:Name="PublicCertPathBox"
+                                            Style="{StaticResource FieldTextBoxStyle}"
+                                            Width="260"
+                                            PlaceholderText="证书链文件（PEM / PFX）" />
+                                        <TextBox
+                                            x:Name="PublicKeyPathBox"
+                                            Style="{StaticResource FieldTextBoxStyle}"
+                                            Width="220"
+                                            PlaceholderText="私钥文件（PEM，可留空）" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PasswordBox
+                                            x:Name="PublicPfxPasswordBox"
+                                            Style="{StaticResource FieldPasswordBoxStyle}"
+                                            Width="180"
+                                            PlaceholderText="PFX 口令" />
+                                        <Button
+                                            x:Name="PublicImportButton"
+                                            Style="{StaticResource NyanButtonStyle}"
+                                            Content="导入公开证书"
+                                            Click="OnPublicCertImportClick" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="PublicImportMessage"
+                                        TextWrapping="Wrap"
+                                        Visibility="Collapsed" />
+                                </StackPanel>
+
+                                <Grid ColumnSpacing="16" RowSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Text="当前访问主机" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock x:Name="ServerTlsHostText" Grid.Column="1" />
+
+                                    <TextBlock Grid.Row="1" Text="服务器证书指纹" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock
+                                        x:Name="ServerCertFingerprintText"
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        FontFamily="{ThemeResource MonoFontFamily}"
+                                        IsTextSelectionEnabled="True"
+                                        TextWrapping="Wrap" />
+
+                                    <TextBlock Grid.Row="2" Text="颁发者" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock
+                                        x:Name="ServerCertIssuerText"
+                                        Grid.Row="2"
+                                        Grid.Column="1"
+                                        TextWrapping="Wrap" />
+
+                                    <TextBlock Grid.Row="3" Text="SAN" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock
+                                        x:Name="ServerCertSanText"
+                                        Grid.Row="3"
+                                        Grid.Column="1"
+                                        TextWrapping="Wrap" />
+
+                                    <TextBlock Grid.Row="4" Text="证书链" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock x:Name="ServerCertChainText" Grid.Row="4" Grid.Column="1" />
+
+                                    <TextBlock Grid.Row="5" Text="有效期至" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                                    <TextBlock x:Name="ServerCertExpiryText" Grid.Row="5" Grid.Column="1" />
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox
+                                        x:Name="TlsServerUrlBox"
+                                        Style="{StaticResource FieldTextBoxStyle}"
+                                        Width="260"
+                                        PlaceholderText="https://127.0.0.1:8443" />
+                                    <PasswordBox
+                                        x:Name="TlsServerKeyBox"
+                                        Style="{StaticResource FieldPasswordBoxStyle}"
+                                        Width="180"
+                                        PlaceholderText="服务器密钥" />
+                                    <Button
+                                        x:Name="TlsLoadButton"
+                                        Style="{StaticResource NyanButtonStyle}"
+                                        Content="加载服务器证书设置"
+                                        Click="OnTlsLoadClick" />
+                                </StackPanel>
+                                <TextBlock
+                                    x:Name="ServerTlsMessage"
+                                    TextWrapping="Wrap"
+                                    Visibility="Collapsed" />
+
+                                <TextBlock Text="80 端口策略" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <RadioButton
+                                        x:Name="Port80Redirect"
+                                        Content="只跳转（301 → 443）"
+                                        GroupName="Port80Policy"
+                                        Checked="OnPort80PolicyChecked" />
+                                    <RadioButton
+                                        x:Name="Port80Off"
+                                        Content="关闭"
+                                        GroupName="Port80Policy"
+                                        Checked="OnPort80PolicyChecked" />
+                                </StackPanel>
+                                <TextBlock x:Name="Port80HintText" TextWrapping="Wrap" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="外观" Style="{StaticResource SectionTitleTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <RadioButton
+                                x:Name="ThemeSystemRadio"
+                                Tag="System"
+                                Content="跟随系统"
+                                GroupName="AppearanceMode"
+                                Checked="OnAppearanceModeChecked"
+                                AutomationProperties.Name="跟随系统" />
+                            <RadioButton
+                                x:Name="ThemeLightRadio"
+                                Tag="Light"
+                                Content="浅色"
+                                GroupName="AppearanceMode"
+                                Checked="OnAppearanceModeChecked"
+                                AutomationProperties.Name="浅色" />
+                            <RadioButton
+                                x:Name="ThemeDarkRadio"
+                                Tag="Dark"
+                                Content="深色"
+                                GroupName="AppearanceMode"
+                                Checked="OnAppearanceModeChecked"
+                                AutomationProperties.Name="深色" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="AppearanceStatusText"
+                            TextWrapping="Wrap"
+                            Foreground="{ThemeResource MutedBrush}"
+                            FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 日志 -->
+        <ScrollViewer x:Name="LogsPanel" Grid.Row="2" Visibility="Collapsed">
+            <StackPanel
+                MaxWidth="1000"
+                Padding="28,8,28,36"
+                HorizontalAlignment="Left"
+                Spacing="12">
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="日志" Style="{StaticResource SectionTitleTextStyle}" />
+                                <Border
+                                    x:Name="LogDebugBadge"
+                                    Padding="6,1"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource DebugBadgeBrush}"
+                                    CornerRadius="4"
+                                    Visibility="Collapsed">
+                                    <TextBlock
+                                        FontFamily="{StaticResource UiFontFamily}"
+                                        FontSize="9"
+                                        FontWeight="Bold"
+                                        Foreground="{ThemeResource OnAccentBrush}"
+                                        Text="DEBUG" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="LogStatusText"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource MutedBrush}"
+                                FontSize="12" />
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox
+                                x:Name="LogLevelBox"
+                                Width="130"
+                                SelectionChanged="OnLogLevelChanged" />
+                            <Button x:Name="LogRefreshButton" Style="{StaticResource NyanButtonStyle}" Content="刷新" Click="OnLogRefreshClick" />
+                            <Button x:Name="LogPauseButton" Style="{StaticResource NyanButtonStyle}" Content="暂停" Click="OnLogPauseClick" />
+                            <Button x:Name="LogClearButton" Style="{StaticResource NyanButtonStyle}" Content="清空视图" Click="OnLogClearClick" />
+                        </StackPanel>
+
+                        <Border
+                            Padding="12,10,12,10"
+                            Background="#0E1116"
+                            BorderBrush="{ThemeResource LineStrongBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            MinHeight="360">
+                            <ScrollViewer x:Name="LogScrollViewer" VerticalScrollBarVisibility="Auto">
+                                <TextBlock
+                                    x:Name="LogLinesText"
+                                    FontFamily="{ThemeResource MonoFontFamily}"
+                                    FontSize="12"
+                                    Foreground="#D7DEE8"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 诊断 -->
+        <ScrollViewer x:Name="DiagnosticsPanel" Grid.Row="2" Visibility="Collapsed">
+            <StackPanel
+                MaxWidth="1000"
+                Padding="28,8,28,36"
+                HorizontalAlignment="Left"
+                Spacing="16">
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="设备与服务" Style="{StaticResource SectionTitleTextStyle}" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="设备码" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagDeviceCode" Grid.Column="1" FontFamily="{ThemeResource MonoFontFamily}" />
+
+                            <TextBlock Grid.Row="1" Text="服务状态" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="ServiceStatusValue" Grid.Row="1" Grid.Column="1" />
+
+                            <TextBlock Grid.Row="2" Text="版本" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagVersion" Grid.Row="2" Grid.Column="1" />
+
+                            <TextBlock Grid.Row="3" Text="本地管道" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="PipeValue"
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True" />
+
+                            <TextBlock Grid.Row="4" Text="数据目录" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="DiagDataDir"
+                                Grid.Row="4"
+                                Grid.Column="1"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="5" Text="调试模式" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagDebugMode" Grid.Row="5" Grid.Column="1" />
+
+                            <TextBlock Grid.Row="6" Text="信任 CA" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="DiagTrustedCa"
+                                Grid.Row="6"
+                                Grid.Column="1"
+                                FontFamily="{ThemeResource MonoFontFamily}"
+                                TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="7" Text="信任库" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock
+                                x:Name="DiagTrustStorePath"
+                                Grid.Row="7"
+                                Grid.Column="1"
+                                TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Padding="20"
+                    Background="{ThemeResource SurfaceBrush}"
+                    BorderBrush="{ThemeResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="采集与输入" Style="{StaticResource SectionTitleTextStyle}" />
+                            <TextBlock
+                                x:Name="DiagKernelBadge"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource SuccessTextBrush}"
+                                Text="Windows 已验证" />
+                        </Grid>
+                        <Grid ColumnSpacing="16" RowSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="画面状态" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagCaptureState" Grid.Column="1" />
+
+                            <TextBlock Grid.Row="1" Text="画面源" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagCaptureSource" Grid.Row="1" Grid.Column="1" />
+
+                            <TextBlock Grid.Row="2" Text="显示器" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagDisplays" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="3" Text="输入注入" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagInput" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="4" Text="内核驱动" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagDrivers" Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="5" Text="降级原因" Foreground="{ThemeResource MutedBrush}" FontSize="12" />
+                            <TextBlock x:Name="DiagCaptureReason" Grid.Row="5" Grid.Column="1" TextWrapping="Wrap" />
+                        </Grid>
+                        <TextBlock x:Name="DiagSourceList" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="DiagInputList" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -103,7 +103,7 @@ public sealed class CaptureBridgeTests
             "DXGI 桌面复制",
             available: true,
             CaptureFailureReason.None,
-            "DXGI Desktop Duplication（待 Windows 验收）",
+            "DXGI Desktop Duplication（Windows 已验证）",
             [
                 new DisplayDescriptor(0, "\\\\.\\DISPLAY1", "AMD Radeon", 2560, 1600, 0, 0, true, false),
                 new DisplayDescriptor(1, "\\\\.\\DISPLAY2", "AMD Radeon", 1920, 1080, 2560, 0, false, false),
@@ -115,7 +115,7 @@ public sealed class CaptureBridgeTests
             "SendInput",
             available: true,
             InputFailureReason.None,
-            "Win32 SendInput（待 Windows 验收）",
+            "Win32 SendInput（Windows 已验证）",
             recorded);
 
         await using ProbeSession session = await StartAsync(new HostBridgeOptions

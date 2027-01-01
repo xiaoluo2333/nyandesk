@@ -16,6 +16,25 @@ using Microsoft::WRL::ComPtr;
 namespace nyandesk::capture {
 namespace {
 
+class DpiAwareScope {
+public:
+    DpiAwareScope() {
+        previous_ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
+    ~DpiAwareScope() {
+        if (previous_ != nullptr) {
+            SetThreadDpiAwarenessContext(previous_);
+        }
+    }
+
+    DpiAwareScope(const DpiAwareScope&) = delete;
+    DpiAwareScope& operator=(const DpiAwareScope&) = delete;
+
+private:
+    DPI_AWARENESS_CONTEXT previous_ = nullptr;
+};
+
 class ComInitializer {
 public:
     ComInitializer() {
@@ -115,6 +134,8 @@ CaptureStatus MapHResult(HRESULT hr) {
 }  // namespace
 
 std::vector<DisplayInfo> EnumerateDisplays() {
+    const DpiAwareScope dpi;
+    (void)dpi;
     const ComInitializer com;
     (void)com;
     const std::vector<OutputTarget> targets = CollectOutputs();
@@ -142,6 +163,8 @@ std::vector<DisplayInfo> EnumerateDisplays() {
 CaptureStatus CaptureFrame(std::uint32_t display_index, Frame& frame) {
     frame = Frame{};
 
+    const DpiAwareScope dpi;
+    (void)dpi;
     const ComInitializer com;
     (void)com;
     const std::vector<OutputTarget> targets = CollectOutputs();

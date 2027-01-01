@@ -377,6 +377,11 @@ public sealed class HostBridgeTests : IAsyncLifetime
         public ValueTask<ServerLoginStatePayload> ServerLogoutAsync(CancellationToken cancellationToken) =>
             ValueTask.FromResult(new ServerLoginStatePayload(false, null, null, null, null, null, "fingerprint"));
 
+        public ValueTask<ServerTlsResultPayload> ServerTlsAsync(
+            ServerTlsRequestPayload request,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ServerTlsResultPayload(false, 0, string.Empty, "unsupported", "stub"));
+
         private static ServerLoginStatePayload LoggedInState() => new(
             true,
             "https://desk.example.com/",

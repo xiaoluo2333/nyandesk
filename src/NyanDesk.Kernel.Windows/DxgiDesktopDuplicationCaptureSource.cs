@@ -48,7 +48,7 @@ public sealed class DxgiDesktopDuplicationCaptureSource : ICaptureSource
                     Id,
                     Label,
                     CaptureFailureReason.ComponentUnavailable,
-                    "原生采集库 NyanDesk.Capture 未加载（待 Windows 验收）");
+                    "原生采集库 NyanDesk.Capture 未加载");
             }
 
             CaptureProbeResult probe = library.EnumerateDisplays(cancellationToken);
@@ -83,7 +83,7 @@ public sealed class DxgiDesktopDuplicationCaptureSource : ICaptureSource
                 return CaptureFrameResult.Failed(
                     Kind,
                     CaptureFailureReason.ComponentUnavailable,
-                    "原生采集库 NyanDesk.Capture 未加载（待 Windows 验收）");
+                    "原生采集库 NyanDesk.Capture 未加载");
             }
 
             CaptureFrameResult result = library.CaptureFrame(displayIndex, cancellationToken);

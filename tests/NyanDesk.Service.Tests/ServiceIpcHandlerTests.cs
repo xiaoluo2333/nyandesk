@@ -46,7 +46,9 @@ public sealed class ServiceIpcHandlerTests
     {
         var identityService = new DeviceIdentityService(new InMemoryIdentityStore());
         var loginService = new ServerLoginService(identityService, new InMemoryLoginStore());
-        return (new ServiceIpcHandler(identityService, loginService), identityService);
+        string dataRoot = Path.Combine(Path.GetTempPath(), "nyandesk-service-tests-" + Guid.NewGuid().ToString("N"));
+        var tlsClient = new ServiceServerTlsClient(dataRoot, loginService);
+        return (new ServiceIpcHandler(identityService, loginService, tlsClient), identityService);
     }
 
     [Fact]
@@ -143,8 +145,23 @@ public sealed class ServiceIpcHandlerTests
     }
 
     [Fact]
+    public async Task ServerTlsAsync_WithoutLoginReturnsStructuredError()
+    {
+        (ServiceIpcHandler handler, DeviceIdentityService identityService) = CreateHandler();
+
+        ServerTlsResultPayload result = await handler.ServerTlsAsync(
+            new ServerTlsRequestPayload("status"),
+            CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal("not_logged_in", result.ErrorCode);
+        Assert.NotEmpty(result.ErrorMessage ?? string.Empty);
+        identityService.Dispose();
+    }
+
+    [Fact]
     public void Constructor_RejectsNull()
     {
-        Assert.Throws<ArgumentNullException>(() => new ServiceIpcHandler(null!, null!));
+        Assert.Throws<ArgumentNullException>(() => new ServiceIpcHandler(null!, null!, null!));
     }
 }

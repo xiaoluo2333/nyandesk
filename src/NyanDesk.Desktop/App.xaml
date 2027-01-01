@@ -9,54 +9,416 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!--
+                WinUI skin recovered from the completed 0.4.x desktop shell (backup branch
+                0.4.13): flat canvas + hairlines + 6 px controls, light baseline tokens from
+                docs/UI-INFORMATION-ARCHITECTURE.md (section 6). Dark values reuse the same
+                token names so the native RequestedTheme switch keeps working.
+            -->
             <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="BrandPrimaryBrush" Color="#35D6C8" />
-                    <SolidColorBrush x:Key="BrandSecondaryBrush" Color="#7C5CFF" />
-                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF8FB1" />
-                    <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#1A0C12" />
-                    <SolidColorBrush x:Key="BrandMutedBrush" Color="#A7B0BD" />
-                </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BgBrush" Color="#F4F5F7" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#ECEEF1" />
+                    <SolidColorBrush x:Key="LineBrush" Color="#E6E8EC" />
+                    <SolidColorBrush x:Key="LineStrongBrush" Color="#D2D6DC" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#12161D" />
+                    <SolidColorBrush x:Key="TextSoftBrush" Color="#3C4450" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#6B7480" />
+                    <SolidColorBrush x:Key="MutedDimBrush" Color="#9AA2AE" />
+
+                    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#225BD8" />
+                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#1F51C2" />
+                    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1F2563EB" />
+                    <SolidColorBrush x:Key="AccentFocusBrush" Color="#732563EB" />
+                    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#225BD8" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#1F51C2" />
+
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
+                    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#ECFDF5" />
+                    <SolidColorBrush x:Key="SuccessTextBrush" Color="#15803D" />
+                    <SolidColorBrush x:Key="WarningBrush" Color="#D97706" />
+                    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FFFBEB" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
+                    <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEF2F2" />
+                    <SolidColorBrush x:Key="DangerLineBrush" Color="#FECACA" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#B91C1C" />
+                    <SolidColorBrush x:Key="DebugBadgeBrush" Color="#E05C86" />
+
+                    <LinearGradientBrush x:Key="BrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#3B82F6" Offset="0" />
+                        <GradientStop Color="#2563EB" Offset="1" />
+                    </LinearGradientBrush>
+
+                    <!-- Flat inputs: white surface, hairline border, accent focus, 6 px radius. -->
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#D2D6DC" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#B9C0CA" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2563EB" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#E6E8EC" />
+                    <SolidColorBrush x:Key="TextControlForeground" Color="#12161D" />
+                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#12161D" />
+                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#12161D" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9AA2AE" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#9AA2AE" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9AA2AE" />
+
                     <SolidColorBrush x:Key="BrandPrimaryBrush" Color="#0FA99C" />
                     <SolidColorBrush x:Key="BrandSecondaryBrush" Color="#5B45D6" />
                     <SolidColorBrush x:Key="BrandAccentBrush" Color="#E05C86" />
                     <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="BrandMutedBrush" Color="#5B6470" />
                 </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="BgBrush" Color="#0E1116" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#151A21" />
+                    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#1B222B" />
+                    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#222A35" />
+                    <SolidColorBrush x:Key="LineBrush" Color="#232A34" />
+                    <SolidColorBrush x:Key="LineStrongBrush" Color="#343E4C" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#E6EAF0" />
+                    <SolidColorBrush x:Key="TextSoftBrush" Color="#C3CAD5" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#8A94A4" />
+                    <SolidColorBrush x:Key="MutedDimBrush" Color="#677181" />
+
+                    <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#2F74EA" />
+                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AccentSoftBrush" Color="#333B82F6" />
+                    <SolidColorBrush x:Key="AccentFocusBrush" Color="#733B82F6" />
+                    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#2F74EA" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#2563EB" />
+
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#22C55E" />
+                    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#0F2A1D" />
+                    <SolidColorBrush x:Key="SuccessTextBrush" Color="#4ADE80" />
+                    <SolidColorBrush x:Key="WarningBrush" Color="#F59E0B" />
+                    <SolidColorBrush x:Key="WarningSoftBrush" Color="#2D210C" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="DangerBrush" Color="#EF4444" />
+                    <SolidColorBrush x:Key="DangerSoftBrush" Color="#2C1517" />
+                    <SolidColorBrush x:Key="DangerLineBrush" Color="#5C2A2E" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
+                    <SolidColorBrush x:Key="DebugBadgeBrush" Color="#E05C86" />
+
+                    <LinearGradientBrush x:Key="BrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#60A5FA" Offset="0" />
+                        <GradientStop Color="#3B82F6" Offset="1" />
+                    </LinearGradientBrush>
+
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#151A21" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1A2028" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#151A21" />
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#1A1E24" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#343E4C" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#46505E" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#232A34" />
+                    <SolidColorBrush x:Key="TextControlForeground" Color="#E6EAF0" />
+                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E6EAF0" />
+                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#E6EAF0" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#677181" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#677181" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#677181" />
+
+                    <SolidColorBrush x:Key="BrandPrimaryBrush" Color="#35D6C8" />
+                    <SolidColorBrush x:Key="BrandSecondaryBrush" Color="#7C5CFF" />
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF8FB1" />
+                    <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#1A0C12" />
+                    <SolidColorBrush x:Key="BrandMutedBrush" Color="#A7B0BD" />
+                </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
+            <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+
+            <!--
+                XamlControlsResources resolves its accent aliases inside its own theme
+                dictionaries, so framework controls that otherwise follow the system accent
+                colour are pinned to the skin accent at top level.
+            -->
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#2563EB" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#225BD8" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#1F51C2" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#2563EB" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#225BD8" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#1F51C2" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2563EB" />
+            <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="#2563EB" />
+
+            <FontFamily x:Key="UiFontFamily">Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI</FontFamily>
+            <FontFamily x:Key="MonoFontFamily">Cascadia Mono, Consolas, Microsoft YaHei UI</FontFamily>
+
+            <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+            <x:Double x:Key="TextControlThemeMinHeight">34</x:Double>
+            <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+
+            <Style x:Key="FieldTextBoxStyle" TargetType="TextBox">
+                <Setter Property="Height" Value="34" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Background" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource LineStrongBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
+            </Style>
+
+            <Style x:Key="FieldPasswordBoxStyle" TargetType="PasswordBox">
+                <Setter Property="Height" Value="34" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Background" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource LineStrongBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
+            </Style>
+
+            <!-- Recovered button templates: secondary outline, accent primary and ghost text. -->
+            <Style x:Key="NyanButtonStyle" TargetType="ButtonBase">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{ThemeResource TextSoftBrush}" />
+                <Setter Property="Background" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource LineStrongBrush}" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ButtonBase">
+                            <Grid x:Name="RootGrid" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource SurfaceHoverBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource SurfacePressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Opacity" Value="0.5" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border
+                                    x:Name="RootBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        Foreground="{TemplateBinding Foreground}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Border>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="NyanPrimaryButtonStyle" TargetType="ButtonBase">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{ThemeResource OnAccentBrush}" />
+                <Setter Property="Background" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ButtonBase">
+                            <Grid x:Name="RootGrid" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource AccentHoverBrush}" />
+                                                <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource AccentHoverBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource AccentPressedBrush}" />
+                                                <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource AccentPressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Opacity" Value="0.5" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border
+                                    x:Name="RootBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        Foreground="{TemplateBinding Foreground}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Border>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="NyanGhostButtonStyle" TargetType="ButtonBase">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{ThemeResource TextSoftBrush}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource SurfaceBrush}" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ButtonBase">
+                            <Grid x:Name="RootGrid" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource SurfaceHoverBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Background" Value="{ThemeResource SurfacePressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootBorder.Opacity" Value="0.5" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border
+                                    x:Name="RootBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        Foreground="{TemplateBinding Foreground}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Border>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="TitleBarBrandTextStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
             </Style>
 
             <Style x:Key="TitleBarCaptionTextStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="10" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Setter Property="FontSize" Value="12" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource MutedBrush}" />
             </Style>
 
             <Style x:Key="PageTitleTextStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontSize" Value="20" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
             </Style>
 
             <Style x:Key="PageSubtitleTextStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="12" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource MutedBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="SectionTitleTextStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
             </Style>
 
             <Style x:Key="CaptionTextStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="11" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource MutedBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
@@ -65,6 +427,8 @@
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="CharacterSpacing" Value="80" />
                 <Setter Property="IsTextSelectionEnabled" Value="True" />
+                <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextBrush}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>
